@@ -624,13 +624,44 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     addPendingFunds: (n) => { const v = finiteInt(n); if (v > 0) { ps.pendingFunds += v; ps.dirty(); } return v > 0 ? v : 0; },
     spendFunds: (n) => { const v = finiteInt(n); if (!ps.spend(v)) return false; ps._afterSpend(v, 'effect'); return true; },
     grantFreeRefresh: (n = 1) => { const v = finiteInt(n); if (v > 0) { ps.shop.freeRefreshes += v; ps.dirty(); } return ps.shop.freeRefreshes; },
-    /** One special-refresh charge: the next rollShop shows `count` chess of `bond`. Absent until a garrison grants it. */
+    /**
+     * One special-refresh charge: the next rollShop shows `count` chess of `bond`. A 指挥 refresh passes
+     * `skipBondRefresh` and does not spend it [ASSUMED] (the shown row is the command's own picks). Absent until a
+     * garrison grants it.
+     */
     grantBondRefresh: (bond, count) => {
       const n = finiteInt(count);
       if (!(n > 0) || typeof bond !== 'string' || !gd.bond(bond)) return 0;
       if (!Array.isArray(ps.shop.bondRefresh)) ps.shop.bondRefresh = [];
       ps.shop.bondRefresh.push({ bond, count: n });
       return n;
+    },
+    /**
+     * This roll is a special refresh (the slots panel plays whole_card_refresh_special). Used by a band's
+     * onRefresh path that rewrites the row itself (佩佩: the charge is armed on level-up and spent by
+     * the next manual refresh); the bondRefresh path marks it in rollShop instead. Spending a 佩佩 charge
+     * decrements the armed count by one: a second armed charge (the next 2/4/6 upgrade before a refresh)
+     * stays pending, so the button keeps its special state.
+     */
+    markSpecialRefresh: () => {
+      ps.shop.specialRefresh = true;
+      const charges = Number(ps.shop.specialRefreshCharges) || 0;
+      if (charges > 0) ps.shop.specialRefreshCharges = charges - 1;
+      ps.dirty();
+      return true;
+    },
+    /**
+     * Arm one special refresh WITHOUT rolling: the charge waits for the next roll, but the shop draws the
+     * refresh button's special state right away (C# ctrl `_specToggle`; the roll marker `isSpecialRecruit`
+     * only exists once that roll happens). 佩佩's 博学多通 uses this so 「至2、4和6级后，获得1次特殊刷新」
+     * lights the button on the upgrade itself, not on the next manual refresh. Counted, because the upgrades
+     * can arrive faster than the refreshes (两连升级 with no roll in between = two pending charges).
+     * @returns {number} the charges now pending
+     */
+    armSpecialRefresh: () => {
+      ps.shop.specialRefreshCharges = (Number(ps.shop.specialRefreshCharges) || 0) + 1;
+      ps.dirty();
+      return ps.shop.specialRefreshCharges;
     },
     /** Resolved sell price of an owned piece (an effect override, else the table). */
     sellPrice: (uid) => {

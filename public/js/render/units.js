@@ -91,6 +91,7 @@ import { skillAttackMode } from './skillAttack.js';
 import { MANIFOLD, isManifold, manifoldCopyForm, manifoldAttackForm } from './manifold.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, hudRings, ringArc, ringStep, RING_STEPS, officialRings, EP_PREFAB, downLabel, HUD_DISC, ELEMENT_RING, itemIconTexture, ITEM_ICON } from './textures.js';
 import { COLORS, TIER_COLORS, ENEMY_FRAME, UNIT, PROJ, BENCH_UNIT, statusIconKey, statusIconSuppressed, BENCH_ITEM } from './style.js';
+import { stealthIconCovered } from './vfx/stealthcover.js';
 import { drawCrate, rowDepthKey, ROW_KEY, deviceBoxOf, DEVICE_BOX } from './tiles.js';
 import { startAtkInterval, nextAtkInterval, clampAtkInterval } from './attackRate.js';
 import { FacingState, faceModeFlags, faceModeFor, faceAction } from './facing.js';
@@ -1564,6 +1565,12 @@ export class UnitView {
    */
   _syncMotes(dt) {
     const st = this.motes;
+    // The official orbit (render/vfx/orbitfx.js) sets this while it is actually drawing. MoteRing stays
+    // when 官方特效 is off or the trail is missing: the flag is false and this path is unchanged.
+    if (this.officialMotes) {
+      if (this.moteRing) { this.moteRing.destroy(); this.moteRing = null; }
+      return;
+    }
     if (!st || !(st.n > 0)) {
       if (this.moteRing) { this.moteRing.destroy(); this.moteRing = null; }
       return;
@@ -2932,7 +2939,8 @@ export class UnitView {
     if (f & UF.SLEEP) push('sleep');
     if (f & UF.COLD && !(f & UF.FROZEN)) push('cold');
     if (f & UF.INVULN) push('invuln');
-    if (f & UF.STEALTH) push('stealth');
+    // an own camouflage effect (乌啾 S2's 迷彩) hides the shared 隐匿 icon only while it is playing
+    if (f & UF.STEALTH && !stealthIconCovered(this)) push('stealth');
     for (const k of this.statuses) {
       if (out.length >= 4) break;
       if (k === 'skill') continue;

@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, BondDisc } from './components.js';
 import { UnitThumb, BandIcon, RichText } from './gameComponents.js';
-import { sortBonds } from './gameLogic.js';
-import { bondDisplay } from './bondStrip.js';
+import { bondDisplay, visibleStripBonds } from './bondStrip.js';
 import { bondIconUrl } from './assetUrls.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
@@ -26,8 +25,8 @@ export function flyOpRec(unit, lookup = (id) => data.lookup('chess', id)) {
 /** A narrow row needs icon-only discs; the main BondStrip includes names, counts and its own scroller. */
 function FlyBonds({ bonds, ownerId, onBond, layersDisabled }) {
   const manifest = data.get('assets');
-  return sortBonds(bonds, (id) => data.lookup('bonds', id))
-    .filter((bond) => !bond.off && (bond.active || bond.count > 0 || bond.layers > 0 || bond.tempLayers > 0))
+  return visibleStripBonds(bonds)
+    .filter((bond) => !bond.off)
     .map((bond) => {
       const { record: rec, thresholds, tier, total, tempLayers, countCap } = bondDisplay(bond.bondId, bond);
       const name = rec?.name || bond.bondId;

@@ -202,8 +202,9 @@ export function bondDisplay(bondId, entry) {
 
 /** Share the visible order with the popup's previous and next buttons. @param {any[]} bonds */
 export function visibleStripBonds(bonds) {
-  return sortBonds(bonds, (id) => data.lookup('bonds', id))
-    .filter(b => b.off ? b.count > 0 : b.active || b.count > 0 || b.layers > 0 || b.tempLayers > 0);
+  const lookup = (id) => data.lookup('bonds', id);
+  return sortBonds(bonds, lookup).filter(b => b.off ? b.count > 0
+    : b.active || b.count > 0 || (!lookup(b.bondId)?.noStack && (b.layers > 0 || b.tempLayers > 0)));
 }
 
 /**

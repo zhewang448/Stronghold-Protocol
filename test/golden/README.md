@@ -87,3 +87,40 @@ Historical versions (0.3.2 M2): pass `--version <official-id>` to use the snapsh
 The six corpora live under `<versionSlug>/`; root JSON files remain the default. Generate a historical corpus with
 `node tools/golden.mjs --version act1autochess --update --twice`; the second pass reverses scenario order.
 `test/versions-golden.test.js` checks corpus identity, engine errors and representative worker execution.
+
+## 本库第 91 轮 golden 变化
+
+按 fork 的规则重算五个玩法版本，共 1267 个场景，其中 262 个摘要或用例说明发生变化。混合了多项玩法变更的场景以整组规则为原因。
+
+| 版本 | 场景族 | 原因 | 场景 |
+|---|---|---|---|
+| 第一期上半 | `bonds` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `bond-maniShip-high`, `bond-maniShip-low` |
+| 第一期上半 | `diy` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `diy-025`, `diy-026`, `diy-057`, `diy-058`, `diy-059` |
+| 第一期上半 | `fields` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `boss-boss_1-pair`, `boss-boss_3-pair`, `boss-boss_4-solo`, `hidden-boss_9-pair`, `hidden-boss_9-solo` |
+| 第一期上半 | `roster` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `roster-006`, `roster-016`, `roster-030`, `roster-031`, `roster-039` |
+| 第一期下半 | `bonds` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `bond-maniShip-high`, `bond-maniShip-low` |
+| 第一期下半 | `diy` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `diy-025`, `diy-026`, `diy-057`, `diy-058`, `diy-070`, `diy-071` |
+| 第一期下半 | `fields` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `boss-boss_1-pair`, `boss-boss_3-pair`, `boss-boss_4-solo`, `hidden-boss_9-pair`, `hidden-boss_9-solo` |
+| 第一期下半 | `roster` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `roster-006`, `roster-016`, `roster-030`, `roster-031`, `roster-039` |
+| 第二期上半 | `bonds` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `bond-maniShip-high`, `bond-maniShip-low` |
+| 第二期上半 | `diy` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `diy-029`, `diy-030`, `diy-078`, `diy-079`, `diy-080`, `diy-096`, `diy-119`, `diy-120` |
+| 第二期上半 | `fields` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `boss-boss_1-pair`, `boss-boss_3-pair`, `boss-boss_7-pair`, `hidden-boss_9-pair`, `hidden-boss_9-solo` |
+| 第二期上半 | `roster` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `roster-007`, `roster-008`, `roster-017`, `roster-036`, `roster-037`, `roster-040` |
+| 第二期上半 | `roster` | 星熊 S3 增加前方切割命中（§37.360） | `roster-041` |
+| 规程·序列Ⅰ | `bonds` | 规程波次与攻速、盟约结算、技能或库存变更（§37.349–§37.362） | `bond-arcaneShip-high`, `bond-arcaneShip-low`, `bond-docShip-high`, `bond-docShip-low`, `bond-emptyShip-high`, `bond-emptyShip-low`, `bond-indomShip-high`, `bond-indomShip-low`, `bond-kazimierzShip-high`, `bond-kazimierzShip-low`, `bond-lethaniaShip-high`, `bond-lethaniaShip-low`, `bond-miraShip-high`, `bond-miraShip-low`, `bond-raidShip-high`, `bond-raidShip-low`, `bond-siracusaShip-high`, `bond-siracusaShip-low`, `bond-soloShip-high`, `bond-soloShip-low`, `bond-suntShip-high`, `bond-suntShip-low`, `bond-ursusShip-high`, `bond-ursusShip-low`, `bond-visiShip-high`, `bond-visiShip-low` |
+| 规程·序列Ⅰ | `bonds` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `bond-maniShip-high`, `bond-victoriaShip-high` |
+| 规程·序列Ⅰ | `bonds` | 规程不叠层盟约的测试说明（§37.355） | `bond-maniShip-low` |
+| 规程·序列Ⅰ | `diy` | 规程波次与攻速、盟约结算、技能或库存变更（§37.349–§37.362） | `diy-001`, `diy-002`, `diy-004`, `diy-007`, `diy-008`, `diy-010`, `diy-011`, `diy-013`, `diy-014`, `diy-016`, `diy-017`, `diy-019`, `diy-020`, `diy-022`, `diy-023`, `diy-025`, `diy-026`, `diy-028`, `diy-029`, `diy-031`, `diy-032`, `diy-034`, `diy-035`, `diy-037`, `diy-038`, `diy-040`, `diy-041`, `diy-043`, `diy-044`, `diy-046`, `diy-047`, `diy-049`, `diy-050`, `diy-052`, `diy-053`, `diy-055`, `diy-058`, `diy-061`, `diy-062`, `diy-064`, `diy-065`, `diy-067`, `diy-068`, `diy-070`, `diy-071`, `diy-073`, `diy-074`, `diy-076`, `diy-077`, `diy-079`, `diy-080`, `diy-082`, `diy-083` |
+| 规程·序列Ⅰ | `diy` | 规程不叠层盟约的隐藏余额和快照摘要（§37.355） | `diy-005`, `diy-056`, `diy-059` |
+| 规程·序列Ⅰ | `diy` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `diy-027`, `diy-039`, `diy-075` |
+| 规程·序列Ⅰ | `fields` | 规程波次与攻速、盟约结算、技能或库存变更（§37.349–§37.362） | `boss-boss_1-pair`, `boss-boss_11-pair`, `boss-boss_12-pair`, `boss-boss_13-pair`, `boss-boss_17-pair`, `boss-boss_2-pair`, `boss-boss_3-pair`, `boss-boss_4-pair`, `boss-boss_6-pair`, `boss-boss_7-pair`, `hidden-boss_10-pair`, `hidden-boss_14-pair`, `hidden-boss_15-pair`, `hidden-boss_16-pair`, `hidden-boss_8-pair`, `hidden-boss_9-pair`, `unite-1`, `unite-2` |
+| 规程·序列Ⅰ | `fields` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `boss-boss_12-solo`, `boss-boss_17-solo`, `boss-boss_4-solo`, `hidden-boss_9-solo` |
+| 规程·序列Ⅰ | `matches` | 规程波次与攻速、盟约结算、技能或库存变更（§37.349–§37.362） | `coop2-ABYSS-10-boosted`, `coop2-HARD-4`, `coop2-NORMAL-1-coverage-standins`, `coop2-NORMAL-1-unowned-roster`, `coop2-NORMAL-14-standins`, `coop2-NORMAL-3`, `coop2-NORMAL-5-coverage-diy`, `coop2-NORMAL-70-diy`, `coop2-NORMAL-8-serverrun`, `coop3-ABYSS-5`, `coop4-ABYSS-7`, `coop4-FUNNY-6`, `solo-FUNNY-1` |
+| 规程·序列Ⅰ | `roster` | 规程波次与攻速、盟约结算、技能或库存变更（§37.349–§37.362） | `roster-001`, `roster-002`, `roster-004`, `roster-005`, `roster-007`, `roster-008`, `roster-010`, `roster-011`, `roster-013`, `roster-014`, `roster-016`, `roster-017`, `roster-019`, `roster-020`, `roster-022`, `roster-023`, `roster-025`, `roster-026`, `roster-028`, `roster-029`, `roster-031`, `roster-032`, `roster-034`, `roster-035`, `roster-037`, `roster-038`, `roster-040`, `roster-041`, `roster-043`, `roster-044`, `roster-046`, `roster-047`, `roster-049`, `roster-050`, `roster-052`, `roster-053`, `roster-055`, `roster-056`, `roster-058`, `roster-059`, `roster-061`, `roster-062` |
+| 规程·序列Ⅰ | `roster` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `roster-006`, `roster-018`, `roster-057` |
+| 规程·序列Ⅰ | `standins` | 规程波次与攻速、盟约结算、技能或库存变更（§37.349–§37.362） | `standin-02`, `standin-03`, `standin-05`, `standin-06`, `standin-08`, `standin-09`, `standin-11`, `standin-12` |
+| 第二期下半 | `bonds` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `bond-maniShip-high`, `bond-maniShip-low` |
+| 第二期下半 | `diy` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `diy-030`, `diy-031`, `diy-045`, `diy-046`, `diy-086`, `diy-087`, `diy-088`, `diy-107`, `diy-131`, `diy-132` |
+| 第二期下半 | `fields` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `boss-boss_1-pair`, `boss-boss_2-solo`, `boss-boss_3-pair`, `boss-boss_4-solo`, `boss-boss_5-pair`, `boss-boss_6-solo`, `boss-boss_7-pair`, `hidden-boss_10-solo`, `hidden-boss_8-solo`, `hidden-boss_9-pair`, `hidden-boss_9-solo` |
+| 第二期下半 | `roster` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `roster-011`, `roster-013`, `roster-018`, `roster-035`, `roster-037` |
+| 第二期下半 | `roster` | 星熊 S3 增加前方切割命中（§37.360） | `roster-040` |

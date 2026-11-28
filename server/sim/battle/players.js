@@ -39,6 +39,7 @@ export class BattlePlayers {
       units: [],
       input: p,
     };
+    for (const [id, bond] of Object.entries(ps.bonds)) if (bond && (this.data.regulationLayers && this.data.rawBond?.(id)?.noStack)) bond.layers = 0;
     if (this.opts.morphPairing === 'plus') ps.morphPairing = 'plus';
     this.players.push(ps);
     this._perPlayer[ps.playerId] = {
@@ -50,7 +51,7 @@ export class BattlePlayers {
     };
     // Restore the helper's own-battle temporary layers before installing any content. Unite cannot gain more.
     if (this.kind === 'unite' && p.tempLayers && typeof p.tempLayers === 'object') {
-      const entries = Object.entries(p.tempLayers).filter(([id, n]) => id && Number.isFinite(n) && n > 0)
+      const entries = Object.entries(p.tempLayers).filter(([id, n]) => id && !(this.data.regulationLayers && this.data.rawBond?.(id)?.noStack) && Number.isFinite(n) && n > 0)
         .map(([id, n]) => [id, Math.min(1e4, Math.floor(n))]).filter(([, n]) => n > 0);
       if (entries.length) (this._temporaryLayers ||= new Map()).set(ps.playerId, new Map(entries));
     }
@@ -67,6 +68,8 @@ export class BattlePlayers {
       const owner = ps.units.find((x) => x.kind === 'op' && x.uid === inp.ownerUid);
       if (!owner) continue;
       t.ownerUnit = owner;
+      // the appearance follows the owner too, now that the owner is known (docs/SKINS.md; display only)
+      t.skin = owner.skin ?? null;
       const def = inp.def ? null : this._tokenDef(inp.tokenId ?? inp.chessId, owner, null);
       if (!def || def === t.def) continue;
       const st = def.stats;
@@ -147,7 +150,8 @@ export class BattlePlayers {
       const owner = inp.ownerUid != null ? ps.units.find((x) => x.uid === inp.ownerUid) : null;
       const def = this._tokenDef(inp.tokenId ?? inp.chessId, owner, inp.def);
       if (!def) { this.log(`unknown token ${inp.tokenId}`); return null; }
-      const u = this._makeAlly(ps, def, 'token', r, c, { uid: inp.uid, ownerUnit: owner, dir });
+      // 召唤物皮肤 (docs/SKINS.md): a summon wears the appearance its owner's outfit brings (Unit.skin, display only).
+      const u = this._makeAlly(ps, def, 'token', r, c, { uid: inp.uid, ownerUnit: owner, dir, skin: owner?.skin ?? null });
       u.carry = inp.carryState ?? null;
       return u;
     }

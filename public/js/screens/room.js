@@ -68,6 +68,7 @@ import { difficultyInfo, modeInfo, LadderList, ProtoCard } from './lobby.js';
 import { ProtocolScene } from '../ui/protocolScene.js';
 import { SearchPanel, FoundPanel } from '../ui/matchFlow.js';
 import { usePresence, useRise, afterLeave } from '../ui/transitions.js';
+import { SpectatorPill } from '../ui/hud.js';
 import { t, tc } from '../../../shared/i18n.js';
 import { BondPlanBadge, BondPlanControl } from '../ui/bondPlan.js';
 import { BondGlyph, RichText } from '../ui/gameComponents.js';
@@ -346,11 +347,13 @@ export function spectateSwitchReason(room, facts, myId) {
 function SpectatorBar({ room, facts, myId, busy, onRemove, onSit, onSpectate }) {
   if (room.mode === 'solo') return null;
   const reason = spectateSwitchReason(room, facts, myId);
-  return html`<section class=${`specbar${facts.spectators.length ? '' : ' specbar--empty'}`} aria-label=${t('观战席')}>
+  const compact = facts.spectators.length > 3;
+  return html`<section class=${`specbar${facts.spectators.length ? '' : ' specbar--empty'}${compact ? ' specbar--compact' : ''}`} aria-label=${t('观战席')}>
     <span class="specbar__label"><${Icon} name="eye" />${t('观战席')}<b class="num">${facts.spectators.length}</b><span class="num t-dim">/${room.spectatorLimit ?? MAX_SPECTATORS}</span></span>
     ${facts.mine ? html`<${Button} size="sm" data-testid="room-spectate" icon="eye" disabled=${!!busy || !!reason} title=${reason}
       onClick=${onSpectate}>${t('转为观战')}<//>` : null}
-    ${facts.spectators.map((s) => html`<span key=${s.playerId} class=${`specbar__who${s.playerId === myId ? ' is-me' : ''}${s.connected === false ? ' is-offline' : ''}`}>
+    ${compact ? html`<${SpectatorPill} spectators=${facts.spectators} myId=${myId} isHost=${facts.isHost} onRemove=${onRemove} />`
+      : facts.spectators.map((s) => html`<span key=${s.playerId} class=${`specbar__who${s.playerId === myId ? ' is-me' : ''}${s.connected === false ? ' is-offline' : ''}`}>
       ${s.connected === false ? html`<${Icon} name="wifiOff" />` : null}${s.name || t('博士')}${s.playerId === myId ? html`<span class="seat__you">${t('你')}</span>` : null}
       ${facts.isHost ? html`<${Button} variant="ghost" size="sm" square=${true} icon="close" loading=${busy === `rs${s.playerId}`}
         onClick=${() => onRemove(s.playerId)} aria-label=${t('移出观战者 {name}', { name: s.name || '' })} title=${t('移出该观战者')} />` : null}

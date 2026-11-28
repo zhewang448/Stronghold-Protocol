@@ -17,10 +17,26 @@ import { commandDisplayEffects } from '../../../shared/commandDisplay.js';
 export class PlayerViews {
   bandProgressView() { return bandProgressView(this); }
 
+  /**
+   * The appearance a summon wears (docs/SKINS.md): the outfit of the operator that owns it. A token record has no
+   * charId, so `skinFor` alone cannot resolve it; the owner piece can (hand, temp or board).
+   * @param {any} p a board / hand / temp piece
+   * @returns {string|null}
+   */
+  tokenSkin(p) {
+    if (!p || p.kind !== 'token' || p.ownerUid == null) return null;
+    const owner = this.find(p.ownerUid)?.piece;
+    if (!owner || owner.kind !== 'chess') return null;
+    // Match battleInput: a 自选 owner wears its pick's outfit; otherwise resolve the effective body, stand-in included.
+    const pick = this.diyPickOf(owner.id);
+    return this.skinFor(this.gd.chess(owner.id), pick ? pick.charId : null);
+  }
+
   pieceView(p, rc = null) {
     const rec = p.kind === 'item' ? this.gd.item(p.id) : p.kind === 'token' ? this.gd.token(p.id) : this.gd.chess(p.id);
-    // 皮肤 (docs/SKINS.md): skinFor resolves the effective body, including stand-ins and 自选 picks, on every surface.
-    const skinId = p.kind === 'chess' ? this.skinFor(rec) : null;
+    // 皮肤 (docs/SKINS.md): skinFor resolves the effective body, including stand-ins and 自选 picks, on every surface;
+    // a summon wears its owner's outfit (tokenSkin).
+    const skinId = p.kind === 'chess' ? this.skinFor(rec) : p.kind === 'token' ? this.tokenSkin(p) : null;
     const v = {
       uid: p.uid,
       kind: p.kind,
@@ -118,7 +134,7 @@ export class PlayerViews {
       bandId: this.bandId,
       ...(this.command ? { command: commandView(this), commandDraft: commandDraftView(this) } : {}),
       ready: this.ready,
-      canReady: this.alive && this.tempEmpty && !this.personalChoice && !this.commandDrafts.length && this.m.phase === PHASE.PREP,
+      canReady: this.alive && !this.tempBlocksReady && !this.personalChoice && !this.commandDrafts.length && this.m.phase === PHASE.PREP,
       personalChoice: this.personalChoice ? {
         id: this.personalChoice.id,
         round: this.personalChoice.round,
@@ -133,6 +149,14 @@ export class PlayerViews {
         refreshPrice: free ? 0 : this.gd.refreshPrice,
         freeRefreshes: this.shop.freeRefreshes,
         frozen: this.shop.frozen,
+        refreshSeq: Number(this.shop.refreshSeq) || 0,
+        specialRefresh: !!this.shop.specialRefresh,
+        // A charge that is waiting for its roll, from either source: 佩佩's armed count (one per 2/4/6 upgrade,
+        // specialRefreshCharges), or a garrison's queued bondRefresh. Boolean in the view: the button shows
+        // its special state while AT LEAST one charge is pending. A 指挥 refresh does not spend bondRefresh and
+        // does not set specialRefresh [ASSUMED], so a queued charge stays armed and the row stays ordinary.
+        specialRefreshArmed: (Number(this.shop.specialRefreshCharges) || 0) > 0
+          || (Array.isArray(this.shop.bondRefresh) && this.shop.bondRefresh.length > 0),
         layout: { ...(this.shop.layout || this.gd.shopSlots(this.shop.level)) },
         slots,
         // `source` 'merge' = the promotion reward (晋升奖励); any other offer (a strategy, an item, a 特质) carries the

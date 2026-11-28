@@ -35,6 +35,8 @@ export class PlayerBasics {
   // Owner-requested room extension (2026-11-15); a season's native equipment row is always retained.
   get equipHand() { return this.gd.config.version?.rules?.equipHand === true || ruleOption(this.m.rules, 'equipHand') === 'separate'; }
   get tempEmpty() { return this.temp.every((x, i) => (this.equipHand && i < TEMP_SIZE) || x == null); }
+  // Official Regulation screenshots (2026-11-27): Ready accepts overflow after client confirmation.
+  get tempBlocksReady() { return !this.tempEmpty && this.gd.config.version?.family !== 'regulation'; }
 
   /**
    * Index of the prep whose deadline resolves a temp piece (compare with `prepsEnded`): recorded when the piece entered

@@ -19,6 +19,7 @@ What is read (paths relative to the AB root, see extract.py CANDIDATES):
 and from the repository: data/chess.json, backups.json, enemies.json, tokens.json (the unit list, the skills, the
 enemies' talent keys) and, when setup fetched them, .cache/gamedata/excel/character_table.json, battle_equip_table.json
 and uniequip_table.json (our data's talent indexes → the prefabs' Talents/<key> nodes, index.json units[id].talentKeys).
+The pinned Regulation cache supplies any of these tables missing from the main cache.
 
 What is written under <out>/fx (every file is listed in data/local-fx.json, next to the --manifest — its own file: ~8,800
 entries kept out of data/local-assets.json, which has no fx group — and the server hands that list out with each URL
@@ -27,7 +28,9 @@ carrying its file's content hash):
                        its talents and common / general abilities (their effects' roles, when they act, the buff
                        template actions that cast them, our data's talent ids); per skill its effects with their
                        roles (start / loop / range / hit / end …, from the skill prefab and the buff templates, with
-                       the buffs' lives), its abilities' projectiles and the mode it switches to; the projectiles; the
+                       the buffs' lives), its abilities' projectiles and the mode it switches to (an exact `s<n>`
+                       mode of `skchr_` / `sktok_` when the prefab stores none); uses an ability adds when one of
+                       its triggers names a template of that skill (`from` starts with `trigger `); the projectiles; the
                        generic keys (hits, deaths, deploy, status loops)
   textures.json        texture key → size, wrap, filter, alpha, the WebP or PNG files
   prefabs/<file>.json  one descriptor per effect prefab: nodes (Unity-native transforms), ParticleSystems (every
@@ -37,6 +40,7 @@ carrying its file's content hash):
   mesh/<key>.json      meshes of mesh particles, MeshRenderers, SkinnedMeshRenderers and mesh shapes
 Everything is (c) Hypergryph; for private, non-commercial fan use only. Nothing of it is ever committed.
 """
+import contextlib
 import hashlib
 import json
 import math
@@ -316,6 +320,9 @@ TOGGLE_CHECKER = re.compile(r'ToggleChecker$')
 # buff template actions that cast / stop an ability by its name (`_abilityName`: a GameObject name or a namedAsAlias)
 TRIGGER_ACTION = re.compile(r'^Trigger\w*Abilit')
 STOP_ACTION = re.compile(r'^(Interrupt\w*Abilit|PauseAbility$)')
+# buff template actions that fire their `_projectileKey` (graph_projectiles): EmitProjectile and its variants, the
+# events' own emitters (Act55SideEmitHorizontalFireballs, …)
+EMIT_ACTION = re.compile(r'Emit\w*(Projectile|Fireball|Volley)')
 # the group abilities' choice of a sub-ability (ability_entry `select`)
 GROUP_SELECT = {'AbilityRandomGroup': 'random', 'AbilitySelectableGroup': 'trigger', 'BurstAttackGroup': 'trigger',
                 'AbilityFirstSucceedGroup': 'firstSucceed', 'AbilityParallelGroup': 'parallel', 'AbilitySequenceGroup': 'sequence'}
@@ -1855,6 +1862,22 @@ def buffs_in(v):
     return out
 
 
+def collect_template_keys(v, out, depth=0):
+    """Every non-empty `templateKey` string under `v`. BuffData is not required: a SkillProgressHooker's restore buff
+    (凯尔希·思衡托 S3, `kalts2_s_3[restore]`) names a template without an override effect, and buffs_in skips that dict."""
+    if depth > 12:
+        return
+    if isinstance(v, dict):
+        k = v.get('templateKey')
+        if isinstance(k, str) and k:
+            out.add(k)
+        for x in v.values():
+            collect_template_keys(x, out, depth + 1)
+    elif isinstance(v, list):
+        for x in v:
+            collect_template_keys(x, out, depth + 1)
+
+
 def buff_life(b):
     """The life of a BuffData (§33.17): {type (LIFE_TYPES: IMMEDIATELY — applied and gone at once, LIMITED — for a time,
     INFINITY — until removed: its ability ends, the target leaves an aura, …; CUSTOM), time? (`lifeTime` s, when set),
@@ -1963,6 +1986,37 @@ def graph_links(state):
             if isinstance(b.get('templateKey'), str) and b['templateKey'] and b['templateKey'] not in creates:
                 creates.append(b['templateKey'])
     return abilities, switches, creates
+
+
+def graph_projectiles(state):
+    """The projectiles an action graph fires (2026-11-26): [(node type, projectile key in lower case)…], the
+    `_projectileKey` of its EMIT_ACTION nodes — EmitProjectile, EmitProjectileToTileUseSelector,
+    EmitDirectionalMapEdgeProjectileVolley (塔露拉 S3's 簇火, template oxi_s_3_wave), …; a node that only tests a shot's key
+    (CheckSourceProjectileKey, AtkScaleUp's `_filterProjectileKey`) or follows one (CreateProjectileFollowEffect) fires
+    nothing. Until then a skill whose only shots came from its buffs' templates listed no projectile."""
+    out = []
+    for typ, n in graph_nodes(state):
+        k = n.get('_projectileKey')
+        if EMIT_ACTION.search(typ) and isinstance(k, str) and k and (typ, k.lower()) not in out:
+            out.append((typ, k.lower()))
+    return out
+
+
+def template_projectiles(templates, tkey):
+    """The projectile keys a buff template's actions fire (buff_templates `projectiles`), with those of the templates its
+    CreateBuff… actions create (`creates`, followed once each), in first-seen order; [] for an unknown template."""
+    out, seen, todo = [], set(), [tkey] if isinstance(tkey, str) and tkey else []
+    while todo:
+        k = todo.pop(0)
+        if k in seen:
+            continue
+        seen.add(k)
+        t = templates.get(k) or {}
+        for _ev, _typ, key in t.get('projectiles') or []:
+            if key not in out:
+                out.append(key)
+        todo.extend(x for x in t.get('creates') or [] if x not in seen)
+    return out
 
 
 def template_uses(tkey, template, on, buff):
@@ -2535,11 +2589,13 @@ def strings_of(v, out):
 def buff_templates(env, ek):
     """templateKey → {effect: key | None, graph: [[buff event, action node type, field, key]…], abilities?: [[buff
     event, action node type, ability name, 'cast' | 'stop']…], switches?: [[buff event, mode index | 'bb',
-    restoreDefault]…], creates?: [template keys]} for every buff template (BUFF_TEMPLATES, Torappu
-    BuffTemplateHolder._templates) that names an effect, an ability, a mode switch or another template: a buff whose
-    overrideEffectKey is empty loops its template's effectKey; the graph's CreateEffect / CreateBuff nodes play at
-    their buff event; the abilities (v3, graph_links) are the ones its TriggerAbility* / Interrupt* actions cast and
-    stop — how the client ties a common ability or a talent's ability to an event."""
+    restoreDefault]…], creates?: [template keys], projectiles?: [[buff event, action node type, projectile key]…]} for
+    every buff template (BUFF_TEMPLATES, Torappu BuffTemplateHolder._templates) that names an effect, an ability, a mode
+    switch, another template or a projectile it fires: a buff whose overrideEffectKey is empty loops its template's
+    effectKey; the graph's CreateEffect / CreateBuff nodes play at their buff event; the abilities (v3, graph_links) are
+    the ones its TriggerAbility* / Interrupt* actions cast and stop — how the client ties a common ability or a talent's
+    ability to an event; the projectiles (graph_projectiles) join the projectiles of the skill or ability whose buff
+    carries the template (node_entry)."""
     try:
         files = env.load_rel(BUFF_TEMPLATES)
     except Exception:  # noqa: BLE001 — an older client without the holder: buffs keep their override keys only
@@ -2552,7 +2608,7 @@ def buff_templates(env, ek):
             for t in (env.tt(o).get('_templates') or []):
                 if not isinstance(t, dict) or not t.get('templateKey'):
                     continue
-                graph, abilities, switches, creates = [], [], [], []
+                graph, abilities, switches, creates, projectiles = [], [], [], [], []
                 for it in ((t.get('eventToActions') or {}).get('_items') or []):
                     ev = event_name(BUFF_EVENTS, it.get('key')) or it.get('key')
                     state = (it.get('value') or {}).get('SerializedState')
@@ -2562,11 +2618,13 @@ def buff_templates(env, ek):
                     abilities += [[ev] + x for x in ab]
                     switches += [[ev] + x for x in sw]
                     creates += [x for x in cr if x not in creates]
+                    projectiles += [[ev, typ, key] for typ, key in graph_projectiles(state)]
                 effect = ek(t.get('effectKey')) if t.get('effectKey') else None
-                if effect or graph or abilities or switches or creates:
+                if effect or graph or abilities or switches or creates or projectiles:
                     out[t['templateKey']] = {'effect': effect, 'graph': graph, **({'abilities': abilities} if abilities else {}),
                                              **({'switches': switches} if switches else {}),
-                                             **({'creates': creates} if creates else {})}
+                                             **({'creates': creates} if creates else {}),
+                                             **({'projectiles': projectiles} if projectiles else {})}
     return out
 
 
@@ -2623,8 +2681,10 @@ def node_entry(env, root, ek, pk, effect_refs, templates, node_name=None, stop=N
     switches to, or null), uses (behaviour_uses of every behaviour; an emitter use of an ability that fires a projectile
     carries its `projectileKey`, v3), roles (roles_of), unclassified (keys found in the subtree that no use places),
     abilities (v3: ability_info of every GameObject, with `node`). `node_name(go, name)` gives a use's `node` (default:
-    the GameObject's name); `stop(go)` skips a child subtree that another entry exports."""
+    the GameObject's name); `stop(go)` skips a child subtree that another entry exports. The projectiles include the
+    ones its buffs' templates fire (template_projectiles: 塔露拉 S3's projectile_chr_oxi_s_3_heatwave, 2026-11-26)."""
     strings, uses, mode, stack, root_mbs, abilities, switches, named = set(), [], None, [root], [], [], [], []
+    tpls, fired = set(), set()
     while stack:
         go = stack.pop()
         gd = env.tt(go)
@@ -2645,12 +2705,14 @@ def node_entry(env, root, ek, pk, effect_refs, templates, node_name=None, stop=N
             fields = {k: v for k, v in d.items() if k not in SKIP_FIELDS}
             strings_of(fields, strings)
             named += bb_ability_names(fields)            # the abilities its buffs' generic templates cast (v3)
+            collect_template_keys(fields, tpls)        # kept off the stored entry; apply_trigger_uses reads it
             for b in buffs_in(fields):                  # the mode switches its buffs' templates make (crawl_units, v3)
                 for ev, idx, restore in (templates.get(b.get('templateKey')) or {}).get('switches') or []:
                     if idx == 'bb':
                         idx = next((int(x['value']) for x in b.get('blackboard') or [] if isinstance(x, dict)
                                     and x.get('key') == 'mode' and isinstance(x.get('value'), (int, float))), None)
                     switches.append({'event': ev, 'mode': idx, 'restore': restore, 'buff': b.get('buffKey') or None, 'node': name})
+                fired.update(template_projectiles(templates, b.get('templateKey')))   # the shots its templates fire
             found_uses = behaviour_uses(cls, fields, ek, templates, node=name, ability=ability if 'Emitter' in cls else None)
             if info and info.get('projectileKey') and 'Emitter' in cls:
                 for u in found_uses:
@@ -2665,9 +2727,10 @@ def node_entry(env, root, ek, pk, effect_refs, templates, node_name=None, stop=N
     placed = {k for u in uses for k in list(u['keys']) + [x for x in u.get('slots') or [] if x]}
     root_class, root_ability = skill_root(root_mbs)
     return {'rootClass': root_class, 'rootAbility': root_ability,
-            'effects': sorted(found | placed), 'projectiles': sorted({pk(x) for x in strings if pk(x)}), 'mode': mode,
+            'effects': sorted(found | placed), 'projectiles': sorted({pk(x) for x in strings | fired if pk(x)}), 'mode': mode,
             **({'modeBy': 'data'} if mode is not None else {}), 'uses': uses, 'roles': roles_of(uses),
-            'unclassified': sorted(found - placed), 'abilities': abilities, '_switches': switches, '_named': named}
+            'unclassified': sorted(found - placed), 'abilities': abilities, '_switches': switches, '_named': named,
+            '_templates': sorted(tpls)}
 
 
 def skill_entry(env, root, ek, pk, effect_refs, templates):
@@ -2675,7 +2738,127 @@ def skill_entry(env, root, ek, pk, effect_refs, templates):
     e = node_entry(env, root, ek, pk, effect_refs, templates)
     e.pop('_switches', None)
     e.pop('_named', None)
+    e.pop('_templates', None)               # private: only crawl_units' skill() keeps it, off the stored entry
     return e
+
+
+def skill_owned_by(uid, sid):
+    """Whether this unit's character code owns `sid` (`skchr_<code>` / `sktok_<code>`), so crawl_units may replace
+    that shared `index.skills` entry. A code may end in a digit (char_1052_kalts2, char_1021_kroos2). A purely
+    numeric segment (the char number) is not a code. Shared `skcom_*` ids match neither, and stay on the unit copy."""
+    codes = [p for p in str(uid or '').lower().split('_')[2:]
+             if len(p) > 2 and p.isalnum() and any(c.isalpha() for c in p)]
+    text = str(sid or '').lower()
+    return any(re.search(r'(?:^|_)' + re.escape(c) + r'(?:_|$)', text) for c in codes)
+
+
+def named_skill_mode(sid, mode_names):
+    """Index of the mode named `s<n>` (any case) for a `skchr_` / `sktok_` id ending in `_<n>`, or None.
+
+    The skill prefab often never writes that index (卡涅利安's modes are only named S1; 傀影的替身's `sktok_phatom_2`
+    is not an `skchr_` id). A suffixed name — S3_1, S1_FlyLoop, S2(U), S2_Sub — is not this mode: the client picks
+    among those at runtime, and one skill graph cannot stand for every branch. [ASSUMED] where the client does not
+    store the index and the name is exactly `s<n>`."""
+    m = re.match(r'sk(?:chr|tok)_.+_(\d+)$', str(sid or ''))
+    if not m:
+        return None
+    want = 's' + m.group(1)
+    names = [str(x or '').lower() for x in (mode_names or [])]
+    return names.index(want) if want in names else None
+
+
+def trigger_uses_extra(skill, modes, abilities=None, template_keys=None):
+    """Uses and projectile keys an ability adds when one of its triggers names a template this skill's prefab uses
+    (凯尔希·思衡托 S3, `kalts2_s_3[restore]` → RespawnBorn). Does not mutate `skill`.
+
+    A mode's attack and a mode-scoped ability that no template triggers are not copied: the client already plays
+    those from the mode (`_attackSet`, `_modeOk`), and copying them onto the skill would play them twice. A key the
+    skill already names stays where it is. An ability whose mode list does not include this skill's mode is that
+    other mode's. A projectile is included only when its ability contributed at least one new use. Returns
+    `(uses, projectiles)`, both empty when the mode index is missing or nothing new is added.
+
+    `from` is `trigger <template> <original from>` so a binding can tell these from the skill prefab's own uses."""
+    if not isinstance(skill, dict):
+        return [], []
+    modes = list(modes or [])
+    idx = skill.get('mode')
+    if isinstance(idx, bool) or not isinstance(idx, int) or idx < 0 or idx >= len(modes):
+        return [], []
+    mode = modes[idx] if isinstance(modes[idx], dict) else {}
+    name = mode.get('name') if isinstance(mode.get('name'), str) and mode.get('name') else str(idx)
+    known = set()
+    for k in skill.get('effects') or []:
+        if isinstance(k, str):
+            known.add(k)
+    for u in skill.get('uses') or []:
+        if isinstance(u, dict):
+            for k in u.get('keys') or []:
+                if isinstance(k, str):
+                    known.add(k)
+    have_proj = set(p for p in (skill.get('projectiles') or []) if isinstance(p, str))
+    tkeys = set(k for k in (template_keys or []) if isinstance(k, str) and k)
+    uses, projs = [], []
+    for ab in abilities or []:
+        if not isinstance(ab, dict):
+            continue
+        amodes = [m for m in (ab.get('modes') or []) if isinstance(m, str)]
+        if isinstance(ab.get('mode'), str) and ab['mode'] not in amodes:
+            amodes.append(ab['mode'])
+        trig = None
+        for t in ab.get('triggers') or []:
+            if isinstance(t, dict) and isinstance(t.get('template'), str) and t['template'] in tkeys:
+                trig = t['template']
+                break
+        if trig is None:
+            continue
+        if amodes and name not in amodes:
+            continue
+        added = False
+        src = 'trigger %s' % trig
+        for u in ab.get('uses') or []:
+            if not isinstance(u, dict):
+                continue
+            keys = [k for k in (u.get('keys') or []) if isinstance(k, str) and k and k not in known]
+            if not keys:
+                continue
+            nu = dict(u)
+            nu['keys'] = keys
+            nu['from'] = '%s %s' % (src, u.get('from') or ab.get('class') or ab.get('name') or 'ability')
+            if not nu.get('node') and ab.get('node'):
+                nu['node'] = ab['node']
+            slots = nu.get('slots')
+            if isinstance(slots, list) and any(isinstance(s, str) and s not in keys for s in slots):
+                nu.pop('slots', None)
+                nu.pop('directionType', None)
+            uses.append(nu)
+            known.update(keys)
+            added = True
+        if added:
+            for p in ab.get('projectiles') or []:
+                if isinstance(p, str) and p and p not in have_proj and p not in projs:
+                    projs.append(p)
+    return uses, projs
+
+
+def apply_trigger_uses(skill, modes, abilities=None, template_keys=None):
+    """`skill` with trigger_uses_extra appended (uses, then effects / projectiles / roles). The same object when
+    there is nothing to add, so a skill the prefab already described is left as it was. `unclassified` is kept:
+    a copied key was not already in `effects`."""
+    extra, projs = trigger_uses_extra(skill, modes, abilities, template_keys)
+    if not extra and not projs:
+        return skill
+    out = dict(skill)
+    out['uses'] = list(skill.get('uses') or []) + extra
+    effects = set(k for k in (skill.get('effects') or []) if isinstance(k, str))
+    for u in extra:
+        for k in u.get('keys') or []:
+            if isinstance(k, str):
+                effects.add(k)
+    out['effects'] = sorted(effects)
+    prev = set(p for p in (skill.get('projectiles') or []) if isinstance(p, str))
+    out['projectiles'] = sorted(prev | set(projs))
+    out['roles'] = roles_of(out['uses'])
+    return out
 
 
 def crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log):
@@ -2744,6 +2927,8 @@ def crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log):
         return None
 
     skill_named = {}                    # skill id → the abilities its buffs name in their blackboards (v3)
+    skill_templates = {}                # skill id → buff template keys its prefab names (apply_trigger_uses; not stored)
+    skill_prefab = {}                   # skill id → the prefab entry, before a unit's trigger uses are appended
 
     def skill(sid):
         sid = skill_key(sid)
@@ -2752,6 +2937,8 @@ def crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log):
         entry = node_entry(shared, skill_roots[sid], ekn, pk, effect_refs, templates)
         entry.pop('_switches', None)
         skill_named[sid] = entry.pop('_named', [])
+        skill_templates[sid] = entry.pop('_templates', [])
+        skill_prefab[sid] = entry
         for p in entry['projectiles']:
             projectile(p)
         skills[sid] = entry
@@ -2885,6 +3072,7 @@ def crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log):
             e = node_entry(env, r['go'], ekn, pk, effect_refs, templates, node_name=lambda go, nm: paths.get(gk(go), nm),
                            stop=lambda go, s=r['stop']: gk(go) in s)
             sw = e.pop('_switches')
+            e.pop('_templates', None)
             for p in e['projectiles']:
                 projectile(p)
             talent = r['kind'] == 'talent'
@@ -3027,12 +3215,12 @@ def crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log):
             if code:
                 sids |= {k for k in skill_roots if k.startswith(f'skchr_{code}_')}
             sids = {skill(sid) for sid in sorted(sids)} - {None}
-            for sid in sids:                     # no mode in the skill's data: the unit's mode named after the skill
-                m = re.match(r'skchr_.+_(\d+)$', sid)
-                names = [str(x.get('name') or '').lower() for x in u['modes']]
-                if sid in skills and skills[sid]['mode'] is None and m and f's{m.group(1)}' in names:
-                    skills[sid]['mode'] = names.index(f's{m.group(1)}')
-                    skills[sid]['modeBy'] = 'name'
+            for sid in sids:                     # no mode in the skill's data: the unit's mode named s<n>
+                if sid in skills and skills[sid]['mode'] is None:
+                    found = named_skill_mode(sid, [x.get('name') for x in u['modes']])
+                    if found is not None:
+                        skills[sid]['mode'] = found
+                        skills[sid]['modeBy'] = 'name'
             u['skills'] = {sid: skills[sid] for sid in sorted(sids) if sid in skills}
             # character_table.skills[].overridePrefabKey is an operator-local art override (e.g. 万顷 S1).
             # Keep it local: a shared skcom_* id must never change another operator's skill presentation.
@@ -3051,6 +3239,27 @@ def crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log):
                 u['talents'] = tal
             if abl:
                 u['abilities'] = abl
+            # An ability a buff template of this skill triggers (思衡托 S3, kalts2_s_3[restore] → RespawnBorn) is
+            # not among the skill prefab's own uses. Copy those uses. A mode's attack and a mode-scoped ability stay
+            # on the mode: the client already plays them. A skill with nothing new stays the same object. A later
+            # unit that adds nothing does not write the prefab back over an earlier owner's trigger uses.
+            # Shared skcom_* stays the prefab in index.skills (skill_owned_by); the unit copy still carries its own.
+            for sid, entry in list(u['skills'].items()):
+                base = skill_prefab.get(sid, entry)
+                tkeys = list(skill_templates.get(sid) or [])
+                for use in base.get('uses') or []:
+                    if isinstance(use, dict) and use.get('template'):
+                        tkeys.append(use['template'])
+                merged = apply_trigger_uses(base, u['modes'], u.get('abilities'), tkeys)
+                if merged is base and entry is base:
+                    continue
+                u['skills'][sid] = merged
+                if (sid in skills and skill_owned_by(uid, sid) and merged is not base
+                        and (skills[sid] is base or skills[sid] is entry)):
+                    skills[sid] = merged
+                for p in merged.get('projectiles') or []:
+                    if p not in projectiles:
+                        projectile(p)
             if (gd.get('talentKeys') or {}).get(uid):
                 u['talentKeys'] = gd['talentKeys'][uid]
             if u.get('spineEffects'):
@@ -3198,12 +3407,20 @@ def game_data(root):
             ids = token_skill_ids(rec)
             if ids:
                 token_skills[tid] = sorted(set(token_skills.get(tid, [])) | set(ids))
-    excel = Path(root) / '.cache' / 'gamedata' / 'excel'
+    cache = Path(root) / '.cache'
+    excel = [cache / 'gamedata' / 'excel']
+    try:
+        from autochess_themes import regulation_pin
+        excel.append(cache / ('gamedata@' + regulation_pin(root)) / 'excel')
+    except (OSError, RuntimeError):
+        pass
+
     def load_excel(n):
-        try:
-            return json.loads((excel / n).read_text(encoding='utf-8'))
-        except (OSError, ValueError):
-            return {}
+        for folder in excel:
+            doc = _read_json(folder / n)
+            if isinstance(doc, dict) and doc:
+                return doc
+        return {}
     # Repository-owned JSON reader; installed plugin code is never imported or executed.
     try:
         ref_reader = Path(__file__).with_name('plugin-fx.mjs')
@@ -3304,12 +3521,26 @@ def _read_json(path):
         return None
 
 
+def merge_recrawl(prev, crawled):
+    """index.json's units, projectiles, skills and skins after a --fx-units run (export_fx `units`): the records the run
+    crawled — its units, the skills they hold, their skins — replace the earlier set's (a unit the run could not read
+    keeps its earlier record); a projectile record joins only when the set lacks it (other units may fly an earlier one);
+    every other record of `prev` stays as it is. `crawled`: crawl_units' {units, projectiles, skills, skins}."""
+    old = lambda k: prev.get(k) if isinstance(prev.get(k), dict) else {}  # noqa: E731
+    new = lambda k: crawled.get(k) if isinstance(crawled.get(k), dict) else {}  # noqa: E731
+    return ({**old('units'), **new('units')}, {**new('projectiles'), **old('projectiles')},
+            {**old('skills'), **new('skills')}, {**old('skins'), **new('skins')})
+
+
 def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, jobs=None, root=None, fx_manifest=None,
-              texture_format='webp', add_only=False):
+              texture_format='webp', add_only=False, units=None):
     """The fx run (extract.py --only fx): writes <out_root>/fx/** and `fx_manifest` (default <root>/data/local-fx.json:
     the groups FX_GROUPS, every file); returns the number of files written. `manifest` (the groups of
     data/local-assets.json) gets nothing: extract.py drops the fx groups an earlier run left there (ran_groups). A
-    --fx-keys run (`keys`) updates those prefabs in the earlier set's index and file list."""
+    --fx-keys run (`keys`) updates those prefabs in the earlier set's index and file list. A --fx-units run (`units`:
+    unit ids) crawls those units again into the current set (merge_recrawl: their unit, skill and skin records replace
+    the earlier ones, new projectile records join) and exports only the effect prefabs they name that the set lacks;
+    everything else stays, as in an --fx-add-only run."""
     check_texture_format(texture_format)
     t_start = time.time()
     ab_root = Path(ab_root)
@@ -3318,9 +3549,15 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
     jobs = max(1, jobs or min(8, os.cpu_count() or 2))
     out = Path(out_root) / FX_SUB
     out.mkdir(parents=True, exist_ok=True)
+    units_only = [u for u in dict.fromkeys(units or []) if isinstance(u, str) and u]
+    if units_only and keys:
+        raise ValueError('--fx-keys and --fx-units do not combine (--fx-units exports what the units name)')
+    add_only = add_only or bool(units_only)
     previous = _read_json(out / 'index.json') if add_only else None
     if add_only and previous and (previous.get('format') != 'fx-index' or previous.get('version') != INDEX_VERSION):
         raise ValueError('--fx-add-only requires a current fx index')
+    if units_only and not previous:
+        raise ValueError('--fx-units requires a current fx index (it re-crawls units into that set)')
     timings = {}
 
     t0 = time.time()
@@ -3331,13 +3568,15 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
 
     t0 = time.time()
     gd = game_data(root)
-    if keys:
+    if units_only:
+        unit_ids = list(units_only)
+    elif keys:
         unit_ids = [CANNON_UNIT] if set(keys) & set(CANNON_FX) else []
     elif selection == 'sample':
         unit_ids = list(FX_SAMPLE_UNITS)
     else:
         unit_ids = gd['chars'] + gd['enemies'] + gd['tokens']
-    if add_only:
+    if add_only and not units_only:
         unit_ids = [uid for uid in unit_ids if uid not in ((previous or {}).get('units') or {})]
     enemy_idx = container_index(ab_root, (ENEMY_GLOB,), root / '.cache/fx/enemies.json', jobs, log) \
         if any(u.startswith('enemy_') for u in unit_ids) else {}
@@ -3355,6 +3594,8 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
     generic |= {k for k, rel in eff.items() if rel in FX_GENERIC_BUNDLES}
     if keys:
         wanted = set(keys) | skin_refs
+    elif units_only:              # what the re-crawled units name (the set lacks some of it: below)
+        wanted = set(referenced)
     else:                         # the used set holds the sample too (a full run never drops a key a sample has)
         wanted = set(FX_SAMPLE_KEYS) | set(FX_COVERAGE_KEYS) | referenced | generic
         # Explicit kit bindings place tile and target effects which are not
@@ -3375,7 +3616,11 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
     t0 = time.time()
     entries, textures, meshes, done = {}, {}, {}, set()
     todo, rounds = set(wanted), 0
-    with ProcessPoolExecutor(max_workers=jobs, initializer=_init_worker, initargs=(tuple(eff),)) as pool:
+    # jobs == 1 exports in this process (the map below). Skip the pool: building it always
+    # opens a semaphore, and that semaphore is unused when there is only one worker.
+    pool_cm = (ProcessPoolExecutor(max_workers=jobs, initializer=_init_worker, initargs=(tuple(eff),))
+               if jobs > 1 else contextlib.nullcontext())
+    with pool_cm as pool:
         while todo and rounds < 6:
             rounds += 1
             by_bundle = {}
@@ -3408,10 +3653,14 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
         'fx/mesh': {k: {'path': url(v['file']), 'kind': 'FxMesh', 'verts': v['verts']} for k, v in meshes.items()},
     }
     tex_all, set_name = dict(textures), 'keys' if keys else selection
+    client, prev_generic, generic_map = client_version(ab_root), [], {g: dict(v) for g, v in FX_GENERIC.items()}
     prev = previous if add_only else _read_json(out / 'index.json') if keys else None
     if isinstance(prev, dict) and prev.get('format') == 'fx-index' and prev.get('version') == INDEX_VERSION:
         # a --fx-keys run: these prefabs replace their earlier copies; the earlier set's units, skills, prefabs stay
-        if add_only:
+        if units_only:
+            units, projectiles, skills, skins = merge_recrawl(prev, {'units': units, 'projectiles': projectiles,
+                                                                     'skills': skills, 'skins': skins})
+        elif add_only:
             units, projectiles, skills, skins = ({**v, **(prev.get(k) or {})} for k, v in
                                                zip(('units', 'projectiles', 'skills', 'skins'), (units, projectiles, skills, skins)))
         else:
@@ -3426,15 +3675,25 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
         groups = {g: ({**v, **(old_groups.get(g) or {})} if add_only else {**(old_groups.get(g) or {}), **v})
                   for g, v in groups.items()}
         set_name = prev.get('set') or set_name
+        if add_only:
+            # the set's generic keys and map entries stay (a client whose buff bundle lost one still has the earlier
+            # set's prefab; FX_GENERIC entries added since join), and a tree with no version of its own (no
+            # hot_update_list.json: bundles staged by hand) keeps the set's
+            prev_generic = (prev.get('generic') or {}).get('keys') or []
+            for g, v in (prev.get('generic') or {}).items():
+                if g != 'keys' and isinstance(v, dict):
+                    generic_map[g] = {**generic_map.get(g, {}), **v}
+            client = client or (prev.get('source') or {}).get('client')
+    generic_keys = sorted({k for k in generic if k in summaries} | {k for k in prev_generic if k in summaries})
     groups = {'fx': {'index': {'path': url('index.json'), 'kind': 'FxIndex', 'version': INDEX_VERSION, 'set': set_name,
                                'prefabs': len(summaries)},
                      'textures': {'path': url('textures.json'), 'kind': 'FxTextures', 'count': len(tex_all)}},
               **{g: dict(sorted(v.items())) for g, v in groups.items()}}
     index = {
         'format': 'fx-index', 'version': INDEX_VERSION, 'set': set_name,
-        'source': {'root': ab_root.name, 'client': client_version(ab_root)},
+        'source': {'root': ab_root.name, 'client': client},
         'units': units, 'projectiles': projectiles, 'skills': skills, 'skins': skins,
-        'generic': {**FX_GENERIC, 'keys': sorted(k for k in generic if k in summaries)},
+        'generic': {**generic_map, 'keys': generic_keys},
         'prefabs': dict(sorted(summaries.items())),
     }
     write_atomic(out / 'index.json', json.dumps(index, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
@@ -3442,7 +3701,7 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
                                                    'textures': dict(sorted(tex_all.items()))}, separators=(',', ':')).encode('utf-8'))
     count = sum(len(v) for v in groups.values())
     write_atomic(fx_manifest, json.dumps({'version': MANIFEST_VERSION, 'format': 'fx-manifest', 'source': 'local-client',
-                                          'client': client_version(ab_root), 'set': set_name, 'count': count,
+                                          'client': client, 'set': set_name, 'count': count,
                                           'groups': groups}, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
     total = 3 + len(entries) + len(meshes) + sum(1 + (1 if v.get('half') else 0) for v in textures.values())
     if not keys and not add_only:                             # a full set: drop files an earlier run left behind

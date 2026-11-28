@@ -8,7 +8,7 @@ import { data, useData, localAsset } from '../data.js';
 import { parseRichText, rtClassName } from './richText.js';
 import { fillShowTags } from './showTags.js';
 import { t as tr } from '../../../shared/i18n.js';
-import { useStore } from '../store.js';
+import { store, useStore } from '../store.js';
 import { skinsStore, ownerSkin } from './skins.js';
 import { LiveArt } from './dynamicIllustration.js';
 import { settingsStore } from './settingsStore.js';
@@ -160,7 +160,8 @@ export function UnitThumb({ kind = 'chess', id, golden, size = 'md', tier, showT
     golden = golden ?? !!it?.isGolden;
   } else if (kind === 'token') {
     const tk = data.lookup('tokens', id);
-    src = tokenAvatarUrl(m, id);
+    const mine = ownerId == null || ownerId === store.get()?.me?.playerId;
+    src = tokenAvatarUrl(m, id, { skin: mine || settingsStore.get()?.otherSkins !== false ? skin : null });
     name = tk?.name || '';
   } else if (kind === 'enemy') {
     const e = data.lookup('enemies', id);

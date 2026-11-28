@@ -20,7 +20,8 @@
 //   audio.bgm[lobby|prep|combat|unite|boss], audio.bossBgm[bossId]     a track { loop, intro? }: replaced as a whole
 //   audio.voice / voiceJp / voiceEn / voiceKr / voiceNative[charId]  { <slot>: audio or a list of 1–16 }      audio.sfx.ui / battle[key]  audio
 //   audio.sfx.units[id]      { attack, hit, skill, die, born: audio, skills / attacks / hits: { <index>: audio } }
-// A skin's key (under `chars[charId].skins`) is the installation's own skin id — where its manifest has one, e.g.
+// A skin's key (under `chars[charId].skins`, and under `tokens[id].skins` for a summon's appearance, keyed by the
+// operator skin that brings it) is the installation's own skin id — where its manifest has one, e.g.
 // char_003_kalts@boc#6, else a name the plugin introduces (whatever wears a skin and the plugin have to agree on that
 // key) — wider than an entry key by '@' '#' '+', narrower by '/', and at most 64 characters where an entry key takes 128,
 // never a name of Object.prototype; a key shaped like an entry key (the stem form
@@ -172,7 +173,7 @@ export const ASSET_CONTAINERS = Object.freeze(/** @type {AssetContainer[]} */ ([
   { path: ['chars'], record: { fields: { avatar: 'image', avatarE2: 'image', portrait: 'image', portraitE2: 'image', illust: 'image', dynamic: 'dynamic', dynamicE2: 'dynamic', dynamicAvatar: 'dynamic',
       spine: { fields: { front: 'spine', back: 'spine' } }, skins: { each: OPERATOR_SKIN_RECORD, key: SKIN_KEY, max: SKINS_MAX, keyName: 'key (letters, digits, _ @ # + . -, at most 64 characters)', keyProblem: true } } } },
   { path: ['enemies'], record: { fields: { icon: 'image', spine: 'spine' } } },
-  { path: ['tokens'], record: { fields: { avatar: 'image', spine: 'spine' } } },
+  { path: ['tokens'], record: { fields: { avatar: 'image', spine: 'spine', skins: { each: SKIN_RECORD, key: SKIN_KEY, max: SKINS_MAX, keyName: 'key (letters, digits, _ @ # + . -, at most 64 characters)', keyProblem: true } } } },
   ...['bonds', 'items', 'bands', 'skills', 'modules', 'ui'].map((k) => ({ path: [k], record: 'image' })),
   ...['icon', 'large', 'battlecard', 'sub'].map((k) => ({ path: ['prof', k], record: 'image' })),
   // audio.bgm: the tracks by name — not combatAlts, a list of tracks the client reads by round

@@ -386,6 +386,44 @@ As the opening of this section says, the committed `data/assets.json` has no `sk
 path the installation's manifest does not carry yet and is `PLUGIN_REF` — it means something only once the installation's
 manifest has `skins` of its own; in this version only the fields of an operator's own record can be referenced.
 
+**An outfit's own lines (#733; PR #734 by @xcdoge, DESIGN §37.330).** An operator's skin may also carry the lines that
+outfit was recorded with: `voice` (the Chinese dub), `voiceJp`, `voiceEn`, `voiceKr` and `voiceNative` — the trees of
+`audio.voice` …, each keyed by the same slots (`start`, `faceEnemy`, `select`, `place`, `skill1` … — a slot of another
+shape is a warning) with one audio file or a list of 1–16, checked, packed into `plugin.lock.json` and served like any
+other sound (`schemas/overlay.schema.json` `$defs.operatorSkinRecord`). While a player's piece wears the outfit, a slot
+it has plays its lines instead of the operator's of the same dub, and a slot it lacks — no key, an empty list after the
+composition, a file that failed to load — plays the operator's own. The outfit never picks the dub: 设置「语音语言」, the
+per-operator choice and 本土语言 decide it as before, so an outfit with Chinese lines only is heard by a player of 中文,
+and by a player of another dub only where the operator has no line of that dub (the Chinese fallback, which needs
+Chinese selected for download). Nor do an outfit's `voiceEn` / `voiceKr` / `voiceNative` lines bring their dub: they
+play only where this server also has that tree for the operator, and without it a player of that dub hears 中文 — the
+outfit's Chinese line, else the operator's ([ASSUMED]: one dub for all of an operator's slots). The lines follow the seat that owns the unit, like its model — a teammate fielding the
+same operator speaks in their own outfit, 显示其他玩家的皮肤 off speaks with the operator's lines — (docs/SKINS.md "Outfit
+voices"). A summon's skin carries no lines.
+
+```json
+"skins": { "char_003_kalts@boc#6": { "name": "残余",
+  "voice": { "select": ["voice/cn/select1.mp3", "voice/cn/select2.mp3"], "skill3": "voice/cn/skill3.mp3" },
+  "voiceJp": { "select": ["voice/jp/select1.mp3", "voice/jp/select2.mp3"] } } }
+```
+
+**A summon's own appearances.** A token record may also carry `skins`, keyed by the id of the OWNER outfit that brings
+each appearance (not the token's own): official `skin_table.json` `charSkins[*].tokenSkinMap` is the source (e.g.
+`char_250_phatom@sale#4` → `token_10007_phatom_twin_sale#4`). A summon skin is the same record an operator skin is
+(pictures and Front/Back model, without lines), at most 64 per summon, under the same key rules. A summon has no picker and no
+`room.skins` entry: it wears what its owner wears (docs/SKINS.md), so the client draws
+`tokens[<tokenId>].skins[<owner skin id>]` and falls back to the summon's own model.
+
+**The local extraction writes these records too.** `tools/local-extract/extract.py --only skins` (docs/ASSETS.md
+"Official outfits and the picture gallery") reverses `charSkins[*].tokenSkinMap` and writes
+`tokens[<tokenId>].skins[<owner skin id>]` into the same plugin and `skins.json` overlay as the operator outfits: the
+avatar is the 180×180 `tokenSkinId` Sprite of `spritepack/ui_char_avatar_*.ab` (optional: without it the record has no
+`avatar` and the summon's own is the fallback), the model is the `tokenSkinId` prefab of `skinpack/<tokenId>.ab`,
+and the record carries no `voice`. An appearance is written only for an owner outfit the
+run selected — `--only skins/<charId>` includes that operator's summons, and `--limit N` counts operator outfits only —
+and one summon keeps at most 64. The plugin asks for `assets.add` because 11 of the 59 summons are not among the 60
+`token_*` entries of `data/assets.json`; the other 48 are `assets.override`.
+
 **Wearing a skin — docs/SKINS.md.** The overlay above is what a *server's owner* installs and what a player switches on
 for themself (`scope: ["personal"]`, 设置 → 外观插件); **no room and no host is involved**, and this version has no
 server-side install route at all (upstream #652 closed the one that let any client make the server download files and

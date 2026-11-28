@@ -159,11 +159,63 @@ Three properties are load-bearing:
   model when the skin (or its model) is not in the manifest; `avatarUrl` / `portraitUrl` / `illustUrl` fall back to the
   operator's own pictures. The picker shows the operator's portrait on a skin that ships none.
 
+## Summons follow their owner's outfit (token skins)
+
+The official skin table's `charSkins[<skinId>].tokenSkinMap` maps a summon to an appearance per owner outfit (e.g.
+`char_250_phatom@sale#4` → `token_10007_phatom_twin_sale#4`). The remake carries it as the same cosmetic layer as an
+operator's outfits, not as a second choice:
+
+- **The plugin writes the summon's appearances under the owner's skin key**: `tokens[<tokenId>].skins[<skinId>]`, a skin
+  record (docs/PLUGINS.md §9). The key is the operator skin the player wears, so one token serves two owners' outfits.
+- **Every surface publishes the summon's `skin` as its owner's choice**: prep board, hand and 临时整备区
+  (`pieceView` / `_prepBoardUnits`) resolve it through the owner piece, passing a 自选 owner's picked `charId` to
+  `skinFor` just as `battleInput` does; the sim copies the owner unit's `skin` at
+  creation (including the late owner link), and `UnitInfo.ownerCharId` lets a running battle re-read the public choice
+  like an operator body.
+- **A missing skin or model falls back**: `spineEntry` / `tokenAvatarUrl` / `unitPictureUrl` use the summon's own
+  entry, then its own avatar and the owner's.
+- **The picker does not change**: a summon has no row and no stored key; it wears what its owner wears, and clearing the
+  outfit returns it to its own model. 设置「显示其他玩家的皮肤」 applies as for the owning operator.
+
+**Extracted from a local client.** A server's owner who has the official client can write these appearances with the
+job that writes the operator outfits: `tools/local-extract/extract.py --only skins` reverses the official
+`charSkins[*].tokenSkinMap` and writes every pair whose owner outfit the run selected as
+`tokens[<tokenId>].skins[<owner skin id>] = { name, group, avatar?, spine: { front, back? } }` into the same cosmetic
+plugin and the same `skins.json` overlay as those outfits (docs/ASSETS.md "Official outfits and the picture gallery";
+DESIGN §37.351). The model is the prefab named `tokenSkinId` inside `skinpack/<tokenId>.ab`, the `token_*` pack whose
+file name is the token id (its Spine is read through the prefab's SkeletonDataAsset), with Front / Back decided by the
+node names as for an operator (never the order; a one-sided model is the front). The avatar is the 180×180 Sprite
+named `tokenSkinId` in `spritepack/ui_char_avatar_*.ab`; when the client has none, the record carries no avatar and the
+summon's own is the fallback. `name` and `group` are the OWNER outfit's `displaySkin.skinName` and `skinGroupName` (a
+summon has no name of its own). A summon's record carries no voice slot ("Outfit voices" below), and the extraction
+writes no `portrait` / `illust`: the summon's own pictures are the fallback.
+
+The summon appearances are a run of the outfit job, not a roster of their own: `--only skins/<charId>` writes that
+operator's outfits and the summon appearances keyed by them, and `--limit N` counts operator outfits alone, so a
+limited run writes the summon appearances of the owner outfits it kept. They share the operator outfits'
+`local-skins-N` parts — 512 MB, 5000 files and 2000 folders per part, one budget for both kinds — instead of parts of
+their own. A part's `plugin.json` description names the summon outfits when the part holds any (a part of operator
+outfits alone does not claim them), and a part that holds summons alone is packed and passes
+`node tools/plugin.mjs check --strict` like any other. One summon keeps at most 64 appearances (the plugin's limit,
+docs/PLUGINS.md §9): the extractor writes the
+first 64 in official order and warns about the rest. Two appearances belong to units with no model by design: `token_10039_ulpia_block_epoque#48` is the 「[从不混淆的方向](https://prts.wiki/w/%E4%BB%8E%E4%B8%8D%E6%B7%B7%E6%B7%86%E7%9A%84%E6%96%B9%E5%90%91)」 that 乌尔比安's 「必须开辟的通路」 leaves on the original tile, and `token_10055_phatm2_mndclv_sightseer#4` is 酒神's 「[迷狂牢笼](https://prts.wiki/w/%E8%BF%B7%E7%8B%82%E7%89%A2%E7%AC%BC)」 from 「空剧场」. Their prefab has no SkeletonData, so the
+run skips them with their names in the log; that is expected, not a lost appearance. Of the 59
+summons the source module's client knew, 11 are not among the 60 `token_*` entries of `data/assets.json`, so the plugin
+asks for `assets.add` (docs/PLUGINS.md §9); the other 48 are overrides. That client exported 88 summon outfits over 57
+summons; the gamedata snapshot this repository pins (`skin_table.json` at 6f63c14e) lists 87 summon outfits over
+59 summons, with the same 11 / 48 split against `data/assets.json` — the count depends on the client; the 172 quoted under "Outfit voices" is the official full table's count, which no
+single client needs to carry. The art stays on that machine: `out/local-extract/` is git-ignored, and neither the
+repository nor a release package ships it (docs/ASSETS.md).
+
+[ASSUMED] The official autochess mode's own use of outfits is not established; this remake's cosmetic layer is the
+maintainer's decision, and the data model above is the official skin table's. Display only: `Unit.skin` is never read by
+a rule and `Battle.result()` is unchanged (`test/skins.test.js`).
+
 ## Picture-only outfits (0.3.2, B6)
 
 The maintainer's 2026-10-18 **option A** makes a `skins` record with pictures but no Spine wearable.
 The picker labels it 「仅更换头像与立绘」. Its owner's avatars and portraits change, including loadout (the list
-and the 卡片视图) / DIY, shop / reward cards, detail panels, bond members, thumbnails, settlement / result rows, combat metrics and the DOM fallback field.
+and the 卡片视图) / DIY, shop / reward cards (the DOM card and the canvas shop's card, §37.240), detail panels, bond members, thumbnails, settlement / result rows, combat metrics and the DOM fallback field.
 Battle Spine keeps the effective operator's default Front / Back. Missing image fields independently use the
 operator's existing normal / elite fallbacks; removing the plugin restores defaults without erasing the saved choice.
 Model outfits retain their model resolution and picture fallbacks. A replacement directly on `chars[charId]`

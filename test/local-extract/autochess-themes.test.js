@@ -203,6 +203,32 @@ print(json.dumps({
     assert.equal(out.first, 'sprites/bg_1.webp');
   });
 
+  test('sprite and prefab stems drop suffixes without str.removesuffix (Python 3.8)', () => {
+    const out = py(`
+book = t.SpriteBook()
+book.add({'name': 'plate', 'file': 'sprites/plate.webp', 'w': 8, 'h': 8})
+index = {'panel': [('ui/panel', None, 'assets/ui/panel.prefab')]}
+slash = chr(92)
+print(json.dumps({
+  'png': book.resolve('dir' + slash + 'Plate.png')['file'],
+  'webp': book.resolve('dir/Plate.webp')['file'],
+  'bare': book.resolve('Plate')['file'],
+  'both': t.strip_suffix(t.strip_suffix('foo.png.webp', '.png'), '.webp'),
+  'pngOnly': t.strip_suffix(t.strip_suffix('foo.png', '.png'), '.webp'),
+  'prefab': t.match_prefab(index, 'UI/Panel.prefab')[0],
+  'page': t.strip_suffix('Hero.PNG'.lower(), '.png'),
+  'keep': t.strip_suffix('hero.skel', '.png'),
+}))`);
+    assert.equal(out.png, 'sprites/plate.webp');
+    assert.equal(out.webp, 'sprites/plate.webp');
+    assert.equal(out.bare, 'sprites/plate.webp');
+    assert.equal(out.both, 'foo.png', 'only the trailing suffix goes, same as chained removesuffix');
+    assert.equal(out.pngOnly, 'foo');
+    assert.equal(out.prefab, 'ui/panel');
+    assert.equal(out.page, 'hero');
+    assert.equal(out.keep, 'hero.skel');
+  });
+
   test('a tight mesh is placed back inside the sprite rect from the bottom-left offset', () => {
     const out = py(`print(json.dumps({
   'ready': t.tight_origin(164, 77, 148, 59, 8.076, 11.076),
@@ -529,5 +555,244 @@ print(json.dumps({'kept': [c['name'] for c in tree['children']], 'front': [c['na
     const table = JSON.parse(jobs.stdout);
     assert.deepEqual(table.seasonEntry, { sub: 'ui/season/act3autochess/entry', bundle: 'activity/[uc]act3autochess.ab', prefab: 'panel_act3autochess_on_entry', clips: out.clips, format: 1 });
     assert.ok(table.expectedGroups.includes('ui/season/act3autochess/entry'), 'a full extract writes it (setup asks for --local again without it)');
+  });
+
+  test('a later shopdocs run refreshes changed ext_ and tex_ bytes; one run still numbers a repeated name _2', () => {
+    const out = py(`import os, shutil, tempfile
+from pathlib import Path
+import card_prefab as cp
+
+class Image:
+    def __init__(self, payload):
+        self.mode = 'RGBA'
+        self.size = (2, 2)
+        self.payload = payload
+    def save(self, buf, fmt, **kwargs):
+        buf.write(self.payload)
+
+class Rect:
+    width = 2
+    height = 2
+
+class Obj:
+    def __init__(self, path_id, payload):
+        self.path_id = path_id
+        self.image = Image(payload)
+        self.m_Rect = Rect()
+        self.m_Name = 'coin'
+    def read(self):
+        return self
+
+def fresh(dest):
+    return {
+        'dest': dest,
+        'ext_sprites': {},
+        'ext_used': set(),
+        'files': set(),
+        'tex_files': {},
+        'book': None,
+    }
+
+def slurp(dest, rel):
+    return (Path(dest) / rel).read_bytes().decode('ascii')
+
+def present(dest, rel):
+    return (Path(dest) / rel).is_file()
+
+root = tempfile.mkdtemp(prefix='shopdocs-refresh-')
+try:
+    dest = root
+    c = fresh(dest)
+    sprite1 = cp._export_sprite(Obj(11, b'img-A'), 'coin', c)
+    tex1 = cp._texture_file(Obj(21, b'tex-A'), 'coin', c)
+    sprite1_bytes = slurp(dest, sprite1)
+    tex1_bytes = slurp(dest, tex1)
+    c = fresh(dest)
+    sprite2 = cp._export_sprite(Obj(11, b'img-B'), 'coin', c)
+    tex2 = cp._texture_file(Obj(21, b'tex-B'), 'coin', c)
+    same = os.path.join(root, 'same')
+    os.makedirs(same)
+    c = fresh(same)
+    same_sprite = cp._export_sprite(Obj(1, b'one'), 'coin', c)
+    same_sprite_2 = cp._export_sprite(Obj(2, b'two'), 'coin', c)
+    again = fresh(same)
+    cached = cp._export_sprite(Obj(1, b'one'), 'coin', again)
+    cached_again = cp._export_sprite(Obj(1, b'CHANGED'), 'coin', again)
+    tc = fresh(same)
+    same_tex = cp._texture_file(Obj(7, b't1'), 'coin', tc)
+    same_tex_2 = cp._texture_file(Obj(8, b't2'), 'coin', tc)
+    still = os.path.join(root, 'still')
+    os.makedirs(still)
+    sc = fresh(still)
+    still_sprite = cp._export_sprite(Obj(3, b'same'), 'gem', sc)
+    still_tex = cp._texture_file(Obj(4, b'tsame'), 'gem', sc)
+    sprite_path = Path(still) / still_sprite
+    tex_path = Path(still) / still_tex
+    os.utime(str(sprite_path), (1, 1))
+    os.utime(str(tex_path), (1, 1))
+    sprite_before = sprite_path.stat().st_mtime_ns
+    tex_before = tex_path.stat().st_mtime_ns
+    sc = fresh(still)
+    still_sprite_2 = cp._export_sprite(Obj(3, b'same'), 'gem', sc)
+    still_tex_2 = cp._texture_file(Obj(4, b'tsame'), 'gem', sc)
+    out = {
+        'sprite1': sprite1,
+        'tex1': tex1,
+        'sprite1Bytes': sprite1_bytes,
+        'tex1Bytes': tex1_bytes,
+        'sprite2': sprite2,
+        'tex2': tex2,
+        'sprite2Bytes': slurp(dest, sprite2),
+        'tex2Bytes': slurp(dest, tex2),
+        'spriteDup': present(dest, 'sprites/ext_coin_2.webp'),
+        'texDup': present(dest, 'sprites/tex_coin_2.webp'),
+        'sameSprite': same_sprite,
+        'sameSprite2': same_sprite_2,
+        'sameSpriteBytes': slurp(same, same_sprite),
+        'sameSprite2Bytes': slurp(same, same_sprite_2),
+        'cached': cached,
+        'cachedAgain': cached_again,
+        'cachedBytes': slurp(same, cached_again),
+        'sameTex': same_tex,
+        'sameTex2': same_tex_2,
+        'sameTexBytes': slurp(same, same_tex),
+        'sameTex2Bytes': slurp(same, same_tex_2),
+        'stillSprite': still_sprite,
+        'stillSprite2': still_sprite_2,
+        'stillTex': still_tex,
+        'stillTex2': still_tex_2,
+        'stillSpriteMtime': sprite_path.stat().st_mtime_ns == sprite_before,
+        'stillTexMtime': tex_path.stat().st_mtime_ns == tex_before,
+    }
+finally:
+    shutil.rmtree(root)
+print(json.dumps(out))`);
+    assert.equal(out.sprite1, 'sprites/ext_coin.webp');
+    assert.equal(out.tex1, 'sprites/tex_coin.webp');
+    assert.equal(out.sprite1Bytes, 'img-A');
+    assert.equal(out.tex1Bytes, 'tex-A');
+    assert.equal(out.sprite2, 'sprites/ext_coin.webp', 'a later run keeps the name');
+    assert.equal(out.tex2, 'sprites/tex_coin.webp');
+    assert.equal(out.sprite2Bytes, 'img-B', 'changed sprite bytes replace the earlier file');
+    assert.equal(out.tex2Bytes, 'tex-B', 'changed texture bytes replace the earlier file');
+    assert.equal(out.spriteDup, false);
+    assert.equal(out.texDup, false);
+    assert.equal(out.sameSprite, 'sprites/ext_coin.webp');
+    assert.equal(out.sameSprite2, 'sprites/ext_coin_2.webp');
+    assert.equal(out.sameSpriteBytes, 'one', 'the first picture of a run stays put');
+    assert.equal(out.sameSprite2Bytes, 'two');
+    assert.equal(out.cached, 'sprites/ext_coin.webp');
+    assert.equal(out.cachedAgain, 'sprites/ext_coin.webp', 'the same path id returns the cached file');
+    assert.equal(out.cachedBytes, 'one');
+    assert.equal(out.sameTex, 'sprites/tex_coin.webp');
+    assert.equal(out.sameTex2, 'sprites/tex_coin_2.webp');
+    assert.equal(out.sameTexBytes, 't1');
+    assert.equal(out.sameTex2Bytes, 't2');
+    assert.equal(out.stillSprite, 'sprites/ext_gem.webp');
+    assert.equal(out.stillSprite2, out.stillSprite);
+    assert.equal(out.stillTex, 'sprites/tex_gem.webp');
+    assert.equal(out.stillTex2, out.stillTex);
+    assert.equal(out.stillSpriteMtime, true, 'identical sprite bytes are not rewritten');
+    assert.equal(out.stillTexMtime, true, 'identical texture bytes are not rewritten');
+  });
+
+  test('a first shopdocs pass into an empty directory names the same mask file as the next pass', () => {
+    const out = py(`import os, shutil, tempfile
+from pathlib import Path
+import card_prefab as cp
+
+class Image:
+    def __init__(self, payload):
+        self.mode = 'RGBA'
+        self.size = (4, 2)
+        self.payload = payload
+    def save(self, buf, fmt, **kwargs):
+        buf.write(self.payload)
+
+class Obj:
+    def __init__(self, path_id, payload):
+        self.path_id = path_id
+        self.image = Image(payload)
+    def read(self):
+        return self
+
+def fresh(dest, book):
+    return {
+        'dest': dest, 'book': book, 'ext_sprites': {}, 'ext_used': set(),
+        'files': set(), 'tex_files': {},
+    }
+
+def build_image(book, sliced):
+    # The same key order _image uses: sprite, size, optional slice, file, then sampling and the material.
+    image = {'type': 'sliced' if sliced else 'simple', 'color': '#11223344'}
+    image.update({'sprite': 'maskpic', 'w': 4, 'h': 2})
+    if sliced:
+        image['slice'] = [1, 2, 3, 4]
+    info = book.resolve(image['sprite'], (image['w'], image['h']))
+    if info and info.get('file'):
+        image['file'] = info['file']
+    image['wrapU'] = 1
+    image['mat'] = 'm'
+    return image
+
+def once(dest):
+    book = cp.DirBook(Path(dest) / 'sprites')
+    ctx = fresh(dest, book)
+    plain = build_image(book, False)
+    sliced = build_image(book, True)
+    # The material texture is exported after the Image, which is the order the money mask is walked in.
+    tex = cp._texture_file(Obj(21, b'mask-bytes'), 'maskpic', ctx)
+    untouched = {'type': 'simple', 'sprite': 'otherpic', 'w': 1, 'h': 1}
+    root = {'name': 'panel', 'image': plain, 'children': [
+        {'name': 'sliced', 'image': sliced, 'children': []},
+        {'name': 'plain', 'image': untouched, 'children': []},
+    ]}
+    late = set()
+    cp.bind_resolved_sprites([root], dest, late)
+    return {
+        'doc': json.dumps(root, separators=(',', ':')),
+        'tex': tex,
+        'bytes': (Path(dest) / tex).read_bytes().decode('ascii'),
+        'late': sorted(late),
+        'plainFile': plain.get('file'),
+        'otherFile': untouched.get('file'),
+    }
+
+root = tempfile.mkdtemp(prefix='shopdocs-mask-')
+try:
+    runs = [once(root) for _ in range(3)]
+    owned = os.path.join(root, 'owned')
+    os.makedirs(os.path.join(owned, 'sprites'))
+    Path(owned, 'sprites', 'maskpic.webp').write_bytes(b'own-picture')
+    Path(owned, 'sprites', 'tex_maskpic.webp').write_bytes(b'tex-picture')
+    kept = build_image(cp.DirBook(Path(owned) / 'sprites'), False)
+    out = {
+        'docs': [run['doc'] for run in runs],
+        'tex': [run['tex'] for run in runs],
+        'bytes': [run['bytes'] for run in runs],
+        'late': [run['late'] for run in runs],
+        'plainFile': [run['plainFile'] for run in runs],
+        'otherFile': [run['otherFile'] for run in runs],
+        'kept': kept.get('file'),
+    }
+finally:
+    shutil.rmtree(root)
+print(json.dumps(out))`);
+    assert.equal(out.docs[0], out.docs[1], 'a fresh directory matches the second pass');
+    assert.equal(out.docs[1], out.docs[2], 'a third pass matches the second');
+    assert.deepEqual(out.tex, [
+      'sprites/tex_maskpic.webp', 'sprites/tex_maskpic.webp', 'sprites/tex_maskpic.webp',
+    ]);
+    assert.deepEqual(out.bytes, ['mask-bytes', 'mask-bytes', 'mask-bytes']);
+    assert.deepEqual(out.plainFile, [
+      'sprites/tex_maskpic.webp', 'sprites/tex_maskpic.webp', 'sprites/tex_maskpic.webp',
+    ]);
+    assert.deepEqual(out.otherFile, [null, null, null]);
+    assert.deepEqual(out.late[1], []);
+    assert.deepEqual(out.late[2], []);
+    assert.deepEqual(out.late[0], ['sprites/tex_maskpic.webp']);
+    assert.ok(out.docs[0].includes('"h":2,"file":"sprites/tex_maskpic.webp","wrapU":1'), 'file sits where the node builder writes it');
+    assert.ok(out.docs[0].includes('"slice":[1,2,3,4],"file":"sprites/tex_maskpic.webp","wrapU":1'), 'a sliced image keeps file after slice');
+    assert.equal(out.kept, 'sprites/maskpic.webp', 'an image that already names its own file keeps it');
   });
 });

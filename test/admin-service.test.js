@@ -142,6 +142,7 @@ test('supervised server delegates restart and uses the explicit shutdown exit co
 
 test('Windows task runner honors console shutdown without entering its restart loop', { skip: process.platform !== 'win32', timeout: 10000 }, async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-task-shutdown-'));
+  fs.writeFileSync(path.join(root, 'package.json'), '{"type":"commonjs"}\n');
   fs.mkdirSync(path.join(root, 'scripts'));
   fs.mkdirSync(path.join(root, 'server'));
   fs.copyFileSync('scripts/run-server.cmd', path.join(root, 'scripts', 'run-server.cmd'));

@@ -108,8 +108,9 @@ summon slots; `temp[0..4]` has 5 permanent item slots. The equipment row does no
 `_fillHandFromTemp` refills each row in arrival order when recompute frees space, clearing the deadline on arrival.
 
 [ASSUMED] Owner decision 2026-11-09: equipment fills right-to-left; normal buys/reward picks and voluntary unequip
-require a free slot in their own row. Forced overflow goes to `temp[5..]`, blocks Ready and uses the existing temp
-prep deadline. Expiry returns stock/pool copies and dispatches item `onDestroy` (`reason: 'temp'`). Each stash entry
+require a free slot in their own row. Forced overflow goes to `temp[5..]` and uses the existing temp prep deadline.
+
+Regulation permits Ready after an overflow confirmation (official screenshots, 2026-11-27). Covenant rooms with the optional equipment row still require clearing overflow before Ready. Expiry returns stock/pool copies and retains the fork’s item `onDestroy` (`reason: 'temp'`) behaviour. Each stash entry
 sends its owner a private notice. `m.private.temp` contains only the five equipment slots and `stashCount` reveals
 only the hidden count. The client labels the row 装备区 and shows the stash count/rule separately from its slots.
 `g.move` accepts `{ area: 'temp', idx: 0..4 }` for items only with this switch. Boss benches retain the row −7 mapping.
@@ -640,6 +641,8 @@ Writes (validated, never throw on bad input; funds and available stock stay non-
 | `offerItems(ids, { tier, label })` | the same for items (slots of kind `'item'`, drawn as item cards) — 凯瑟琳 定向投放 style (player report #6 after 0.1.0) |
 | `triggerGarrisons(uid, eventType, { asUid })` | run another owned chess's 特质 of that eventType now (铃兰 "触发…的获得时效果"); 投资人 still multiplies SERVER_GAIN; SERVER_PRICE cannot be triggered; depth-capped |
 | `setShopSlot(i, { kind, id, price?, frozen? } \| null)` | rewrite a shop slot (special refreshes) |
+| `armSpecialRefresh()` | arm one special refresh for the next roll — 佩佩's 2/4/6 upgrade lights the refresh button at once while the roll waits; returns the charges now pending |
+| `markSpecialRefresh()` | mark this roll as a special refresh (the slots panel plays its special clip). It also spends one 佩佩 charge — whoever calls it, a plugin's handler included — so a plugin's own special refresh clears the button while `band:pepe:special` still holds a charge and the next manual refresh is special again [ASSUMED: the spend belongs in 佩佩's own onRefresh; a caller-aware split is the alternative] |
 | `addDeployCap(n)` / `setDeployCapAtLeast(n)` | deploy cap (+effects; 人事部文档 = 9) |
 | `setBondCountBonus(bondId, n)` | extra member count for a bond |
 | `setDeviceActive(alias, on)` / `setTileOverride(r, c, 'melee'\|'ranged'\|'none')` | terrain changes of this player's board (legality + battle input `deviceOverrides`) |
@@ -1416,3 +1419,14 @@ the original item. See [the match rule and footage](design/match.md#stainless-up
 ### 预选盟约与房间版本
 
 `Lobby.bondPlan` 使用 `dataFor(room).bonds` 校验 `bondId` 的存在及 `isCore`，包含当前版本和玩法插件的核心盟约；未入房时沿用服务器默认版本。规程新增的乌萨斯、伊比利亚和莱塔尼亚可正常预选、广播及重连恢复，`null` 清空选择。偏好继续只改变公共沟通状态，详见 [协议约定](design/network.md#预选盟约的版本校验2026-11-15)。
+
+
+### noStack bonds
+
+In 规程 (`config.version.family === 'regulation'`), `noStack: true` bonds have no permanent or temporary layers. Prep-side grants, battle-result
+settlement and temporary conversion skip them. Recompute drops obsolete balances from saved player state;
+pending views and helper ordering also ignore them. They still count for activation-based effects.
+Highest-layer selection considers stacking bonds only. See [official recordings](research/no-hidden-bond-layers-20261125.md).
+
+Covenant versions retain hidden permanent and temporary balances, highest-layer targeting, totals and helper
+ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noStack` targets.

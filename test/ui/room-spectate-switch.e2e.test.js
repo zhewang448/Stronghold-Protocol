@@ -95,7 +95,20 @@ for (const [engine, executablePath] of engines) test(`${engine}: a waiting-room 
     await host.click('.modal__actions button', '转为观战');
     await waitRole(host, true);
     await host.shot('mobile-watching');
-    const problems = problemsOf([host, guest]).filter((p) => !/\/(assets|media|fonts)\//.test(p));
+
+    await guest.page.evaluate(() => {
+      const { store } = globalThis.__SP__;
+      const room = store.get().room;
+      const spectators = [...room.spectators, ...[1, 2, 3].map(i => ({ playerId: `test-spectator-${i}`, name: `Spectator ${i}`, connected: true }))];
+      store.set({ room: { ...room, spectatorLimit: 20, spectators } });
+    });
+    await guest.page.waitForSelector('.specbar--compact [data-testid="spectators"]');
+    assert.match(await guest.page.$eval('.specbar__label', el => el.textContent), /4\s*\/20/);
+    await guest.click('.specbar--compact [data-testid="spectators"]');
+    await guest.page.waitForSelector('[data-testid="spectator-roster"]');
+    assert.equal((await guest.page.$$('[data-testid="spectator-roster"] [data-testid="spectator-remove"]')).length, 4);
+
+    const problems = problemsOf([host, guest]).filter((p) => !/\/(assets|media|fonts)\/|https:\/\/fonts\.(?:googleapis|gstatic)\.com\//.test(p));
     assert.deepEqual(problems, [], [...problems, ...errorStacks].join('\n'));
   } finally {
     await Promise.all([host.close(), guest.close()]);
