@@ -1,6 +1,6 @@
 # 卫戍协议：盟约 · Stronghold Protocol: Alliance
 
-![扩展版本](https://img.shields.io/badge/version-0.4.0--extended.3-blue)
+![扩展版本](https://img.shields.io/badge/version-0.4.0--extended.4-blue)
 ![上游基础版本](https://img.shields.io/badge/version-0.4.0-2ea44f)
 ![许可](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
@@ -17,11 +17,11 @@ A non-commercial fan remake of the Arknights mode *Stronghold Protocol: Alliance
 
 [本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/) · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [特色图鉴](docs/FORK-FEATURES.md) · [本库特色详解](#本库特色详解) · [和朋友一起玩](#和朋友一起玩) · [更新记录](docs/LOCAL-CHANGELOG.md) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
 
-> 当前版本为 **`v0.4.0-extended.3`**，基础游戏 0.4.0。同步上游第 84 轮，修复规程领袖战普通叠层与 Windows 守护器残留锁，新增设置搜索、跨期名片和 v6 战场场景。附启动器 1.4.1。 [发布说明](docs/RELEASE-V0.4.0-EXTENDED.3.md)
+> 当前版本为 **`v0.4.0-extended.4`**，基础游戏 0.4.0。同步上游第 85–91 轮，修正规程盟约层数、整备区容纳规则与装备库存，更新观战名单、官方特效和可露希尔画布商店。附启动器 1.4.1。 [发布说明](docs/RELEASE-V0.4.0-EXTENDED.4.md)
 >
 > 非官方、非商业同人项目，与《明日方舟》官方无隶属或授权关系。游戏素材与数据的权利归原权利人；代码、素材及截图的许可边界见 [NOTICE.md](NOTICE.md)。
 
-## 启动器有新版本：1.4.1
+## Windows 启动器 1.4.1
 
 1.1.0 及更早版本请从本次 Release 下载 StrongholdProtocolLauncher-v1.4.1-win-x64.zip，关闭旧启动器，解压替换 EXE 后重新打开。1.2.0 及以上可使用顶部「启动器更新」。1.4.1 新增下载代理选择，并可独立更新启动器；1.4.0 的动态立绘下载选择继续保留，默认关闭。关闭窗口不会停止后台游戏服务；已有实例在游戏控制台选择是否更新或补装动态素材。详见 [启动器说明](launcher/README.md)。
 
@@ -64,15 +64,15 @@ Windows 服主从同版本 Release 下载 StrongholdProtocolLauncher-v1.4.1-win-
 
 ### 下载整合包
 
-**v0.4.0-extended.3 的基础安装由 lite 程序包和 common、local、fx 三组素材分包组成，动态立绘使用可选的 dynamic-art.zip。** 推荐用启动器自动组装。手动安装时合并四个基础 ZIP 的同名文件夹，需要动态立绘时再合并 dynamic ZIP。本版增量包直接适用于 v0.4.0-extended.2。更早版本可在支持增量链的控制台升级，或用启动器重新安装。 [本库 Releases](https://github.com/zhewang448/Stronghold-Protocol/releases)
+**v0.4.0-extended.4 的基础安装由 lite 程序包和 common、local、fx 三组素材分包组成，动态立绘使用可选的 dynamic-art.zip。** 推荐用启动器自动组装。手动安装时合并四个基础 ZIP 的同名文件夹，需要动态立绘时再合并 dynamic ZIP。本版增量包直接适用于 v0.4.0-extended.3。更早版本可在支持增量链的控制台升级，或用启动器重新安装。 [本库 Releases](https://github.com/zhewang448/Stronghold-Protocol/releases)
 
 | 附件 | 适合的情况 |
 | --- | --- |
-| `*-assets.zip` | 带游戏代码、运行依赖、11 个官方战场场景、官方 3D 棋盘、40 组召唤物模型、中文 / 日文语音等本地素材与 224 套可选皮肤，适合希望直接启动的玩家 |
-| `*-lite.zip` | 带同版代码与运行依赖，首次启动时联网下载默认素材；官方战场场景、棋盘等本地素材和可选皮肤需另行导入 / 安装 |
-| `*-update.zip` | 发布时若提供，为控制台升级使用的增量附件；不能当作新安装包，版本不适配时改用完整包 |
+| `*-lite.zip` | 游戏代码与运行依赖。搭配三组基础素材分包组装新实例 |
+| `*-update.zip`、`*-update-index.json` | 控制台用于从 v0.4.0-extended.3 升级的增量包与索引 |
 | `*-common-art.zip`、`*-local-art.zip`、`*-fx-art.zip` | 签名素材分包，由支持分包的更新器和启动器按需下载 |
 | `*-dynamic-art.zip` | 可选动态动画包，默认不下载；可随时补装，取消选择不会删除已有素材 |
+| `*-art-index.json` | 启动器和更新器据此校验素材并匹配分包 |
 | `SHA256SUMS.txt` | 用于核对安装包的 SHA-256 校验值 |
 | `SHA256SUMS.txt.sig` | 维护者对校验值的 Ed25519 签名，控制台更新据此确认安装包来自本库；更早的版本没有此附件 |
 
