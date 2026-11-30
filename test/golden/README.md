@@ -124,3 +124,13 @@ The six corpora live under `<versionSlug>/`; root JSON files remain the default.
 | 第二期下半 | `fields` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `boss-boss_1-pair`, `boss-boss_2-solo`, `boss-boss_3-pair`, `boss-boss_4-solo`, `boss-boss_5-pair`, `boss-boss_6-solo`, `boss-boss_7-pair`, `hidden-boss_10-solo`, `hidden-boss_8-solo`, `hidden-boss_9-pair`, `hidden-boss_9-solo` |
 | 第二期下半 | `roster` | 新增官方特效事件及计数（§37.358、§37.363–§37.366、§37.371） | `roster-011`, `roster-013`, `roster-018`, `roster-035`, `roster-037` |
 | 第二期下半 | `roster` | 星熊 S3 增加前方切割命中（§37.360） | `roster-040` |
+
+## 本库第 92–94 轮 golden 变化
+
+规程 `act3autochess@V3_1` 的变化来自两处结算调整：
+
+- `boss-boss_17-pair` 和 `boss-boss_17-solo`。矩兽停止额外生成后兽，原先由【自化】强制退场的随行敌人继续走原路线，因此击杀、漏怪及伤害统计随之变化。
+- `coop4-ABYSS-7`。同盟终极的矩兽复算时没有后兽的全场伤害与扣血，AI 的最终攻势阵容和输出随之变化，首领池剩余 `7121434 → 5375808`。
+- `coop4-FUNNY-6`。暴躁铁皮 S1 改用射程触发，最终记录的一席累计伤害 `1798422 → 1798387`，胜负与其他结算字段一致。
+
+第二期下半复算与原记录一致。 [上游战斗修复](https://github.com/sganggs/Stronghold-Protocol/commit/c9631835c)

@@ -51,7 +51,7 @@ import { bondStage } from './gameLogic/bonds.js';
 import { sortBonds, bondMembers, nextThreshold, bondTier, harmonyMembers, HARMONY_BOND, memberHeadCount, briefingBondTip, diyGetter, diyRecordFor, memberStandIn, standInForText } from './gameLogic.js';
 import { formatBondEffect } from './richText.js';
 import { bondEffectRecord } from './bondEffect.js';
-import { bondIconUrl, uiUrl } from './assetUrls.js';
+import { bondIconUrl } from './assetUrls.js';
 import { data } from '../data.js';
 import { t, tc, tParts, tName } from '../../../shared/i18n.js';
 
@@ -166,20 +166,22 @@ function BondScroller({ count, children }) {
   </div>`;
 }
 
-/** Use the original III sprite; crop out five-pixel stroke periods for I and II. */
-function BondStage({ tier }) {
-  const [badSrc, setBadSrc] = useState(null);
-  if (!(tier > 0)) return null;
-  const numeral = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ'][tier - 1] || tier;
+/**
+ * The phase level over the disc (gameLogic bondStage; nothing at 0), drawn as the official bond_level_1–3 sprites are:
+ * one to three white bars (client [uc]autochessbattle hud/autochess_hud_bond_item, 24 × 24 px: bars 3 × 12 px, 2 px
+ * apart, centred, in a soft dark halo; bond.css .bslot__stage-bars). Not the mirror's `hudBondItem/bond_level_3.png`:
+ * that file is a byte copy of the folder's select_frame (the selection bracket), and the old crop of it read as a thin
+ * mint line instead of Ⅰ / Ⅱ (the owner, 2026-11-30). A level above Ⅲ (none in the data) is the plain numeral.
+ */
+const stageNumeral = (stage) => ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ'][stage - 1] || stage;
+
+function BondStage({ tier: stage }) {
+  if (!(stage > 0)) return null;
+  const numeral = stageNumeral(stage);
   const label = t('阶段 {tier}', { tier: numeral });
-  const src = uiUrl(data.get('assets'), 'hudBondItem/bond_level_3');
-  if (tier > 3 || !src || badSrc === src) return html`<span class="bslot__stage" role="img" aria-label=${label}>${numeral}</span>`;
-  const left = tier === 1 ? .09 : tier === 2 ? .14 : .24;
+  if (stage > 3) return html`<span class="bslot__stage" role="img" aria-label=${label}>${numeral}</span>`;
   return html`<span class="bslot__stage" role="img" aria-label=${label} title=${label}>
-    <span class="bslot__stage-sprite" style=${`--stage-left: ${left}rem; --stage-width: ${tier === 3 ? .24 : left + .05}rem`} aria-hidden="true">
-      <span class="bslot__stage-left"><img src=${src} alt="" draggable=${false} onError=${() => setBadSrc(src)} /></span>
-      ${tier < 3 ? html`<span class="bslot__stage-right"><img src=${src} alt="" draggable=${false} onError=${() => setBadSrc(src)} /></span>` : null}
-    </span>
+    <span class="bslot__stage-bars" aria-hidden="true">${Array.from({ length: stage }, (_, i) => html`<i key=${i}></i>`)}</span>
   </span>`;
 }
 

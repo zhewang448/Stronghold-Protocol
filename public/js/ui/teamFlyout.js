@@ -41,9 +41,10 @@ function FlyBonds({ bonds, ownerId, onBond, layersDisabled }) {
 function FlyOps({ ops, player, onOp }) {
   return ops.map((unit, index) => {
     const id = flyOpChessId(unit), rec = flyOpRec(unit);
-    const thumb = html`<${UnitThumb} id=${unit.id} rec=${rec} golden=${!!unit.golden} ownerId=${player.playerId} size="xs" showTier=${false} />`;
+    const thumb = html`<${UnitThumb} id=${unit.id} rec=${rec} golden=${!!unit.golden} ownerId=${player.playerId} size="xs" showTier=${false} class=${unit.golden ? 'team__fly-elite' : undefined} />`;
+    const name = data.lookup('chess', id)?.name || rec?.name || unit.id;
     return onOp && id ? html`<button type="button" key=${`${unit.id}:${index}`} class="team__fly-opbtn"
-      aria-label=${data.lookup('chess', id)?.name || rec?.name || unit.id} title=${data.lookup('chess', id)?.name || rec?.name || unit.id}
+      aria-label=${unit.golden ? `${name} · ${t('精锐')}` : name} title=${name}
       onClick=${() => onOp({ ...unit, id }, player)}>${thumb}</button>` : html`<span key=${`${unit.id}:${index}`}>${thumb}</span>`;
   });
 }

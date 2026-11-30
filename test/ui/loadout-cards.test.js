@@ -1,6 +1,6 @@
 // test/ui/loadout-cards.test.js — the 干员调配 tab's optional 卡片视图 (laid out after the event's 物资调配处): the stored
 // view (the list stays the default), one operator card (an OperatorImage portrait — the owner's outfit, B6 —, the equipped
-// skill and module, 潜能 as pips through cultivationView, the 已调整 mark, the 替补 ribbon), the 快速配置 columns beside it
+// skill and module, 潜能 through cultivationView and the official mark, the 已调整 mark, the 替补 ribbon), the 快速配置 columns beside it
 // (the list rows' own handlers), the tier marker (the official shopLevelSprite tag, the CSS marker without it), the
 // bottom bar's tier jumps and lock chip, the ⓘ sheet's own name, and the css rules of the view (text follows 文字大小, no
 // !important, the 转场 only in the card view, no invented slogan). Hook-free views drawn as vnode trees. (The browser
@@ -33,7 +33,7 @@ function* walk(v) {
   if (Array.isArray(v)) { for (const x of v) yield* walk(x); return; }
   if (!v || typeof v !== 'object') return;
   yield v;
-  if (typeof v.type === 'function' && ['QuickSkill', 'QuickModule', 'CultivationSelects', 'PotPips'].includes(v.type.name)) { yield* walk(v.type(v.props)); return; }
+  if (typeof v.type === 'function' && ['QuickSkill', 'QuickModule', 'CultivationSelects', 'PotMark'].includes(v.type.name)) { yield* walk(v.type(v.props)); return; }
   yield* walk(v.props?.children);
 }
 const hasClass = (v, c) => typeof v?.props?.class === 'string' && v.props.class.split(/\s+/).includes(c);
@@ -70,7 +70,7 @@ test('a card: tier, both levels, the equipped skill and module, 潜能 pips, nam
   assert.equal(textOf(byClass(c, 'lo-op__name')[0]), get(INSIDE).name);
   const pips = byClass(c, 'lo-op__pot')[0];
   assert.ok(pips, 'an official operator shows 潜能');
-  assert.equal(find(pips, (v) => v.type === 'i' && v.props.class === 'is-on').length, 6, 'default 潜能 6');
+  assert.equal(textOf(byClass(pips, 'lo-op__potn')[0]), '6', 'default 潜能 6');
   assert.equal(byClass(c, 'lo-op__mark').length, 0, 'nothing changed: no mark');
   assert.equal(byClass(c, 'lo-op__ribbon').length, 0);
   assert.equal(byClass(c, 'lo-op__quick').length, 0, 'no 快速配置 column by default');
@@ -142,7 +142,7 @@ test('a card follows the loadout: the chosen skill and module, a lower 潜能, t
   assert.equal(find(kit, (v) => v.type?.name === 'SkillIcon')[0].props.index, 0);
   assert.equal(find(kit, (v) => v.type?.name === 'ModuleGlyph')[0].props.id, 'none');
   const pips = byClass(c, 'lo-op__pot')[0];
-  assert.equal(find(pips, (v) => v.type === 'i' && v.props.class === 'is-on').length, 2);
+  assert.equal(textOf(byClass(pips, 'lo-op__potn')[0]), '2');
   assert.equal(byClass(c, 'lo-op__mark').length, 1);
   assert.equal(textOf(byClass(c, 'lo-op__ribbon')[0]), '替补');
   // 潜能 alone counts as a change (cultivationView), like the list's row
@@ -232,8 +232,8 @@ test('the bottom bar says a locked loadout (its full text the title), with or wi
 
 test('the card view says a locked loadout once — the bottom bar\'s chip —, not in the top note, the sync chip or the drawer (§35.18)', () => {
   const src = readFileSync(path.join(ROOT, 'public/js/screens/loadout.js'), 'utf8');
-  assert.match(src, /: quick \? t\('快速编辑：展示干员精锐形态的技能与模组，改动即时保存'\) : locked \? null : fromText;/, 'no lock text in the top note');
-  assert.match(src, /\$\{deckNote \? html`<p class="lo-top__note" title=\$\{deckNote\}>\$\{deckNote\}<\/p>` : null\}/);
+  assert.match(src, /: quick \? t\('快速编辑：展示干员精锐形态的技能与模组，改动即时保存'\) : null;/, 'no lock text in the top note');
+  assert.match(src, /<p class="lo-top__note" title=\$\{deckNote\}>\$\{deckNote\}<\/p>/);
   assert.match(src, /onReset=\$\{resetOne\} locked=\$\{locked && !deck\}/, 'the drawer\'s detail adds no notice in the card view');
   assert.match(src, /: html`\$\{syncText && st\.sync !== 'locked' \? html`<span class=\$\{cx\('lo-sync', syncCls\)\} role="status">/, 'nor the card view\'s sync chip');
   assert.match(src, /locked=\$\{locked \? lockedText : null\} \/>`/, 'the bottom bar keeps it, its full text the title');
@@ -258,7 +258,7 @@ test('the 转场 belong to the card view: the list keeps lo-in and its narrow-sc
 
 test('the view\'s css: every text size follows 文字大小 (var(--t)), no !important', () => {
   const css = readFileSync(path.join(ROOT, 'public/css/screens/loadout.css'), 'utf8');
-  const at = css.indexOf('卡片视图 (optional');
+  const at = css.indexOf('卡片视图 (the default view');
   assert.ok(at > 0, 'the card view section');
   const section = css.slice(at);
   const sizes = [...section.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => v !== 'inherit');

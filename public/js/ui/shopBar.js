@@ -1,4 +1,3 @@
-import { settingsStore } from './settingsStore.js';
 import { useStore } from '../store.js';
 // Bottom shop bar (research 06 §11.2 / D3): LEVEL card (upgrade price hex, 升级), 3–5 operator cards
 // (tier chip, price hex with discount/markup colours, portrait, bonds — a bond the mode never activates struck through,
@@ -36,6 +35,7 @@ import { priceTone, mergeProgress, mergeHint, shopBlockReason, chessLoadout, off
 import { itemIconUrl, profIconUrl, profMarkUrl, uiUrl, skillIconUrl, skillRecordIconUrl, moduleTypeIconUrl } from './assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { hotkeyLabelOf, useSettings } from './settings.js';
+import { settingsStore } from './settingsStore.js';
 import { themePack } from '../uiTheme.js';
 import { mountThemeCharacter } from './themeCharacter.js';
 import { themeCharacterKey } from '../../../shared/uiTheme.js';
@@ -154,6 +154,10 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
   const si = c0 && !dr ? ownStandIn(c0, priv, data.get('backups')) : null;
   const c = dr || si || c0;
   const m = data.get('assets');
+  // 设置 → 外观「卡面技能图标展示」 (shopMarkSkill, default on): the official cards carry no skill icon (the owner,
+  // 2026-11-29); the badge shows the 干员调配 skill only for a player who asks for it
+  // read, not subscribed: ChessCard is also called as a plain function; ShopBar's useSettings() re-renders it on a change
+  const skillIcon = settingsStore.get().shopMarkSkill !== false;
   const tier = c?.tier ?? 1;
   const prog = mergeProgress(priv, slot.id, (id) => data.lookup('chess', id));
   // The same resolver as the pips: the merge need (upgradeNum) lives on the chess record, so the tag would otherwise
@@ -193,7 +197,7 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
       </span>` : null}
       ${si ? html`<span class="scard__standin" data-standin=${si.charId} data-for=${c0.chessId} title=${standInTip(si, c0.name)}>${standInLabel(si)}</span>` : null}
       ${dr ? html`<span class="scard__diy" data-diy=${dr.charId} title=${t('自选编队：{name}（只在你的商店出现）', { name: dr.name })}>${t('自选')}</span>` : null}
-      ${lo?.skill ? html`<${SkillBadge} chess=${c} lo=${lo} standIn=${!!si} />` : null}
+      ${skillIcon && lo?.skill ? html`<${SkillBadge} chess=${c} lo=${lo} standIn=${!!si} />` : null}
       ${face ? html`<span class="scard__namebar" style=${face.namebar}>
         <span class="scard__plate">
           <span class="scard__prof scard__prof--mask" aria-hidden="true" style=${{ ...face.profession.style,
@@ -236,7 +240,7 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
     ${si ? html`<span class="scard__standin" data-standin=${si.charId} data-for=${c0.chessId} title=${standInTip(si, c0.name)}>${standInLabel(si)}</span>` : null}
     ${dr ? html`<span class="scard__diy" data-diy=${dr.charId} title=${t('自选编队：{name}（只在你的商店出现）', { name: dr.name })}>${t('自选')}</span>` : null}
     <span class="scard__body">
-      ${lo?.skill ? html`<${SkillBadge} chess=${c} lo=${lo} standIn=${!!si} />` : null}
+      ${skillIcon && lo?.skill ? html`<${SkillBadge} chess=${c} lo=${lo} standIn=${!!si} />` : null}
       <span class="scard__name">${c?.name || slot.id}</span>
       <span class="scard__bonds">
         ${bonds.slice(0, 3).map((b) => {
@@ -529,10 +533,14 @@ function FundsChar({ character }) {
 }
 
 /**
- * 规程: the shop cluster grows leftwards with its slots. Its scale (css --reg-k-max, 1.3 on a desktop) shrinks towards 1
- * so the cluster never runs under the bottom-left corner buttons (.gm__corner): five operator slots, the equipment slot,
- * the level box and the character card are wider than 1.3× allows at 16:9. A narrow screen keeps its own --reg-k-max (1).
+ * 规程: the shop cluster grows leftwards with its slots. Its scale (css --reg-k-max, 1.3) shrinks so the cluster never
+ * runs under the bottom-left corner buttons (.gm__corner): five operator slots, the equipment slot, the level box and
+ * the character card are wider than 1.3× allows at 16:9. Every screen size works the same way (the owner, 2026-11-29:
+ * a phone's shop had been capped at 1× with 60 % cards); a narrow phone goes below 1× (down to REG_K_MIN) instead of
+ * wrapping, and the drawn cluster never takes more than REG_H_SHARE of the screen's height.
  */
+const REG_K_MIN = 0.6;
+const REG_H_SHARE = 0.42;
 function useRegFit(clusterRef, on) {
   useLayoutEffect(() => {
     const el = clusterRef.current;
@@ -543,11 +551,13 @@ function useRegFit(clusterRef, on) {
         const corner = document.querySelector('.gm__corner');
         const host = el.parentElement;
         const w = el.offsetWidth;
-        if (kMax <= 1 || !corner || !host || !w) { el.style.removeProperty('--reg-k'); return; }
+        const h = el.offsetHeight;
+        if (!corner || !host || !w) { el.style.removeProperty('--reg-k'); return; }
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100;
         const right = host.getBoundingClientRect().right - (parseFloat(getComputedStyle(host).paddingRight) || 0);
         const avail = right - corner.getBoundingClientRect().right - 0.12 * rem;
-        el.style.setProperty('--reg-k', String(Math.max(1, Math.min(kMax, avail / w)).toFixed(3)));
+        const kH = h > 0 ? (REG_H_SHARE * (globalThis.innerHeight || 1080)) / h : kMax;
+        el.style.setProperty('--reg-k', String(Math.max(REG_K_MIN, Math.min(kMax, avail / w, kH)).toFixed(3)));
       } catch { /* layout not ready */ }
     };
     fit();

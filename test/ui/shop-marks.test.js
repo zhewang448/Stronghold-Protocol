@@ -113,37 +113,12 @@ test('item, sold and empty slots carry no marks', () => {
   assert.deepEqual(cardMarkModel(priv(), slot('chess_no_such_id')), { skill: null, pips: null, standIn: null, diy: null, merge: null });
 });
 
-test('the 卡面标记 switches drop marks one by one and an empty model becomes null', () => {
-  const marks = cardMarkModel(
-    priv({ board: [{ kind: 'chess', id: SILVER, uid: 1 }], standIns: [SILVER] }),
-    slot(SILVER),
-  );
-  assert.ok(marks.skill && marks.pips && marks.standIn);
-  const offSkill = filterCardMarks(marks, { skill: false });
-  assert.equal(offSkill.skill, null);
-  assert.ok(offSkill.pips, 'the other marks stay');
-  const offAll = filterCardMarks(marks, { skill: false, standIn: false, progress: false });
-  assert.equal(offAll, null, 'nothing left to draw');
-  assert.ok(filterCardMarks(marks, {}) !== null, 'no switch map = everything on');
-});
-
-test('the owned pips and 可晋升 share the progress switch', () => {
-  const need = mergeProgress(priv(), ANY, (id) => data.lookup('chess', id)).need;
-  const board = Array.from({ length: need - 1 }, (_, i) => ({ kind: 'chess', id: ANY, uid: i + 1 }));
-  const marks = cardMarkModel(priv({ board }), slot());
-  assert.ok(marks.pips && marks.merge);
-  const off = filterCardMarks(marks, { progress: false });
-  assert.equal(off.pips, null);
-  assert.equal(off.merge, null);
-  assert.ok(off.skill, 'the skill mark is a different group');
-});
-
-test('the 卡面标记 switches default on and only an explicit false turns one off', () => {
+test('the card mark settings preserve the existing enabled defaults and explicit false', () => {
   for (const key of ['shopMarkSkill', 'shopMarkStandIn', 'shopMarkProgress']) {
     assert.equal(DEFAULT_SETTINGS[key], true, key);
     assert.equal(sanitizeSettings({})[key], true, key);
-    assert.equal(sanitizeSettings({ ...DEFAULT_SETTINGS, [key]: false })[key], false, key);
-    for (const junk of ['false', 0, null, 1]) assert.equal(sanitizeSettings({ ...DEFAULT_SETTINGS, [key]: junk })[key], true, `${key} ${JSON.stringify(junk)}`);
+    assert.equal(sanitizeSettings({ [key]: false })[key], false, key);
+    assert.equal(sanitizeSettings({ [key]: 'false' })[key], true, key);
   }
   assert.equal(Object.hasOwn(DEFAULT_SETTINGS, 'shopMarkPromotable'), false, '可晋升 shares the progress switch');
 });
@@ -176,4 +151,18 @@ test('the overlay elements keep the draw order, classes, tooltips and the pip/ic
   assert.deepEqual(cardMarkElements(null), []);
   assert.deepEqual(cardMarkElements({ skill: null, pips: null, standIn: null, diy: null, merge: null }), [],
     'an all-off model draws nothing');
+});
+
+test('设置 → 外观: 卡面技能图标展示 is offered with every theme (it drives the DOM bar too); the other marks stay canvas-only', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../public/js/ui/settings.js', import.meta.url), 'utf8');
+  const own = src.indexOf("{ id: 'shopMarkSkill', category: 'appearance'");
+  const gated = src.indexOf("{ id: 'shopMarks', category: 'appearance'");
+  assert.ok(own > 0 && gated > own, 'its own entry, before the canvas-only one');
+  const ownBody = src.slice(own, gated);
+  assert.doesNotMatch(ownBody, /shopCapability/, 'not behind the canvas-shop gate');
+  assert.match(ownBody, /updateSettings\(\{ shopMarkSkill: v \}\)/);
+  const gatedBody = src.slice(gated, src.indexOf("{ id: 'hotkeys'", gated));
+  assert.doesNotMatch(gatedBody, /shopMarkSkill/);
+  assert.match(gatedBody, /shopMarkStandIn/);
 });

@@ -174,10 +174,7 @@ test('鳍 holds a damage cut while it is not blocked', () => {
 test('矩兽 tramples on its interval, overloads below half health, and 后兽 drops untargetable when 矩兽 dies', () => {
   const h = fight({ units: [{ chessId: 't_gun', row: 9, col: 9 }] });
   put(h, BEAST, [9, 10]);
-  const tail = h.enemy(TAIL);
-  assert.ok(tail);
-  assert.equal(Math.round(tail.x), 11);
-  assert.equal(tail.s.flags.untargetable, true);
+  assert.equal(h.enemy(TAIL), null, 'level_act3autochess_h07_11 / _s name no 后兽: 矩兽 comes alone');
   h.step(1);
   const gun = h.allies()[0];
   assert.ok(gun);
@@ -196,12 +193,29 @@ test('矩兽 tramples on its interval, overloads below half health, and 后兽 d
 
   const h3 = fight();
   const b3 = put(h3, BEAST, [9, 10]);
-  const t3 = h3.enemy(TAIL);
+  const t3 = put(h3, TAIL, [9, 11]);
   assert.equal(t3.s.flags.untargetable, true);
   h3.b.kill(b3, null);
   assert.equal(t3.alive, true);
   assert.equal(b3.alive, false);
   assert.ok(!t3.s.flags.untargetable);
+});
+
+test('矩兽 alone: escorts walking past it are not 退场ed, and nothing reaches an operator outside its 1.6 trample while it lives', () => {
+  const far = chessRec({ id: 't_far', profession: 'SNIPER', projectile: 'none', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 0 }, rangeGrid: [[0, 0]], skill: null });
+  const h = fight({
+    defs: { enemies: V.enemies, chess: { ...CHESS, t_far: far } }, units: [{ chessId: 't_far', row: 12, col: 3 }],
+    enemies: [{ key: 'enemy_1000_gopro_2', time: 1, count: 4, interval: 2, route: { motion: 'WALK', start: [9, 12], end: [9, 2], checkpoints: [] } }],
+  });
+  put(h, BEAST, [9, 10]);
+  const dust = [];
+  h.b.on('lpLoss', (c) => { if (c.reason === 'returnToDust') dust.push(c); });
+  const u = h.unit('t_far');
+  const start = u.hp;
+  h.run(25);
+  assert.equal(living(h, TAIL).length, 0);
+  assert.equal(dust.length, 0, 'no 【自化】 exits');
+  assert.equal(u.hp, start, '尚同 is a radius-1.6 area, not 全场');
 });
 
 test('寄生者 summons one 大君之赐 per nearby knock-down and does not chain off the gift', () => {
@@ -728,7 +742,9 @@ test('规程 终极: a leader whose data attack speed is 0 (铳 / 管 / 弦) kee
   }
 });
 
-// Preview lists (路标档案馆 seq1), folded with the 11-05 client blackboards. null supply = no HP-only effect yet.
+// Preview lists (路标档案馆 seq1), folded with the 11-05 client blackboards. The CN co-op measurements of 2026-11-29
+// (§37.376: 标准 R1–R14, 险境 / 绝境 R1–R15) give the same HP and ATK in every round, and no ASPD or move speed.
+// null supply = no HP-only effect yet.
 const PREVIEW_SCALES = {
   // 绝境: 7, 7, —, 7, 2_2, 7, 7, —, 2_2, 2_2, 7, 2_3, 21, 21, 2
   mode_multi_hard: {
@@ -753,7 +769,7 @@ const PREVIEW_SCALES = {
   },
 };
 
-test('规程 co-op 标准 / 险境 / 绝境 round stats match the preview lists; solo stays on the stack table', () => {
+test('规程 co-op 标准 / 险境 / 绝境 round stats match the preview lists and the CN measurements; solo stays on the stack table', () => {
   for (const [mode, exp] of Object.entries(PREVIEW_SCALES)) {
     const scales = V.config.modes[mode].enemyScale;
     assert.equal(Object.keys(scales).length, exp.hp.length, mode);

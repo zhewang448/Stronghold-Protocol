@@ -1830,6 +1830,9 @@
 .team__fly-ops .team__fly-track { gap: 6px; }
 .team__fly-ops .uthumb { --ut: max(24px, calc(var(--fly-square) * .65)); flex: none; }
 .team__fly-opbtn { flex: none; padding: 0; border: 0; border-radius: 2px; background: none; line-height: 0; cursor: var(--sp-cursor-pointer, pointer); }
+.team__fly-ops .team__fly-elite .uthumb__art { border-color: var(--line-2); box-shadow: none; }
+.team__fly-ops .team__fly-elite .uthumb__art::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to top, rgba(255, 139, 42, .7), transparent 68%); }
 .team__fly-opbtn:hover .uthumb, .team__fly-opbtn:focus-visible { outline: 2px solid var(--mint-400); outline-offset: -2px; }
 .team__fly-band { display: grid; place-items: center; box-sizing: border-box; width: var(--fly-cell); height: var(--fly-cell); flex: none;
   padding: 0; border: 0; border-radius: 3px; color: inherit; background: rgba(6, 10, 9, .78); cursor: var(--sp-cursor-pointer, pointer); }

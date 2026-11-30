@@ -174,7 +174,7 @@ A fetch that fails does show that notice.
 |---|---|---|
 | `ac_n_initial` | 卫戍协议终端（官方贴图） | UI Spine `trap_1096_acshopup`, idle `Idle` |
 | `ac_n_iron` | 乌萨斯齐心团 | unfolded `group_bg/char` portrait, file `sprites/char_2.webp` (127×157). `sprites/char.webp` is a different texture that shares the name |
-| `ac_s_closur` | “全能的”可露希尔 | UI Spine `ac_s_closur_spine`. A voice line plays the `skinVoiceAnimDict` clip, then idle. The board trap `trap_2000_acclsr` is not this portrait |
+| `ac_s_closur` | “全能的”可露希尔 | UI Spine `ac_s_closur_spine`. A voice line plays the `skinVoiceAnimDict` clip, then idle. The board trap `trap_2000_acclsr` is not this portrait (a 3D model, not extracted; 效果预览 draws its picture `sprites/special_desc_trap.webp`) |
 
 ### 可露希尔 is imported, not built in (§37.232)
 
@@ -182,7 +182,7 @@ The maintainer's decision of 2026-11-15 (「可露希尔主题可以支持单独
 
 The shop-documents job is opt-in (§37.240): a plain extraction writes no theme group at all — the theme pack comes from `--only theme`, which writes it alone (`theme.json`, `layout.json`, sprites, voice, spine, `prefabs.json`), and the shop documents from `--only shopdocs`, which adds `card.json` / `shop.json` with its warn-only enrichment (`tools/local-extract/SHOPDOCS.md` is the producer's provenance). Each run registers its own output, so `--only theme` leaves `card.json` / `shop.json` out of the group even when the files are on disk; a group without them gets the DOM shop. A maintainer building the 可露希尔 pack — or a server that extracted the group itself — runs `tools/local-extract/extract.py --only shopdocs` (with `--themes` pointing at the client's AssetBundle roots and `--game` at the install, which the enrichment reads for `Arknights_Data`; without it the enrichment only warns and the base documents stay) into the local extraction (`--out public/assets/local --manifest data/local-assets.json`) **before** `node tools/package.mjs --theme-packs`, because the pack copies the files the manifest lists under that group. A pack whose group lacks the two documents keeps the DOM shop: run the job, rebuild the zip and import it again — the same `id` replaces the stored pack — or delete it and import the new zip. `--theme-packs` checks this before it writes anything: a held group without `prefabs.json` / `card.json` / `shop.json` is a plan problem and no zip is built (§37.367).
 
-设置 → 界面主题 → 导入主题包 (or 导入文件夹) takes that zip. A `theme.json` whose `id` is an official one is an official pack: `theme.json` is checked as an installed pack's is (only the files it names); every other file of type png, jpg, webp, ogg, mp3, json, atlas or skel is kept as well, because the prefabs name their sprites; anything else (the README) is listed as ignored. [ASSUMED] Limits: 1000 files, 64 MB, 8 MB for one JSON / atlas / skeleton, images and audio as above (`OFFICIAL_PACK_LIMITS`). A `prefabs.json` that is not `spPrefabs` 1 is refused and the pack keeps the hand-made HUD. The import is refused (「这台服务器已经带有这个官方主题」) when this server lists the group itself.
+设置 → 界面主题 → 导入主题包 (or 导入文件夹) takes that zip, as does 导入主题包 under the list of the 更换主题 screen (zip only, §37.407). A `theme.json` whose `id` is an official one is an official pack: `theme.json` is checked as an installed pack's is (only the files it names); every other file of type png, jpg, webp, ogg, mp3, json, atlas or skel is kept as well, because the prefabs name their sprites; anything else (the README) is listed as ignored. [ASSUMED] Limits: 1000 files, 64 MB, 8 MB for one JSON / atlas / skeleton, images and audio as above (`OFFICIAL_PACK_LIMITS`). A `prefabs.json` that is not `spPrefabs` 1 is refused and the pack keeps the hand-made HUD. The import is refused (「这台服务器已经带有这个官方主题」) when this server lists the group itself.
 
 The pack is stored like any imported pack (IndexedDB `sp-ui-themes`) and does not count toward the 8. Its card is the official one (title, 「官方」 mark and line of the row above) with a 删除 button. Every stored file becomes a blob URL and the group is laid over the local manifest the screens read (`data.get('local')`, `ui/settings.js`; a group the server serves wins), so the prefab HUD, the 规程 card faces, the banners and the shop chrome find their sprites as they do for an installed pack. `shared/uiTheme.js` `officialAssetUrl` accepts a `blob:` URL for such a group only, and `ui/prefab/view.js` reads its `prefabs.json` already parsed (the page's connect-src is 'self': a blob is not fetched). The funds-card character and the window of the 联防 / result banners are its Spine, built from the bytes. A replaced or deleted pack's blob URLs are revoked two seconds later, once the page has moved on.
 
@@ -308,18 +308,39 @@ cards. Other small tier chips keep the shared Roman numeral.
   textures that are not sprites are exported as `sprites/tex_<name>.webp` (prefabs.json `textures`).
 - Banners (`ui/prefab/banners.js`): the round start (`banner/round_start`: the round rolls over, 获得 N, the 剩余 N 回合
   tag; its out clip is fitted into the plate's 0.28 s fold so it still leaves inside 回合开始), the round result
-  (`banner/round_result`: 全员无伤！ / 生命值减少 −N / 作战结束), the 联防 plate (`banner/help_battle`) and 轮到你选
+  (`banner/round_result`: 完美作战！ / 生命值减少 −N / 作战结束), the 联防 plate (`banner/help_battle`) and 轮到你选
   (`banner/effect_choose_self_select`, when the team 机变 pick reaches the seat). Each is laid out at its show clip's
   peak and plays its clips; 可露希尔's window shows the theme's UI Spine (idle). 乌萨斯齐心团's 机变 countdown is its
   `panel_countdown_effect_choose`. The 规程 bond discs wear the pack's `bg_active` / `bg_inactive` rings.
-- Not drawn yet: `game_start` (the 协议启动！ screen stays), `playeravatar/panel_win_streak` and `panel_boss_damage`
-  (完美连胜 and the leader-damage ranking are not tracked by this server), particle systems.
+- Not drawn in a match: `game_start` (the 协议启动！ screen stays; the theme screen's 效果预览 plays it, below), particle
+  systems. The avatar prefabs `playeravatar/panel_win_streak` and `panel_boss_damage` are the team panel's 完美连胜 / 领袖伤害
+  badges (§37.148, `ui/avatarBadges.js`).
 - `/dev/prefab-lab.html?theme=ac_s_closur&sample=1` draws every prefab of a pack with a status picker.
+
+## The theme screen (更换主题, §37.404)
+
+The lobby's bottom-left 更换主题 (规程 and every 盟约 version, outside 设置「经典界面」, §37.406) and 设置 → 界面主题's 更换主题 open the official theme screen
+(`screens/themeScreen.js`): the installed themes as their thumbnails (`thumb.webp`), the chosen one's `preview.webp`, its name and
+description, 卫戍语音 for a theme with voice lines, 效果预览, and 设置主题, which applies the theme as 使用 does
+(`uiTheme.js applyThemeChoice`). A pack needs nothing new for it:
+- **效果预览** plays an official pack's own prefabs and clips on the official board, with the match's renderer, in the scenes
+  of the bundle's `effect_preview_config` (the extractor keeps it as layout.json `effectPreview`; the client copies its values,
+  `ui/themeScreenModel.js EFFECT_SCENES`): `banner/game_start`, `banner/round_start`, `banner/round_result`,
+  `banner/help_battle`, `banner/effect_choose_self_select` with the countdown, `group_hud`'s states and the avatar badges. Only
+  the effects whose prefab and clip the pack has are offered. A custom pack shows its `banners` pictures, one per key below.
+  An official pack with `sprites/special_desc_trap.webp` (可露希尔's bundle only: its `arts/effectpreview` picture of the shop
+  trap, the TV and the floating card) has it on the board where the official preview puts it, above the board and under the
+  HUD and the banners (`themeScreenModel.js PREVIEW_TRAP_BOX`).
+- **卫戍语音** lists the pack's `voice` lines in the trigger order of the Voice table below, named after the official
+  `skinSoundPreviewDict` (模拟开始1–3, 完美作战1–2, … 冻结: one title per trigger, numbered when a title has several lines), and
+  plays one at the voice volume. The thumbnail, preview and background pictures of an official pack come from its group
+  (`thumb.webp`, `preview.webp`, `background.webp`); a custom pack's `thumbnail` and `preview`.
 
 ## Banners
 
 `skinEffectPreviewDict`: 9 模拟开始, 4 休整, 5 完美作战, 1 联防, 2 机变, 3 作战结束, 7 完美连胜, 6 最终攻势,
-8 领袖伤害. The picture replaces the plate's art. The words stay ours. `perfectStreak` is accepted and unused.
+8 领袖伤害 (the theme screen's 效果预览 buttons, in that order). The picture replaces the plate's art. The words stay ours.
+`perfectStreak` is accepted and unused in a match.
 A `{ "src", "slice" }` banner is a 9-slice on that same plate (no `fill`). A plain path still stretches.
 
 | Key | Plate |
@@ -329,7 +350,7 @@ A `{ "src", "slice" }` banner is a 9-slice on that same plate (no `fill`). A pla
 | `effectChoose` | accepted but not drawn: the 机变 has no central phase banner (the turn cue is 「轮到你选」) |
 | `coop` | the 联防 plate |
 | `battleEnd` | the round result box |
-| `perfect` | the same box when the tone is mint (全员无伤). If the pack has no `perfect`, `battleEnd` stays |
+| `perfect` | the same box when the tone is mint (完美作战). If the pack has no `perfect`, `battleEnd` stays |
 | `finalAssault` | the 最终攻势 plate |
 | `bossDamage` | the boss capsule |
 

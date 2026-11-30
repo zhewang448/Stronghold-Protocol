@@ -131,13 +131,18 @@ function bondModel() {
 
 test('规程 groups share one header; the covenant groups do not', () => {
   const model = bondModel();
-  const open = MatchBondGroups({ model, panels: true, onPick() {}, onBond() {} });
+  model.choice.picked = 0;
+  const choices = [];
+  const open = MatchBondGroups({ model, panels: true, choosing: true, onPick: (index) => choices.push(index), onBond() {} });
   assert.equal([...walk(open)].filter((v) => v.type === RegulationHead).length, 1);
-  assert.equal([...walk(open)].filter((v) => hasClass(v, 'reg-group__n')).length, 2);
+  const picks = [...walk(open)].filter((v) => hasClass(v, 'reg-group__pick'));
+  assert.deepEqual(picks.map((v) => [v.props['aria-pressed'], v.props.disabled]), [['true', true], ['false', false]]);
+  picks[1].props.onClick();
+  assert.deepEqual(choices, [1]);
   const rows = [...walk(open)].filter((v) => v.type === MatchBondRow);
   assert.ok(rows.length >= 2);
   assert.ok(rows.every((row) => row.props.head === false));
-  const settled = MatchBondGroups({ model: { ...model, choice: { ...model.choice, picked: 0 } }, panels: true, onPick() {}, onBond() {} });
+  const settled = MatchBondGroups({ model, panels: true, onPick() {}, onBond() {} });
   assert.equal(settled.type, MatchBondRow);
   assert.equal(settled.props.head.type, RegulationHead);
   const plain = MatchBondGroups({ model, onPick() {}, onBond() {} });
@@ -145,16 +150,16 @@ test('规程 groups share one header; the covenant groups do not', () => {
   assert.equal([...walk(plain)].filter((v) => v.type === MatchBondRow)[0].props.head, undefined);
 });
 
-test('BannedByBond groups operators by bond and repeats one who is in two', () => {
-  const view = BannedByBond({ model: bondModel(), onBond() {} });
+test('BannedByBond groups operators under greyed bonds and repeats one who is in two', () => {
+  const model = { ...bondModel(), stateOf: (id) => (id === 'extra' ? null : 'drawn') };
+  const view = BannedByBond({ model, onBond() {} });
   const groups = [...walk(view)].filter((v) => hasClass(v, 'reg-banned__group'));
-  assert.deepEqual(groups.map((v) => v.props['data-bond']), ['sargon', 'yan', 'extra']);
+  assert.deepEqual(groups.map((v) => v.props['data-bond']), ['sargon', 'yan']);
   const thumbs = (node) => [...walk(node)].filter((v) => v.type === BannedThumb).map((v) => v.props.id);
   assert.deepEqual(thumbs(groups[0]), ['a', 'b']);
   assert.deepEqual(thumbs(groups[1]), ['b']);
-  assert.deepEqual(thumbs(groups[2]), ['c']);
   const rest = [...walk(view)].find((v) => v.props?.['data-testid'] === 'banned-rest');
-  assert.deepEqual(thumbs(rest), ['z']);
+  assert.deepEqual(thumbs(rest), ['c', 'z']);
   const empty = BannedByBond({ model: { ...bondModel(), banned: [], perBond: new Map() } });
   assert.match(textOf(empty), /本局没有禁用干员/);
 });
@@ -176,7 +181,7 @@ test('a banned operator is the official grey portrait with the 禁用 corner; a 
   assert.equal(byName.sargon.cross, false);
   assert.equal(byName.extra.cross, true);
   assert.equal(byName.extra.tag, null);
-  assert.equal(byName.yan.cross, false);
+  assert.equal(byName.yan, undefined);
   // the CSS: portraits at the official proportions (rows of at most 7), tier mark bottom-left, the corner on the top-right
   const css = readFileSync(path.join(ROOT, 'public/css/screens/briefing.css'), 'utf8');
   assert.match(css, /--ban-ut: 1\.3rem/);

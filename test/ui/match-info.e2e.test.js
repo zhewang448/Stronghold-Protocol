@@ -164,7 +164,7 @@ describe('GitHub #8 and #484: 本局信息 in the strategy draft (real server, h
       emptyFactions: scope.querySelector('.brief-factions .t-dim')?.textContent || '',
       bonds: [...scope.querySelectorAll('.brief-bond')].map((el) => ({
         id: el.dataset.bond, name: el.querySelector('.bond__name')?.textContent || '',
-        off: el.classList.contains('is-off'), incomplete: el.classList.contains('is-incomplete'), partial: el.classList.contains('is-partial'),
+        off: el.classList.contains('is-off'), incomplete: el.classList.contains('is-incomplete'),
         x: !!el.querySelector('.bond.is-disabled .bond__ban'), tag: !!el.querySelector('.bond__tag'),
       })),
       rows: [...scope.querySelectorAll('.brief-bonds .brief-h > span:first-child')].map((el) => el.textContent),
@@ -415,6 +415,9 @@ describe('GitHub #8 and #484: 本局信息 in the strategy draft (real server, h
   });
 
   test('co-op 绝境, desktop + phone: live countdown in the dialog, a turn change closes it, phones fit and scroll, the draft completes', { timeout: 300000 }, async (t) => {
+    const seedFn = srv.lobby.seedFn;
+    srv.lobby.seedFn = () => 2; // The touch player gets the first strategy turn with these two seats.
+    t.after(() => { srv.lobby.seedFn = seedFn; });
     const a = await player('桌面博士');
     const b = await player('手机博士', { phone: PHONE(844, 390) });
     await a.page.evaluate(() => globalThis.__SP__.net.request('room.create', { mode: 'coop', difficulty: 'HARD' }));

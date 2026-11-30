@@ -2017,3 +2017,7 @@ activation, but is excluded from highest-layer selection. [Official recordings](
 
 Covenant versions retain hidden permanent and temporary balances, highest-layer targeting, totals and helper
 ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noStack` targets.
+
+## 规程 v0.4.1 的战斗行为
+
+矩兽沿关卡配置独立出场。暴躁铁皮 S1 在普通作战和联防使用相同的射程触发规则。自制投石机的延迟攻击用 `lob` 表示弹道，伤害仍由该敌人套件结算。规则与证据见 [战斗规则](design/engine.md#规程-v041-的领袖技能与弹道)。

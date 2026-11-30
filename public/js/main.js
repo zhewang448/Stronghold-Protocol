@@ -64,6 +64,7 @@ import { installDeviceSupport, useFullscreen, useScreenWakeLock } from './ui/dev
 import { pwaInstall } from './pwa.js';
 import { registerImportedAssetWorker } from './assetCache.js';
 import { LoadoutHost } from './screens/loadout.js';
+import { ThemeScreenHost } from './screens/themeScreen.js';
 import { StatsHost, useStatsOpen } from './screens/stats.js';
 import { PersonalDataHost, hasPersonalDataMigration } from './ui/personalDataPanel.js';
 import { RecoveryHost, bootDomainGate } from './ui/domainRecovery.js';
@@ -436,6 +437,7 @@ function App() {
     <${LoadoutHost} />
     <${LobbyPluginHost} />
     <${StatsHost} />
+    <${ThemeScreenHost} />
     <${VoteOverOverlays} />
     <${PersonalDataHost} />
     <${RecoveryHost} />

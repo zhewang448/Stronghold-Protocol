@@ -8,7 +8,7 @@ import { AiTakeoverPanel } from '../ui/aiTakeover.js';
 // with the DOM HUD layered on top: top bar, bond strip + popup, team panel (click = g.watch), effects,
 // shop bar (prep), merge-reward and 机变 overlays, detail panel, enemy / match-info drawer, combat HUD
 // (DP, "作战结束，等待队友完成作战" + teammates' progress, observing pill, 联防 / 最终攻势 ‹ › camera halves),
-// phase banners — the round plate at 回合开始 and the 联防 plate (ui/matchPopups.js) —, the round's result box at SETTLE (官方「作战结束」 + 「全员无伤！」 / 「生命值减少 −N」 and the BATTLEOVER sound;
+// phase banners — the round plate at 回合开始 and the 联防 plate (ui/matchPopups.js) —, the round's result box at SETTLE (官方「作战结束」 + 「完美作战！」 / 「生命值减少 −N」 and the BATTLEOVER sound;
 // GitHub #235, PR #112), ticker, emote wheel + bubbles,
 
 // settings, exit flow. Drag & drop from the view: pieceDrop on a board tile (also the piece's own tile) opens the
@@ -148,7 +148,7 @@ import {
   snapHud, activeBubbles, shortcutFor, shortcutBlocked, prepShortcutsSuspended, closesOnFieldPress, phaseTotalSeconds, homeFieldId, ownFieldId, normalizeSp, normalizePersonalChoice, sortedPlayers,
   terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry,
   countdownState, shopBlockReason, stageOverrides, effectiveStage, watchTarget, dropFailureReason,
-  previewEnemyKey, prepCamera, prepCameraFor, deployFoldsShop, deployZoomStep, deployZoomRemember, prepDeployCamera, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord,
+  previewEnemyKey, prepCamera, prepCameraFor, deployFoldsShop, deployZoomStep, deployZoomRemember, prepDeployCamera, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, PHONE_PANEL_QUERY, PHONE_PANEL_K, unitLoadout, deployedRecord,
   mergeTarget, mergeProgress, modeOffBonds, readyFundsPrompt, readyCommandPrompt, readyOverflowPrompt, readyPrompt, readyShopFold, ownerBandId, ownDiyRecord, ownStandIn, roundStartReplay, heldDraftPub,
 } from '../ui/gameLogic.js';
 import { toast } from '../ui/toasts.js';
@@ -158,7 +158,7 @@ import { BandDraftScreen } from './bandDraft.js';
 import { DiyCheckScreen } from './diyCheck.js';
 import { ResultScreen } from './settle.js';
 import { ProtocolBoot, preloadBootArt, bootArtReady, BOOT_LEAVE_MS } from '../ui/protocolBoot.js';
-
+import { RegulationBoot, regBootFamily, BOOT_LOADING_MS, BOOT_FLY_MS } from '../ui/regulationBoot.js';
 import { net } from '../net.js';
 import { store, useStore, shallowEqual, serverNow, isSpectating, loadPref, savePref } from '../store.js';
 import { openAnnouncement } from '../ui/announcement.js';
@@ -257,7 +257,7 @@ export function GameScreen() {
   else body = html`<${MatchScreen} />`;
   return html`${body}
     ${voteRoom && (hasResult || mode === 'result') ? html`<${VersionVote} room=${voteRoom} class="vervote--float" />` : null}
-    ${mode === 'briefing' || mode === 'draft' || mode === 'result' ? html`<${ChatPanel} />` : null}
+    ${mode === 'briefing' || mode === 'draft' || mode === 'result' ? html`<${ChatPanel} draft=${mode === 'draft'} />` : null}
     ${(away || autoplay) && !hasResult && mode !== 'result' && !ended ? html`<${AwayOverlay} />` : null}
     ${ended && !hasResult && mode !== 'result' ? html`<${MatchEnded} />` : null}
     ${!hasResult && mode !== 'result' ? html`<${TestConsole} />` : null}`;
@@ -320,6 +320,7 @@ function MatchScreen() {
   const signalBar = useStore((s) => s.signalBar !== false);
   const pings = useStore((s) => s.pings);
   const roomSolo = useStore((s) => s.room?.mode === 'solo');
+  const roomSeats = useStore((s) => s.room?.seats ?? null);
   const spectator = useStore((s) => isSpectating(s.room, s.me.playerId));
   const settings = useSettings();
   const playerSettings = settings;
@@ -1136,14 +1137,23 @@ function MatchScreen() {
   // 回合开始's 2 s
   const bootDone = !!boot && phase !== PHASE.BATTLE_CHECK;
   const [bootLeaving, setBootLeaving] = useState(false);
+  // 规程: the official loading screen (OPERATION / the mode code / its name) between 协议启动！ and the board, BOOT_LOADING_MS
+  // (ui/regulationBoot.js) — the round plate and the HUD entry wait for the fade, as they wait for 协议启动！ itself;
+  // 协议启动！ itself stays BOOT_FLY_MS longer (its map fly-through), which the loading screen gives back
+  const regBoot = regBootFamily(data.get('config'));
+  const [bootLoading, setBootLoading] = useState(false);
   useEffect(() => {
     if (!bootDone) return undefined;
     let out = 0;
-    const id = setTimeout(() => {
+    let load = 0;
+    const leave = () => {
       setBootLeaving(true);
-      out = setTimeout(() => { setBoot(null); setBootLeaving(false); }, BOOT_LEAVE_MS);
-    }, Math.max(0, (boot.at || 0) + BOOT_MIN_MS - Date.now()));
-    return () => { clearTimeout(id); clearTimeout(out); };
+      out = setTimeout(() => { setBoot(null); setBootLeaving(false); setBootLoading(false); }, BOOT_LEAVE_MS);
+    };
+    const id = setTimeout(() => {
+      if (regBoot) { setBootLoading(true); load = setTimeout(leave, BOOT_LOADING_MS); } else leave();
+    }, Math.max(0, (boot.at || 0) + BOOT_MIN_MS + (regBoot ? BOOT_FLY_MS : 0) - Date.now()));
+    return () => { clearTimeout(id); clearTimeout(out); clearTimeout(load); };
   }, [bootDone]);
   // 进场 (PR #827; the maintainer's decision of 2026-10-21): the HUD waits hidden only while 协议启动！ is on screen and
   // comes in as soon as it starts to leave (ProtocolBoot `leaving`), so the first round's 回合开始 kettles and plate play
@@ -1914,8 +1924,9 @@ function MatchScreen() {
       const act = shortcutFor(e, settingsStore.get().keys); // the player's key map (Settings > Shortcuts)
       const L = live.current;
       if (document.querySelector('.offerov[role="dialog"]')) return; // Only the visible dialog owns keyboard input.
-      // dialogs / the guide own the keyboard; behind the 本局信息 / 敌方情报 drawer only Esc (closing it) acts
-      if (shortcutBlocked(act, { modal: !!document.querySelector('.modal, .guide'), drawer: !!L.drawer })) return;
+      // dialogs / the guide / the theme screen (更换主题, §37.404) own the keyboard; behind the 本局信息 / 敌方情报 drawer
+      // only Esc (closing it) acts
+      if (shortcutBlocked(act, { modal: !!document.querySelector('.modal, .guide, .tscr'), drawer: !!L.drawer })) return;
       // Spectating, eliminated, watching another board, or AI 托管: prep shortcuts do nothing. Esc still closes,
       // except a pending 教鞭 choice, whose overlay keeps Escape. Solo pause is below and does not run for these seats.
       const suspended = prepShortcutsSuspended({
@@ -2144,17 +2155,20 @@ function MatchScreen() {
     try { b = hudElRef.current?.getBoundingClientRect() || null; } catch { b = null; }
     const vp = b && b.width > 0 && b.height > 0 ? { left: b.left, top: b.top, width: b.width, height: b.height }
       : { left: 0, top: 0, width: globalThis.innerWidth || 1920, height: globalThis.innerHeight || 1080 };
-    return { rem, vp };
+    // a landscape phone draws the card 1.3× (css/screens/game-panels.css): its slots are that much wider
+    let k = 1;
+    try { k = globalThis.matchMedia?.(PHONE_PANEL_QUERY)?.matches ? PHONE_PANEL_K : 1; } catch { /* default */ }
+    return { rem, vp, k };
   };
   const dSide = (() => {
     if (ufShown) {
-      const { rem, vp } = panelFrame();
-      return panelSide(underframeRect(ufGeo, rem), panelSlots(vp, rem, { shopOpen, reg: regView, cornerTop: hudElRef.current?.querySelector('.gm__corner')?.getBoundingClientRect().top }));
+      const { rem, vp, k } = panelFrame();
+      return panelSide(underframeRect(ufGeo, rem), panelSlots(vp, rem, { shopOpen, reg: regView, k, cornerTop: hudElRef.current?.querySelector('.gm__corner')?.getBoundingClientRect().top }));
     }
     if (mergeGeo && resolved) {
-      const { rem, vp } = panelFrame();
+      const { rem, vp, k } = panelFrame();
       const half = (mergeGeo.s > 0 ? mergeGeo.s : 64) * 1.05; // the tile diamond's box (underframeRect's)
-      return panelSide({ left: mergeGeo.x - half, right: mergeGeo.x + half, top: mergeGeo.y - half, bottom: mergeGeo.y + half }, panelSlots(vp, rem, { shopOpen, reg: regView, cornerTop: hudElRef.current?.querySelector('.gm__corner')?.getBoundingClientRect().top }));
+      return panelSide({ left: mergeGeo.x - half, right: mergeGeo.x + half, top: mergeGeo.y - half, bottom: mergeGeo.y + half }, panelSlots(vp, rem, { shopOpen, reg: regView, k, cornerTop: hudElRef.current?.querySelector('.gm__corner')?.getBoundingClientRect().top }));
     }
     return 'left';
   })();
@@ -2162,8 +2176,8 @@ function MatchScreen() {
   const bpPlace = (() => {
     if (!bondOpen) return 'left';
     if (bondOpen.from === 'strip') return 'center';
-    const { rem, vp } = panelFrame();
-    return bondPopupPlace(ufShown ? underframeRect(ufGeo, rem) : null, vp, rem, resolved ? dSide : null);
+    const { rem, vp, k } = panelFrame();
+    return bondPopupPlace(ufShown ? underframeRect(ufGeo, rem) : null, vp, rem, resolved ? dSide : null, k);
   })();
   // the player's own operators (and the shop / bond member cards) show the loadout's skill / module (DESIGN §16);
   // a teammate's unit (前往查看 in prep, 联防 / 最终攻势 fields, an observed battle) shows ITS owner's choice, carried by
@@ -2390,7 +2404,9 @@ function MatchScreen() {
         : html`<${TurnPopup} key=${turnVisual.key} onDone=${() => setTurnVisual((v) => v?.key === turnVisual.key ? null : v)} />`)
       : null}
 
-    ${boot && !hasOffers ? html`<${ProtocolBoot} key=${boot.key} players=${players} myId=${myId} leaving=${bootLeaving} />` : null}
+    ${boot && !hasOffers ? (regBoot
+      ? html`<${RegulationBoot} key=${boot.key} players=${players} myId=${myId} pub=${pub} seats=${roomSeats} leaving=${bootLeaving} loading=${bootLoading} />`
+      : html`<${ProtocolBoot} key=${boot.key} players=${players} myId=${myId} leaving=${bootLeaving} />`) : null}
     ${roundPop && !hasOffers && (!boot || bootLeaving) && hudIn !== 'wait' ? html`<${RoundPopup} key=${roundPop.key} round=${roundPop.round} gain=${roundGain} left=${roundPop.left} sub=${roundPop.sub}
       watching=${roundPop.watching} onDone=${() => setRoundPop(null)} pf=${pfBanners.roundStart ? { pack: pfPack, still: pfStill, spine: pfSpine } : null} />` : null}
     ${!hasOffers && banner?.plate && !roundPop

@@ -18,7 +18,10 @@
 import { useEffect, useMemo, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, MicroLabel, Button } from './components.js';
 import { useGameData, BandIcon, BondGlyph, UnitThumb } from './gameComponents.js';
-import { data } from '../data.js';
+import { data, localAsset, useData } from '../data.js';
+import { useStore } from '../store.js';
+import { REGULATION_SEASON, seasonOf, shownVersion } from '../versions.js';
+import { REGULATION_ART } from './regulationBackdrop.js';
 import { loadStats, countsTowardStats, selfRowOf, roundsOf } from './stats.js';
 import { useCurrentAccount, openAccountPanel } from './accounts.js';
 import { useRecords, loadFriendRecords, importDeviceRecords } from './cloudStats.js';
@@ -396,6 +399,11 @@ const LOADER_MIN_MS = 260;
  * clip's order). `gate`: a guest's login block in place of the counts.
  */
 function PanelFrame({ gd, s, onClose, foot, loading, plate, extra, gate = null }) {
+  useData('local');
+  const season = useStore((state) => seasonOf(shownVersion(state)));
+  const reg = season === REGULATION_SEASON;
+  const regArt = reg ? localAsset(REGULATION_ART, 'bg_season_on') : null;
+  const regTitle = reg ? localAsset(REGULATION_ART, 'common_title') : null;
   const [closing, setClosing] = useState(false);
   const [shown, setShown] = useState(false);
   const opened = useMemo(() => Date.now(), []);
@@ -416,15 +424,19 @@ function PanelFrame({ gd, s, onClose, foot, loading, plate, extra, gate = null }
   return html`<div class=${cx('ach', closing && 'is-closing')} role="presentation" onMouseDown=${(e) => { if (e.target === e.currentTarget) close(); }}>
     ${!shown ? html`<span class="ach__loader" role="status" aria-label=${t('读取中')}><i></i><i></i><b></b></span>` : html`
     <div class="ach__box" role="dialog" aria-modal="true" aria-label=${t('成就统计')}>
-      <header class="ach__head">
+      <header class="ach__head" data-testid="achievement-banner" data-season=${season}>
         <span class="ach__logo"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M8 4h10v8H8zM22 4h10v8H22zM8 18h10v8H8zM22 18h10v8H22z" fill="none" stroke="currentColor" stroke-width="2.4" /><path d="M2 2v26M38 2v26" stroke="currentColor" stroke-width="2" /></svg>
           <b>STRONGHOLD<br />PROTOCOL</b></span>
-        <span class="ach__band">
+        ${reg ? html`<span class="ach__band ach__band--reg">
+          ${regArt ? html`<img class="ach__regart" src=${regArt} alt="" aria-hidden="true" />` : null}
+          <span class="ach__titles">${regTitle ? html`<img src=${regTitle} alt=${t('卫戍协议·规程')} />` : html`<b>${t('卫戍协议·规程')}</b>`}</span>
+        </span>` : html`<span class="ach__band">
           <svg class="ach__dunes" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true">
             <path class="is-far" d="M0 24c28-7 58-13 92-9s56 11 90 4 64-14 118-7V40H0z" /><path d="M0 34c34-9 60-12 96-6s52 9 86 3 70-11 118-5V40H0z" /></svg>
           <span class="ach__emblem"><${Emblem} /></span>
           <span class="ach__titles"><i aria-hidden="true">ALLIANCE</i><b>${t('卫戍协议：盟约')}</b></span>
         </span>
+        `}
       </header>
       <div class="ach__body">
         ${gate || html`

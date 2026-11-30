@@ -243,9 +243,10 @@ set separately.
 规程 uses `config.version.rules.bondDraw = 'regulation'` (owner's official play, 2026-11-09;
 the regulation `mode_training_2` stage-info tutorial). Available cores have positive weight and are not in the mode's
 fixed inactive list. MULTI reads `config.bans[difficulty].core`: 标准 0, 险境/绝境/终极 5; SINGLE shuffles two disjoint groups of `floor(n/2)` and chooses one
-in INFO_CHECK (`g.bondGroup { idx: 0|1, setupRevision }`), greying the other. Level 1 has 4 + 4 and level 20 has 5 + 5 from recordings;
-other levels follow their available core count, and an odd leftover stays active. A bot prefers its plan/strategy core, otherwise
-the seeded first group; [ASSUMED] a human leaving the briefing without a choice keeps that first group.
+in INFO_CHECK (`g.bondGroup { idx: 0|1, setupRevision }`), greying the other. Level 1 has 4 + 4 and level 20 has 5 + 5 from recordings.
+Other levels follow their available core count, and an odd leftover stays active. The first group is provisional for a human and can
+be switched repeatedly before Ready. The banned roster, grouped pools and personal 自选 stock follow the active group deterministically.
+An AI seat prefers its plan or strategy core and preserves a player's explicit choice during takeover.
 Add-on counts stay editable in `config.bans`: FUNNY/FAST 2, NORMAL/HARD/ABYSS 5, TRAINING 0
 (§37.119, official recordings; the earlier 1/4 assumption is superseded).
 An operator with a core bond is excluded when all its core bonds are grey/inactive; one without a core bond when all its

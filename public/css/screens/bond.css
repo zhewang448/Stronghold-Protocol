@@ -189,19 +189,32 @@
   background: rgba(8, 11, 10, .85); border: 1px dashed rgba(255, 255, 255, .25);
 }
 
-/* Stage sprite above each bond disc; stack counts stay on the disc. */
+/* Keep every bond reachable without shrinking its disc or extending over the right HUD. */
+.bstrip-scroll { display: flex; align-items: center; min-width: 0; gap: .04rem; }
+/* Let the padding protect rings/counts from clipping without lowering the discs and names into the board. */
+.gm__bonds .bstrip-scroll .bstrip { min-width: 0; overflow-x: auto; overflow-y: hidden; padding: .08rem 0; margin: -.08rem 0;
+  pointer-events: auto; touch-action: pan-x; scrollbar-width: thin; }
+.bstrip-scroll .bslot { flex: none; }
+.gm__bonds .bstrip-scroll__arrow { flex: none; width: 44px; height: 44px; padding: 0;
+  background: rgba(8, 11, 10, .7); color: var(--mint); border: 1px solid var(--line-2); cursor: var(--sp-cursor-pointer, pointer); pointer-events: auto; }
+.bstrip-scroll__arrow:disabled { opacity: .3; cursor: var(--sp-cursor-default, default); }
+.gm.is-pen .gm__bonds .bstrip-scroll *, .gm.has-sp .gm__bonds .bstrip-scroll * { pointer-events: none; }
+
+.gm__bond-list > .tt-anchor { display: block; max-width: 100%; }
+
+/* Stage mark above each bond disc (the official phase level Ⅰ–Ⅲ, centred on the ring's top rim); stack counts stay on the disc. */
 .bslot__stage {
   position: absolute; top: .06rem; left: 50%; transform: translate(-50%, -50%);
   display: flex; justify-content: center; height: .24rem; color: #fff; font-size: .18rem;
   pointer-events: none;
 }
-.bslot__stage-sprite { position: relative; display: block; width: var(--stage-width); height: .24rem; }
-.bslot__stage-left, .bslot__stage-right { position: absolute; top: 0; height: .24rem; overflow: hidden; }
-.bslot__stage-left { left: 0; width: var(--stage-left); }
-.bslot__stage-right { left: var(--stage-left); width: .05rem; }
-.bslot__stage-sprite img { position: absolute; top: 0; width: .24rem; max-width: none; height: .24rem; }
-.bslot__stage-left img { left: 0; }
-.bslot__stage-right img { left: -.19rem; }
+/* The official bond_level_1–3 (24 × 24 px, the .24rem box): white bars 3 × 12 px, 2 px apart, centred, in a soft dark
+   halo that also darkens the gaps between bars (ui/bondStrip.js BondStage). */
+.bslot__stage-bars { display: flex; align-items: center; justify-content: center; gap: .02rem; width: .24rem; height: .24rem; }
+.bslot__stage-bars i {
+  display: block; flex: none; width: .03rem; height: .12rem; background: #fff;
+  box-shadow: 0 0 0 .01rem rgba(0, 0, 0, .5), 0 0 .025rem .005rem rgba(0, 0, 0, .55);
+}
 
 /* Extracted from game-panels.css; original rule order retained. */
 .bslot.has-temp-layers .bond__count, .bpop__facts .bpop__temporary, .team__fly-temp-bond .bond__count { color: var(--gold-2); }

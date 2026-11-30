@@ -514,3 +514,7 @@ Unite results do not report the inherited balance as a new gain.
 At the next `enterPrep`, `onPrepStart` converters consume a shared pool containing all temporary sources; any
 unconverted remainder is then discarded. Each new personal battle starts with an empty ledger. Only unite restores
 a carried ledger.
+
+### 规程 v0.4.1 的领袖、技能与弹道
+
+矩兽的规程关卡没有后兽条目。矩兽保留践踏和退场效果，后兽自身的技能仍供直接生成的场景使用。暴躁铁皮 S1 根据上游 #1007 的国服截图按 `DEFAULT` 在有射程内目标时释放，职业策略原始值仍记录为 `TAKE_DAMAGE`。自制投石机用 `lob` 事件选择普通投石弹道，保留原有三段伤害及结算间隔。见 [本库第 92–94 轮记录](../history/0.4.0.md#本库跟进上游-v041-第-9294-轮)。

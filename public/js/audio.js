@@ -1017,7 +1017,7 @@ export class AudioManager {
   }
 
   /** Fetch + decode (cached, LRU). Resolves null on failure. */
-  _buffer(url) {
+  _buffer(url, blob = null) {
     if (!this.ctx || typeof url !== 'string' || !url) return Promise.resolve(null);
     const hit = this.buffers.get(url);
     if (hit) {
@@ -1028,7 +1028,10 @@ export class AudioManager {
     const p = (async () => {
       try {
         let ab;
-        if (url.startsWith(LOCAL_BGM)) {
+        if (blob) {
+          // A theme pack already owns these bytes. Its blob URL is only the buffer cache key.
+          ab = await blob.arrayBuffer();
+        } else if (url.startsWith(LOCAL_BGM)) {
           // 自定义大厅音乐: the bytes of the player's own file (setLobbyTrack), never a request
           const own = this.lobbyTrack;
           if (!own || url !== LOCAL_BGM + own.id) return null;
@@ -1676,14 +1679,14 @@ export class AudioManager {
   }
 
   /** Validated theme-library audio uses the operator channel and yields to operator speech. */
-  playThemeVoice(url, { preview = false, onDone = null } = {}) {
+  playThemeVoice(url, { preview = false, onDone = null, blob = null } = {}) {
     if (!this.ctx || !this.voiceGain || this.volumes.muted || this.volumes.voice <= 0) return false;
-    if (typeof url !== 'string' || !(url.startsWith('blob:') || /^\/assets\/[^\s?#]+\.(wav|ogg|mp3)(?:\?[^\s]*)?$/.test(url))) return false;
+    if (typeof url !== 'string' || !((url.startsWith('blob:') && blob instanceof Blob) || /^\/assets\/[^\s?#]+\.(wav|ogg|mp3)(?:\?[^\s]*)?$/.test(url))) return false;
     if (!preview && this.voiceGate.playing && this.voiceGate.playing.slot !== 'theme') return false;
     this._stopVoice();
     this.themeVoiceDone = typeof onDone === 'function' ? onDone : null;
     this.voiceGate.start('theme', null, typeof performance !== 'undefined' ? performance.now() : Date.now());
-    this._playVoice(url, ++this.voiceToken, 1);
+    this._playVoice(url, ++this.voiceToken, 1, null, null, blob);
     return true;
   }
 
@@ -1713,7 +1716,7 @@ export class AudioManager {
     return voiceLine(audio, charId, slot, lang, Math.random, allowChinese, skin ? wornOutfit(m, skin.charId, skin.key) : null);
   }
 
-  _playVoice(url, token, volume, fallback = null, again = null) {
+  _playVoice(url, token, volume, fallback = null, again = null, blob = null) {
     // `token` is the line's own `voiceToken`. Every deferred step below — the decode, a failed fetch, `onended` and the
     // safety timer — can land AFTER this line was taken over or stopped: `voiceToken` has moved on and the channel then
     // belongs to the line that replaced it. So each step re-checks its token and, when it is stale, touches NOTHING:
@@ -1727,7 +1730,7 @@ export class AudioManager {
       else if (fallback && fallback !== url && this.ctx && this.voiceGain) this._playVoice(fallback, token, volume);
       else { this.voiceGate.release(); this._finishThemeVoice(token); }
     };
-    this._buffer(url).then((buf) => {
+    this._buffer(url, blob).then((buf) => {
       if (token !== this.voiceToken) return;   // taken over / stopped while it decoded: not ours to release
       if (!buf) { failed(); return; }
       if (!this.ctx || !this.voiceGain) { this.voiceGate.release(); this._finishThemeVoice(token); return; }

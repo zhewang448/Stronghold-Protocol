@@ -12,6 +12,7 @@ import { LoadoutButton } from '../screens/loadout.js';
 import { UnofficialMark, VersionTag } from './pluginTag.js';
 import { SetupReroll } from './setupReroll.js';
 import { StagePreview, stagePreviewChoice } from './stagePreview.js';
+import { ReadyCards } from './readyCards.js';
 import { phaseTotalSeconds, pregameStepCount, pregameStepIndex } from './gameLogic.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
@@ -44,10 +45,13 @@ export function RegulationBriefing({ pub, gd, room, solo, info, players, me, rea
     <${StepHeader} step=${pregameStepIndex(gd.config, 'INFO_CHECK')} of=${pregameStepCount(gd.config)} title=${t('确认本局信息')} micro="BRIEFING // INFO CHECK" pub=${pub}
       total=${phaseTotalSeconds(pub, gd.config)} onExit=${() => setExit(true)} />
     <${UnofficialMark} room=${room} class="brief__modmark" /><${VersionTag} room=${room} class="brief__vertag" />
+    <${ReadyCards} players=${players} seats=${room?.seats || null} myId=${myId}
+      groups=${pub?.poolGroups || null} matchKey=${pub?.matchId || ''}
+      elapsedMs=${Number(pub?.deadline) > 0 ? phaseTotalSeconds(pub, gd.config) * 1000 - (Number(pub.deadline) - (Number(pub?.serverNow) || 0)) : NaN} />
     <div class="brief__split">
       <div class="brief__scroll">
         <section class="brief-sec brief-sec--core" style="--i:1">
-          <${MatchBondGroups} panels=${true} model=${info} onPick=${pickGroup} onBond=${setBondId} disabled=${hold} busy=${busy} />
+          <${MatchBondGroups} panels=${true} choosing=${true} model=${info} onPick=${pickGroup} onBond=${setBondId} disabled=${hold} busy=${busy} />
         </section>
         <section class="brief-sec brief-sec--addon" style="--i:2">
           <${MatchBondRow} title=${t('附加盟约')} micro="ADD-ON BONDS" bonds=${info.addon} model=${info} onBond=${setBondId}
@@ -68,7 +72,7 @@ export function RegulationBriefing({ pub, gd, room, solo, info, players, me, rea
             <span class="brief-ready__pips">${players.map((p) => html`<i key=${p.playerId} class=${cx(p.ready && 'on', p.playerId === myId && 'me')} title=${p.name}><${Icon} name="user" /></i>`)}</span>
           </div>
           <${Button} variant="primary" size="xl" class="brief-go" icon=${me?.ready ? 'check' : me ? 'play' : 'eye'} active=${!!me?.ready} loading=${busy}
-            disabled=${!!me?.ready || !me || !!pub.rerollVote || info.choice?.picked === null} onClick=${ready}>${me?.ready ? t('已就绪') : me ? t('准备就绪') : t('观战中')}<//>
+            disabled=${!!me?.ready || !me || !!pub.rerollVote || info.choice?.picked === null} data-testid="brief-ready" onClick=${ready}>${me?.ready ? t('已就绪') : me ? t('准备就绪') : t('观战中')}<//>
         </div>
       </aside>
     </div>

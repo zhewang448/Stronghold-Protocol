@@ -32,10 +32,12 @@ test('Regulation selection UI caps each tier, confirms none/one/two and survives
     await c.page.waitForFunction(async () => (await import('/js/ui/loadoutSync.js')).loadoutStore.get().diySync === 'synced');
     await request('room.start'); await c.waitFor(s => s.phase === 'INFO_CHECK', 'briefing');
     assert.equal(await c.page.$('[data-testid="diy-choice-open"]'), null);
-    if (await c.page.$('[data-testid="bond-group-0"]')) await c.click('[data-testid="bond-group-0"]');
+    await c.page.waitForSelector('[data-testid="ready-cards"]', { hidden: true });
+    await c.page.waitForSelector('[data-testid="brief-ready"]:not([disabled])');
     await c.click('[data-testid="brief-ready"]'); await c.waitFor(s => s.phase === 'BAND_DRAFT', 'strategy');
     await request('g.band', { bandId: 'band_fund' });
     await c.page.waitForSelector('[data-testid="diy-check"]');
+    await c.page.waitForFunction(() => document.querySelectorAll('[data-testid="diy-check-card"]').length === 6);
     await c.page.setViewport({ width: count === 2 ? 1280 : count === 1 ? 667 : 844, height: count === 2 ? 720 : count === 1 ? 375 : 390 });
     await c.page.evaluate(async () => (await import('/js/ui/settings.js')).settingsStore.set({ textSize: 'lg' }));
     const cards = await c.page.$$eval('[data-testid="diy-check-card"]', nodes => nodes.map(node => ({ id: node.dataset.slot,

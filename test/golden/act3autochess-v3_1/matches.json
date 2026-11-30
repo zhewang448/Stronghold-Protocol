@@ -611,7 +611,7 @@
           "title": {"id":"comment_6","name":"力挽狂澜","picId":"comment_icon_2_2","text":"消耗资金最多"},
           "trophies": 3,
           "reward": 0,
-          "stats": {"activatedLayers":309,"bossDamage":211364,"dmgDealt":1798422,"gold":137,"itemsEquipped":4,"kills":280,"leaks":1,"lpLost":0,"merges":3,"perfectRounds":12,"refreshes":45},
+          "stats": {"activatedLayers":309,"bossDamage":211364,"dmgDealt":1798387,"gold":137,"itemsEquipped":4,"kills":280,"leaks":1,"lpLost":0,"merges":3,"perfectRounds":12,"refreshes":45},
           "lineup": ["4_20_a@11,3","4_25_a@11,6","3_14_a@11,7","5_12_a@10,3","5_15_a@10,7","1_18_b@10,8","4_16_a@9,8","2_07_a@9,9[3_16_e_a+1_01_e_a]"],
           "bonds": ["deputShip 1/127","docShip 0/2","indomShip 0/1","preciShip 1/83","siracusaShip 2/99","steadShip 0/73","swiftShip 0/16"]
         }
@@ -627,7 +627,7 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act3autochess_m06","bossId":"boss_17","hiddenBossId":"boss_16","factions":["DOT","REFLECTION","CRITIC"]},
-      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":7121434,"virtualMs":140100},
+      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":5375808,"virtualMs":140100},
       "rng": {"setup":29,"shop":1373,"waves":0,"draft":82,"bots":41762,"meta":20},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -734,9 +734,9 @@
           "title": {"id":"comment_2","name":"坚实盟约","picId":"comment_icon_1_1","text":"激活的盟约层数总和最高"},
           "trophies": 3,
           "reward": 0,
-          "stats": {"activatedLayers":300,"bossDamage":347897,"dmgDealt":9895172,"gold":151,"itemsEquipped":4,"kills":212,"leaks":46,"lpLost":26,"merges":6,"perfectRounds":6,"refreshes":26},
-          "lineup": ["3_20_b@12,8","6_diy2_a@11,5","6_02_a@11,6","3_06_b@10,4","5_16_b@10,5","6_17_a@10,6","1_10_b@9,5","4_07_b@9,6"],
-          "bonds": ["docShip 0/11","indomShip 1/12","skillfulShip 0/10","steadShip 1/56","suntShip 2/0","yanShip 2/232"]
+          "stats": {"activatedLayers":299,"bossDamage":689093,"dmgDealt":10431641,"gold":151,"itemsEquipped":4,"kills":212,"leaks":46,"lpLost":26,"merges":6,"perfectRounds":6,"refreshes":26},
+          "lineup": ["6_02_a@11,5","6_diy2_a@11,6","6_17_a@10,5","3_06_b@10,6","1_10_b@9,4","3_20_b@9,5","5_16_b@9,6","4_07_b@9,7"],
+          "bonds": ["docShip 0/11","indomShip 1/12","skillfulShip 0/10","steadShip 1/56","suntShip 2/0","yanShip 2/231"]
         },
         "ai_1": {
           "alive": true,
@@ -748,9 +748,9 @@
           "title": {"id":"comment_6","name":"力挽狂澜","picId":"comment_icon_2_2","text":"消耗资金最多"},
           "trophies": 3,
           "reward": 0,
-          "stats": {"activatedLayers":163,"bossDamage":134929,"dmgDealt":6072206,"gold":143,"itemsEquipped":2,"kills":187,"leaks":83,"lpLost":31,"merges":5,"perfectRounds":9,"refreshes":36},
-          "lineup": ["5_diy1_a@12,8","2_10_b@11,5","6_07_a@11,6","4_23_b@11,8","2_09_a@10,5","6_02_a@10,6[5_07_e_a]","3_15_b@10,8[3_08_e_a]","5_16_a@9,6"],
-          "bonds": ["indomShip 0/6","skillfulShip 1/55","soloShip 1/0","steadShip 0/22","suntShip 1/0","victoriaShip 2/40","yanShip 1/68"]
+          "stats": {"activatedLayers":186,"bossDamage":1003595,"dmgDealt":7255825,"gold":143,"itemsEquipped":2,"kills":202,"leaks":83,"lpLost":31,"merges":5,"perfectRounds":9,"refreshes":36},
+          "lineup": ["6_02_a@12,6[5_07_e_a]","5_diy1_a@12,8","2_10_b@11,5","4_18_a@11,6","4_23_b@11,8","6_07_a@10,5","2_09_a@10,6","3_15_b@10,8[3_08_e_a]"],
+          "bonds": ["arcaneShip 1/15","indomShip 0/6","skillfulShip 1/55","soloShip 1/0","steadShip 0/22","suntShip 1/0","victoriaShip 2/44","yanShip 1/72"]
         },
         "ai_2": {
           "alive": true,
@@ -762,9 +762,9 @@
           "title": {"id":"comment_3","name":"不朽盟约","picId":"comment_icon_1_2","text":"目标生命值损失最少"},
           "trophies": 3,
           "reward": 0,
-          "stats": {"activatedLayers":98,"bossDamage":55991,"dmgDealt":7589192,"gold":142,"itemsEquipped":0,"kills":216,"leaks":62,"lpLost":24,"merges":8,"perfectRounds":8,"refreshes":44},
-          "lineup": ["6_16_a@12,8","2_21_b@11,8","5_25_a@10,6","6_13_a@10,7","4_03_a@9,4","2_16_b@9,5","5_02_a@9,6","1_01_b@9,7"],
-          "bonds": ["indomShip 2/20","raidShip 1/20","skillfulShip 0/41","steadShip 0/24","suntShip 1/0","ursusShip 2/58","yanShip 0/6"]
+          "stats": {"activatedLayers":97,"bossDamage":102898,"dmgDealt":7695796,"gold":142,"itemsEquipped":0,"kills":219,"leaks":62,"lpLost":24,"merges":8,"perfectRounds":8,"refreshes":44},
+          "lineup": ["6_16_a@12,8","2_21_b@11,8","4_03_a@10,6","5_25_a@10,8","6_13_a@9,4","2_16_b@9,5","5_02_a@9,6","1_01_b@9,9"],
+          "bonds": ["indomShip 2/20","raidShip 1/20","skillfulShip 0/41","steadShip 0/24","suntShip 1/0","ursusShip 2/57","yanShip 0/6"]
         },
         "ai_3": {
           "alive": true,
@@ -776,9 +776,9 @@
           "title": {"id":"comment_4","name":"救火队长","picId":"comment_icon_2_0","text":"晋升精锐次数最多"},
           "trophies": 3,
           "reward": 0,
-          "stats": {"activatedLayers":190,"bossDamage":139750,"dmgDealt":10435535,"gold":142,"itemsEquipped":0,"kills":224,"leaks":43,"lpLost":26,"merges":5,"perfectRounds":9,"refreshes":39},
-          "lineup": ["6_16_a@12,8","4_09_a@11,6","2_05_b@11,8","3_09_b@10,5","5_07_a@10,6","4_18_a@10,8","6_14_a@9,6","3_07_b@9,7"],
-          "bonds": ["arcaneShip 2/28","emptyShip 1/0","indomShip 0/1","kjeragShip 2/114","preciShip 1/48","steadShip 0/1","suntShip 1/0"]
+          "stats": {"activatedLayers":221,"bossDamage":628608,"dmgDealt":11593301,"gold":142,"itemsEquipped":0,"kills":224,"leaks":43,"lpLost":26,"merges":5,"perfectRounds":9,"refreshes":39},
+          "lineup": ["6_16_a@12,8","4_09_a@11,6","2_05_b@11,8","3_09_b@10,5","4_18_a@10,6","5_07_a@10,8","6_14_a@9,6","3_07_b@9,7"],
+          "bonds": ["arcaneShip 2/36","emptyShip 1/0","indomShip 0/1","kjeragShip 2/129","preciShip 1/56","steadShip 0/1","suntShip 1/0"]
         }
       }
     },

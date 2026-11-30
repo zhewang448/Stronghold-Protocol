@@ -276,12 +276,13 @@ fields' `startAt` / `lastProgressAt` and the boss start by the paused time and r
 
 `drawDisabledBonds` retains the covenant result `{ drawn, staticOff, banned }`. With
 `config.version.rules.bondDraw === 'regulation'`, SINGLE also returns `choice: { groups: [ids, ids], picked: null }`;
-MULTI greys half the available cores immediately. `Match.bondChoice` is settled by `pickBondGroup` during INFO_CHECK.
-`g.bondGroup { idx, setupRevision }` refuses stale revisions, non-integer/out-of-range indices, repeated choices,
-spectators, co-op, reroll votes and other phases. It responds with the ordinary intent acknowledgement.
-The choice rebuilds the provisional shared pool and every player's 自选 stock; no shop or chess acquisition runs
-while the choice is pending. `enterBandDraft` resolves an unchosen group to index 0 [ASSUMED]. Bots prefer their
-plan's/strategy's core, otherwise index 0. `completeSetupReroll` draws new groups and clears the choice.
+MULTI greys half the available cores immediately. A human SINGLE briefing opens on group 0. The player can switch
+with `g.bondGroup { idx, setupRevision }` until Ready. Re-selecting the active group acknowledges the choice without
+rebuilding. The server rejects invalid or stale requests, spectators, co-op and requests during a reroll vote or outside INFO_CHECK.
+Every switch rebuilds the banned set, grouped or independent chess pools and each player's provisional 自选 stock.
+No acquisition or shop roll runs while the choice is open, and switching consumes no RNG. An AI seat can replace the
+provisional default with its plan's or strategy's core. A human's explicit selection survives delegation. A completed
+setup reroll opens the new first group for a human and refreshes the revision.
 `m.public` adds `bondDraw: 'regulation'` and, for SINGLE, `bondChoice`; neither key is sent for covenant data.
 Reconnect uses the same snapshot, and test-input replay records the choice as an ordinary `handle` call.
 `GameData.bondsExclude` implements the regulation rule (all of an operator's core bonds grey; all its add-ons only

@@ -54,7 +54,7 @@ import { openStats } from './stats.js';
 import { openFriends } from '../ui/friends.js';
 import { RoomInviteButton, PresenceSelector } from '../ui/social.js';
 import { NameCardLayer, NameCardPickerHost, openNamecardPicker } from '../ui/namecards.js';
-import { SettingsButton } from '../ui/settings.js';
+import { SettingsButton, useSettings } from '../ui/settings.js';
 import { LoadoutButton } from './loadout.js';
 import { PluginTag, isModdedRoom } from '../ui/pluginTag.js';
 import { hasScriptConsent, rememberScriptConsent } from '../content.js';
@@ -64,7 +64,7 @@ import { data, useData, getConfig } from '../data.js';
 import { chessAvatarUrl } from '../ui/assetUrls.js';
 import { CARD_PREF, CARD_KEY, CARD_SKIN_KEY, cardStore, setCard, cardOperators, cardGroups, rosterOperators, seatPortrait, seatOperator, cardAvatarUrl, useSeatArt } from '../ui/seatArt.js';
 import { C2S } from '../../../shared/protocol.js';
-import { difficultyInfo, modeInfo, LadderList, ProtoCard } from './lobby.js';
+import { difficultyInfo, modeInfo, LadderList, ProtoCard, RegulationProtocol } from './lobby.js';
 import { ProtocolScene } from '../ui/protocolScene.js';
 import { SearchPanel, FoundPanel } from '../ui/matchFlow.js';
 import { usePresence, useRise, afterLeave } from '../ui/transitions.js';
@@ -381,15 +381,19 @@ function AiLastToggle({ option, busy, onToggle }) {
 const clock = (s) => `${String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0')}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, '0')}`;
 
 /** 选择模拟协议 over the room (host): the difficulty cards and 确认. */
-function RoomProtocol({ room, variant, onClose, onPick, onMode, busy, leaving = false }) {
+function RoomProtocol({ room, variant, onClose, onPick, onMode, busy, leaving = false, official = false, online = true }) {
   const ladder = room.random === true ? null : ladderModes(getConfig(), room.mode);
   const [pick, setPick] = useState(ladder ? ladderPick(ladder, room.modeId, room.difficulty) : room.difficulty);
   const selected = ladder ? modeInfo(pick) : null;
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    const onKey = (e) => { if (e.key === 'Escape' && (!official || room.random)) { e.stopPropagation(); onClose(); } };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, []);
+  if (official && !room.random) return html`<${RegulationProtocol} roomMode=${room.mode} difficulty=${ladder ? room.difficulty : pick}
+    season=${seasonOf(roomVersion(room))} difficulties=${offeredDifficulties(getConfig(), room.mode)} ladder=${ladder} modeId=${ladder ? pick : null}
+    onMode=${setPick} onDifficulty=${setPick} onClose=${onClose} online=${online} busy=${busy} readOnly=${room.hostControls?.difficulty === false}
+    action=${t('确认')} onCreate=${() => ladder ? (pick === room.modeId ? onClose() : onMode(pick)) : (pick === room.difficulty ? onClose() : onPick(pick))} />`;
   return html`<div class=${`rs-proto${leaving ? ' is-leaving' : ''}`} style=${`--d-color:${selected?.color || DIFFICULTY_COLORS[pick]}`} data-season=${seasonOf(roomVersion(room))} role="dialog" aria-label=${t('选择模拟协议')}
       onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <div class="rs-proto__scene" aria-hidden="true"><${ProtocolScene} key=${pick} difficulty=${pick} /></div>
@@ -496,6 +500,7 @@ function RoomOptions({ room, facts, myId, busy, online, variant, onPrivate, onMa
 
 /** Room screen component. */
 export function RoomScreen() {
+  const classicUi = useSettings().classicUi === true;
   const versions = useStore(s => s.versions);
   const serverDefault = useStore(serverDefaultVersion);
   const [versionOpen, setVersionOpen] = useState(false);
@@ -696,6 +701,7 @@ export function RoomScreen() {
         ? html`<span class="t-mint">${t('已就绪 · 等待创建者开始模拟')}</span>`
         : html`<span class="t-lo">${t('准备就绪后，创建者即可开始模拟')}</span>`;
 
+  const official = seasonOf(roomVersion(room)) === 'act3autochess' && !classicUi;
   return html`<div class=${`screen room-screen rs${coop ? '' : ' rs--solo'}${facts.seats.length > DEFAULT_SEATS ? ' rs--big' : ''}${seatPages.length > 1 ? ' rs--paged' : ''}${exiting ? ' is-leaving' : ''}`} data-season=${seasonOf(roomVersion(room))} style=${`--d-color:${DIFFICULTY_COLORS[room.difficulty]}; --n:${shownSeats.length}`}>
     <div class="rs__bg" aria-hidden="true"></div>
     <${NameCardPickerHost} />
@@ -724,7 +730,7 @@ export function RoomScreen() {
         <${PluginTag} room=${room} myId=${me.playerId} />
         ${room.content?.modeId ? html`<span class="room-mode" data-testid="room-mode">${(room.content.modes || []).find((m) => m.id === room.content.modeId)?.name || room.content.modeId}</span>` : null}
         ${facts.mine ? html`<${BondPlanControl} />` : null}
-        <${LoadoutButton} from="room" size="md" class="hub-plate hub-plate--loadout rs-loadout" label=${t('干员调配')} />
+        <${LoadoutButton} from="room" size="md" class="hub-plate hub-plate--loadout rs-loadout room-loadout" label=${official ? t('物资调配处') : t('干员调配')} />
         ${coop ? html`<div class="rs-key">
           <span class="rs-key__k">${t('同盟密钥')}</span>
           <b class="rs-key__code num selectable" aria-label=${t('同盟密钥 {code}', { code: room.code })}>${room.code}</b>
@@ -805,7 +811,7 @@ export function RoomScreen() {
     ${foundShown ? html`<${FoundPanel} class=${foundLeaving ? 'is-leaving' : ''} seats=${facts.seats.length} text=${t('同盟集结完毕')} />` : null}
     ${picking ? html`<${CardPicker} current=${myCard} currentSkin=${mySkin} groups=${cardGroups(cardList, otherCards, roomVersion(room))} m=${m} art=${currentArt} customAllowed=${room.customIllust !== false} onPick=${pickCard} onClose=${() => setPicking(false)} />` : null}
     ${artAdjusting && currentArt.src && !currentArt.custom ? html`<${CardArtDialog} ...${currentArt} onClose=${() => setArtAdjusting(false)} />` : null}
-    ${protoShown ? html`<${RoomProtocol} room=${room} variant=${variant} busy=${busy} onClose=${() => setPicker(false)} onPick=${setDifficulty} onMode=${setOfficialMode} leaving=${protoLeaving} />` : null}
+    ${protoShown ? html`<${RoomProtocol} room=${room} variant=${variant} busy=${busy} onClose=${() => setPicker(false)} onPick=${setDifficulty} onMode=${setOfficialMode} leaving=${protoLeaving} official=${official} online=${online} />` : null}
   </div>`;
 }
 

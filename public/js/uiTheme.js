@@ -5,6 +5,7 @@
 // Storage is IndexedDB `sp-ui-themes` / `packs`. A private window that blocks it keeps the pack for this
 // session and says so. The choice itself is `settings.uiTheme` (empty = the built-in 卫戍协议终端).
 
+import { canChangeClientPreference } from './clientPreferences.js';
 import { openZip, normalizePackPath } from './assetPack.js';
 import {
   BUILTIN_ID, OFFICIAL_PACK_EXT, OFFICIAL_PACK_LIMITS, THEME_LIMITS, applyThemeTo, assessTheme, createVoiceGate,
@@ -186,12 +187,15 @@ export function createThemeLibrary(opts = {}) {
     const voice = {};
     /** @type {Record<string, string>} */
     const voiceStem = {};
+    /** @type {Record<string, Blob>} */
+    const voiceBlobs = {};
     for (const [key, paths] of Object.entries(rec.voice || {})) {
       const lines = [];
       for (const path of paths) {
         const url = urlFor(path);
         if (!url) continue;
         voiceStem[url] = voiceStemOf(path);
+        if (rec.files?.[path]) voiceBlobs[url] = rec.files[path];
         lines.push(url);
       }
       if (lines.length) voice[key] = lines;
@@ -262,6 +266,7 @@ export function createThemeLibrary(opts = {}) {
       voice,
       voiceJp: {},
       voiceStem,
+      voiceBlobs,
       character,
       official: rec.official === true,
       officialPack: !!group,
@@ -1023,9 +1028,22 @@ function playUrl(url, preview = false) {
   if (!themePlayVoice) { gate.finish(); return; }
   const gen = ++voiceGen;
   const pack = themePack(settingsGet().uiTheme);
-  const started = themePlayVoice(url, () => { if (gen === voiceGen) { gate.finish(); noteVoiceStem(null); } }, preview);
+  const started = themePlayVoice(url, () => { if (gen === voiceGen) { gate.finish(); noteVoiceStem(null); } }, preview, pack?.voiceBlobs?.[url]);
   if (started) noteVoiceStem(pack?.voiceStem?.[url] || null);
   else gate.finish();
+}
+
+/**
+ * One line of a theme's voice for the theme screen's 卫戍语音 (§37.404), not a match cue: whatever line plays stops,
+ * `url` plays at the voice volume (voice², silent when muted or at 0). `onEnd` runs once, when the line ends, fails, is
+ * stopped or another line (a match cue too) replaces it. Returns the stop function.
+ * @param {string} url @param {(() => void) | null} [onEnd] @param {Blob|null} [blob]
+ */
+export function playThemeVoiceLine(url, onEnd = null, blob = null) {
+  stopVoice();
+  const gen = ++voiceGen;
+  if (!themePlayVoice?.(url, onEnd, true, blob)) onEnd?.();
+  return () => { if (gen === voiceGen) stopVoice(); };
 }
 
 function linesOf(id) {
@@ -1257,6 +1275,22 @@ export function selectTheme(id) {
   // A selection that succeeded (the built-in terminal included) is not a broken theme any more; the 'session'
   // storage warning is not a theme failure and stays until the storage works again.
   clearBrokenNotice();
+}
+
+/**
+ * Apply a theme chosen in 设置 → 界面主题 or on the theme screen (§37.404): an official pack is loaded first
+ * (prepareTheme), then selected. `broken`: an official pack whose files failed to load — not one that is merely not
+ * installed here (`missing`), which only refreshes the list.
+ * @param {string} id  '' (or BUILTIN_ID) for the built-in look
+ * @returns {Promise<{ ok: boolean, broken: boolean }>}
+ */
+export async function applyThemeChoice(id) {
+  if (!canChangeClientPreference('settings.uiTheme')) return { ok: false, broken: false };
+  const prepared = await prepareTheme(id);
+  if (!canChangeClientPreference('settings.uiTheme')) return { ok: false, broken: false };
+  if (!prepared.ok) return { ok: false, broken: prepared.code !== 'missing' };
+  selectTheme(id);
+  return { ok: true, broken: false };
 }
 
 export async function importThemeZip(file) {

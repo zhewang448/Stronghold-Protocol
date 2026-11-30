@@ -25,6 +25,7 @@ export const CLIENT_PREFERENCE_FIELDS = Object.freeze([
     ['bondTimers', '盟约效果剩余时间', false], ['combatMetrics', '作战统计', true], ['chatBubbles', '显示消息提示气泡', true],
     ['deploymentZoom', '部署时镜头缩放', false], ['deploySnap', '部署时按格子吸附', true], ['showFps', '显示帧率', true], ['preload', '预载资源', false],
     ['officialBattleHud', '还原战场状态条', true], ['shopPortraitFocus', '突出商店人像', false],
+    ['classicUi', '经典界面', false],
     ['shopMarkSkill', '卡面技能图标展示', true], ['shopMarkStandIn', '替补自选标记展示', true],
     ['shopMarkProgress', '晋升和持有进度展示', true], ['shopFoldRewardHint', '折叠商店时保留奖励按钮', false],
     ['preloadOptional', '预载可选资源', false], ['preloadDynamic', '下载动态立绘', false], ['otherSkins', '显示其他玩家的皮肤', true],

@@ -237,7 +237,7 @@ export function rewardPickLabel(head) {
 }
 
 /**
- * Whether the folded shop keeps the reward control (设置 → 操作「折叠商店时保留奖励按钮」, default off). The canvas
+ * Whether the folded shop keeps the reward control (设置 → 操作「折叠商店时保留奖励按钮」, default on). The canvas
  * has no DOM pill: with the setting on, the same prefab pill stays on the folded tab so a pending offer is reachable
  * without unfolding; off (the default) the whole shop — pill included — folds away like the refresh/freeze controls.
  * @param {{ collapsed?: boolean, phase?: string|null, offer?: any, enabled?: boolean }} [o]
@@ -359,8 +359,9 @@ export function pauseSpine(host, still) {
  * }} props
  */
 /**
- * The 卡面标记 switches (设置 → 外观) in the shape `filterCardMarks` reads: each group is on unless the player
- * switched it off, and 可晋升 / the owned pips both follow `progress`. Pure, so the settings → filter wiring is
+ * The 卡面标记 switches (设置 → 外观) in the shape `filterCardMarks` reads: the skill badge only when the player turned
+ * 卡面技能图标展示 on (shopMarkSkill, default on), the other groups unless switched off; 可晋升 / the owned pips both
+ * follow `progress`. Pure, so the settings → filter wiring is
  * testable without a mount.
  * @param {{ shopMarkSkill?: boolean, shopMarkStandIn?: boolean, shopMarkProgress?: boolean }|null|undefined} settings
  * @returns {{ skill: boolean, standIn: boolean, progress: boolean }}
@@ -368,7 +369,7 @@ export function pauseSpine(host, still) {
 export function cardMarkSwitches(settings) {
   const s = settings || {};
   return {
-    skill: s.shopMarkSkill,
+    skill: s.shopMarkSkill !== false,
     standIn: s.shopMarkStandIn,
     progress: s.shopMarkProgress,
   };

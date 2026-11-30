@@ -58,7 +58,7 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
   });
   after(async () => { await browser?.close(); await srv?.close(); });
 
-  async function open({ w = 1920, h = 1080, touch = false, lang = null, textSize = null } = {}) {
+  async function open({ w = 1920, h = 1080, touch = false, lang = null, textSize = null, version = null } = {}) {
     const ctx = await browser.createBrowserContext();
     const page = await ctx.newPage();
     await page.setViewport({ width: w, height: h, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
@@ -74,12 +74,13 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
       problems.push(`requestfailed: ${r.url()} ${err}`);
     });
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`http ${r.status()}: ${r.url()}`); });
-    await page.evaluateOnNewDocument((l, ts) => {
+    await page.evaluateOnNewDocument((l, ts, v) => {
       localStorage.setItem('sp.name', '大厅测试');
       sessionStorage.setItem('sp.entered', '1');
       if (l) localStorage.setItem('sp.pref.lang', JSON.stringify(l));
       if (ts) localStorage.setItem('sp.pref.settings', JSON.stringify({ textSize: ts }));
-    }, lang, textSize);
+      if (v) localStorage.setItem('sp.pref.lobby.version', JSON.stringify(v));
+    }, lang, textSize, version);
     await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => globalThis.__SP__?.store.get().connection.status === 'online' && !!document.querySelector('.lobby-screen .hub-entries'), { timeout: 30000 });
     return { ctx, page, problems };
@@ -905,4 +906,60 @@ describe('hub lobby (real server, headless Chrome)', { skip: !ENABLED && 'set SP
     }
     assert.deepEqual(bad.slice(0, 40), [], `${bad.length} problems`);
   });
+  test('盟约横屏大厅的协议数据库与标题留有间距', { timeout: 90000 }, async () => {
+    const { ctx, page, problems } = await open({ w: 640, h: 360, touch: true, textSize: 'lg' });
+    try {
+      await settle(page);
+      for (const textSize of ['lg', 'xl']) {
+        await page.evaluate(async (size) => (await import('/js/ui/settings.js')).updateSettings({ textSize: size }), textSize);
+        const separate = await page.evaluate(() => {
+          const title = document.querySelector('.hub-center__title').getBoundingClientRect();
+          const database = document.querySelector('.hub-plate--db').getBoundingClientRect();
+          const intro = document.querySelector('.hub-entry-film')?.getBoundingClientRect();
+          return {
+            database: title.width > 0 && database.width > 0 && title.right < database.left,
+            intro: !intro || Math.abs((intro.left + intro.right) / 2 - innerWidth / 2) <= 1,
+          };
+        });
+        assert.deepEqual(separate, { database: true, intro: true }, textSize);
+      }
+      await press(page, '.hub-plate--db', true);
+      await page.waitForSelector('.modal__box.pdb', { visible: true });
+      assert.deepEqual(problems, []);
+    } finally { await ctx.close(); }
+  });
+
+  test('规程新版大厅沿用选难度建房，并可从大厅打开物资调配处', { timeout: 90000 }, async () => {
+    const { ctx, page, problems } = await open({ version: 'act3autochess@V3_1', w: 1280, h: 720 });
+    try {
+      await press(page, '.reg-switch__opt[data-sim="solo"]');
+      await press(page, '.reg-slab[data-slab="solo"]');
+      await page.waitForFunction(() => document.querySelectorAll('.rp-row').length === 20);
+      await page.locator('.rp-row[data-mode="mode_single_15"]').click();
+      await page.waitForSelector('.rp-row.is-on[data-mode="mode_single_15"]');
+      await press(page, '.rp-top .proto-back');
+      await press(page, '.reg-slab[data-slab="fast"]');
+      await page.waitForSelector('.rp-row:not([disabled])[data-mode="mode_single_funny"]');
+      assert.equal((await page.$$('.rp-row')).length, 1);
+      await press(page, '.rp-top .proto-back');
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('sp.pref.lobby.ladderMode'))), 'mode_single_15');
+      await press(page, '.lobby-loadout');
+      await page.waitForSelector('.lo-header-layout--presets .lp-toolbar');
+      await press(page, '.lo-idx [data-key="t:5"]');
+      await page.waitForSelector('.lo-tgroup[data-tier="5"]');
+      await press(page, '[data-testid="loadout-back"]');
+      await press(page, '.reg-switch__opt[data-sim="coop"]');
+      await press(page, '.reg-slab[data-slab="ally"]');
+      await press(page, '[data-testid="create-alliance"]');
+      await page.waitForSelector('[data-testid="reg-picker"]');
+      assert.equal(await page.evaluate(() => globalThis.__SP__.store.get().room), null, 'the host chooses difficulty before creating the room');
+      await press(page, '.rp-row[data-difficulty="HARD"]');
+      await press(page, '.rp-start');
+      await page.waitForFunction(() => globalThis.__SP__.store.get().room?.difficulty === 'HARD');
+      await press(page, '.rs-pill__diff');
+      await page.waitForSelector('[data-testid="reg-picker"] [data-difficulty="HARD"].is-on');
+      assert.deepEqual(problems, []);
+    } finally { await ctx.close(); }
+  });
+
 });

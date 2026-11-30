@@ -1,6 +1,10 @@
 /* Room chat inherits the HUD palette, with readable pixel text at every game scale. */
 .chat { --chat-top: max(1.45rem, 64px, env(safe-area-inset-top)); position: fixed; right: max(12px, env(safe-area-inset-right)); top: var(--chat-top); z-index: 65; font: 14px/1.5 var(--font-cjk); color: var(--text-hi); }
 .chat--match { --chat-top: max(1.4rem, 64px, env(safe-area-inset-top)); right: max(2.8rem, 132px, env(safe-area-inset-right)); }
+@media (max-height: 500px) and (orientation: landscape) {
+  /* Leave the strategy grid clear. Dragged positions still override these defaults. */
+  .chat--draft { --chat-top: max(6px, env(safe-area-inset-top)); left: 0; right: 0; width: fit-content; margin-inline: auto; }
+}
 .chat button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text-hi); font: inherit; cursor: pointer; }
 .chat button:hover:not(:disabled) { border-color: var(--mint-500); color: var(--mint-400); }
 .chat button:disabled { opacity: .5; cursor: default; }

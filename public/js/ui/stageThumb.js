@@ -9,8 +9,7 @@
 // Calls are queued: one extra WebGL context at a time. A failure is cached too, so a remount does
 // not open another context. The magnifier scales this same bitmap (stagePreview.js).
 
-import { stagePreviewCamera, stagePreviewFrame, stagePreviewSize } from './stagePreview.js';
-import { arenaField } from '../render/arenaView.js';
+import { stagePreviewCamera, stagePreviewField, stagePreviewFrame, stagePreviewSize } from './stagePreview.js';
 
 const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 
@@ -134,7 +133,7 @@ export async function renderStageThumb(stageId, opts) {
   seedThumbAssets(assetsApi, dataApi);
   const stage = opts.stage && opts.stage.id === id ? opts.stage : dataApi.lookup?.('stages', id);
   if (!stage || stage.id !== id) return null;
-  const field = arenaField(stage, 'normal');
+  const field = stagePreviewField(stage);
   const [THREE, pack, scene] = await Promise.all([
     loadThree(),
     loadBoardPack(assetsApi),

@@ -46,7 +46,7 @@ export async function sendChat({ store, net }) {
   }
 }
 
-export function ChatPanel() {
+export function ChatPanel({ draft = false } = {}) {
   const settings = useSettings();
   const state = useStore((s) => ({ chat: s.chat, room: s.room, me: s.me, connection: s.connection }), shallowEqual);
   const chat = state.chat, facts = chatFacts(state);
@@ -66,7 +66,8 @@ export function ChatPanel() {
     if (!value) toggle.current?.focus();
   };
   const count = [...chat.draft].length;
-  return html`<aside ref=${placement.root} class=${state.room.inMatch ? 'chat chat--match' : 'chat'} aria-label=${t('同盟聊天')} onKeyDown=${(e) => {
+  const cls = `chat${state.room.inMatch ? ' chat--match' : ''}${draft ? ' chat--draft' : ''}`;
+  return html`<aside ref=${placement.root} class=${cls} aria-label=${t('同盟聊天')} onKeyDown=${(e) => {
     if (e.key === 'Escape' && !composing.current && !e.isComposing && e.keyCode !== 229) {
       e.preventDefault(); e.stopPropagation(); setOpen(false);
     }
