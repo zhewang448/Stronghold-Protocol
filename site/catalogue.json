@@ -2,8 +2,9 @@
   "schema": 1,
   "stage": "visual-review",
   "date": "2026-11-29",
+  "forkBaselineRelease": "v0.4.0-extended.4",
   "forkCommit": "1b557e608926bdb23a3c1727281a13ae54cb94b7",
-  "forkRelease": "v0.4.0-extended.4",
+  "forkRelease": "v0.4.1-extended.1",
   "upstreamCommit": "b6d8b2ef46ed2da69585ea437c627c5fc2b4145e",
   "upstreamRelease": "v0.4.0",
   "groups": [
