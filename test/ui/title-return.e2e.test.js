@@ -54,7 +54,7 @@ describe('title controls survive lobby round trips', { skip: process.env.SP_E2E 
           await settle();
           const problems = await page.evaluate(() => {
             const row = document.querySelector('.title-conn'), problems = [];
-            const tools = row.querySelector('.title-conn__tools');
+            const tools = document.querySelector('.title-foot__tools');
             if (!row.querySelector('.ping')) problems.push('missing reserved latency badge');
             if (!tools || [...tools.children].some(e => Math.abs(e.getBoundingClientRect().top - tools.firstElementChild.getBoundingClientRect().top) > 1)) problems.push('tool controls split across rows');
             const information = document.querySelector('.title-information'), panel = document.querySelector('.title-login');
@@ -64,11 +64,17 @@ describe('title controls survive lobby round trips', { skip: process.env.SP_E2E 
             const noticeBox = notice.getBoundingClientRect(), updatesBox = updates.getBoundingClientRect();
             if (Math.abs(noticeBox.top - updatesBox.top) > 1 || noticeBox.top < panel.getBoundingClientRect().bottom - 1) problems.push('information row placement');
             const resource = document.querySelector('.res-pill'), footer = document.querySelector('.title-foot');
+            const scrollBox = document.querySelector('.title-scroll').getBoundingClientRect();
+            const visibleBox = el => {
+              const rect = el.getBoundingClientRect();
+              return el === footer ? rect : { left: rect.left, right: rect.right,
+                top: Math.max(rect.top, scrollBox.top), bottom: Math.min(rect.bottom, scrollBox.bottom) };
+            };
             const groups = [panel, information, resource, footer];
             for (let i = 0; i < groups.length; i++) {
-              const a = groups[i].getBoundingClientRect();
+              const a = visibleBox(groups[i]);
               for (const other of groups.slice(i + 1)) {
-                const b = other.getBoundingClientRect();
+                const b = visibleBox(other);
                 if (Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1) problems.push(`${groups[i].className} overlaps ${other.className}`);
               }
             }

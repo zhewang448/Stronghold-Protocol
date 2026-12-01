@@ -37,7 +37,7 @@ import './ui/compat.js';
 import { showReleaseNotes } from './ui/releaseNotes.js';
 import { installAutoSkinRandom } from './ui/skins.js';
 import { render } from '../vendor/preact.module.js';
-import { useErrorBoundary } from '../vendor/hooks.module.js';
+import { useErrorBoundary, useLayoutEffect } from '../vendor/hooks.module.js';
 import { html, UiHosts, Button, MicroLabel, closeAllDialogs } from './ui/components.js';
 import { ChatPanel } from './ui/chat.js';
 import { installChatSync } from './ui/chatStore.js';
@@ -87,7 +87,7 @@ import { validPing } from './ui/fieldPings.js';
 import { installContent, installContentSet, installLobbyPlugins } from './content.js';
 import { cosmetics } from './cosmetics.js';
 
-import { sanitizeVersions, lobbyVersion, roomVersion, isDefaultVersion, matchFrameVersion, musicSeason } from './versions.js';
+import { sanitizeVersions, lobbyVersion, roomVersion, isDefaultVersion, matchFrameVersion, musicSeason, seasonOf, startupVersion } from './versions.js';
 import { CoveredVersionVote } from './ui/versionVote.js';
 import { isCombatPhase } from './ui/gameLogic/phases.js';
 import { preloadBootArt } from './ui/protocolBoot.js';
@@ -423,6 +423,14 @@ function App() {
   const [error, resetError] = useErrorBoundary((err) => console.error('[ui] screen crashed', err));
   const Screen = SCREENS[route] || LobbyScreen;
   const resources = useStore((s) => s, shallowEqual, settingsStore);
+  const homeSeason = useStore(s => seasonOf(route === 'title' ? startupVersion(s) : lobbyVersion(s)));
+  const homeAccent = resources.homeAccent === 'version' ? (homeSeason === 'act3autochess' ? 'red' : 'mint') : resources.homeAccent;
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (route === 'title' || route === 'lobby') root.dataset.homeAccent = homeAccent;
+    else delete root.dataset.homeAccent;
+    return () => { delete root.dataset.homeAccent; };
+  }, [route, homeAccent]);
   return html`<div class="app-root">
     <div class="app-bg" aria-hidden="true"></div>
     ${error ? html`<${ScreenCrashed} error=${error} reset=${resetError} />` : html`<${Screen} key=${route} />`}

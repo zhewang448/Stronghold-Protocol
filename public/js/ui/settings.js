@@ -573,9 +573,11 @@ export function SettingsModal({ open, onClose }) {
       <p class="set-hint">${t('在选中单位的详情中显示叙拉古、萨尔贡效果的剩余时间；萨尔贡显示层数与下一层到期时间。官方界面没有这些数字。')}</p>` },
     { id: 'combatMetrics', category: 'battle', render: () => html`<${Toggle} setting="settings.combatMetrics" label=${t('作战统计')} micro="COMBAT STATS" value=${s.combatMetrics} onChange=${(v) => updateSettings({ combatMetrics: v })} />
       <p class="set-hint">${t('打开后，对局左下角可以查看自己干员的伤害、治疗和 DPS / HPS。官方界面没有这个窗口。改变玩法的插件对局在 Worker 里演算，统计不到，按钮不显示。')}</p>` },
-    { id: 'watchDuringBattle', category: 'battle', render: () => html`<${Toggle} setting="settings.watchDuringBattle" label=${t('作战中查看队友')} micro="WATCH IN BATTLE" value=${s.watchDuringBattle}
+    { id: 'watchDuringBattle', category: 'battle', aliases: ['作战时查看队友', '战斗中看队友'], render: () => html`<${Toggle} setting="settings.watchDuringBattle" label=${t('作战中查看队友')} micro="WATCH IN BATTLE" value=${s.watchDuringBattle}
         onChange=${v => updateSettings({ watchDuringBattle: v })} />
       <p class="set-hint">${t('打开后，自己的作战还没结束时也能点队友前往查看，最终攻势和隐秘核心里也能看另一组。查看时本机要多演算一场战斗，较慢的设备可能卡顿。')}</p>` },
+    { id: 'teamFlyoutHover', category: 'battle', render: () => html`<${Toggle} setting="settings.teamFlyoutHover" label=${t('悬停展开队友速查')} micro="TEAM PREVIEW ON HOVER"
+        value=${s.teamFlyoutHover} onChange=${v => updateSettings({ teamFlyoutHover: v })} />` },
     { id: 'deploymentZoom', category: 'battle', render: () => html`<${Toggle} setting="settings.deploymentZoom" label=${t('部署时镜头缩放')} micro="DEPLOYMENT ZOOM" value=${s.deploymentZoom} onChange=${(v) => updateSettings({ deploymentZoom: v })} />` },
     { id: 'deploySnap', category: 'battle', render: () => html`<div data-testid="deploy-snap-setting"><${Toggle} setting="settings.deploySnap" label=${t('部署时按格子吸附')} micro="SNAP TO TILE" value=${s.deploySnap} onChange=${v => updateSettings({ deploySnap: v })} /></div>
       <p class="set-hint">${t('关闭后，拖动中的干员自由跟随指针；松开时仍放入指针下的合法格子。')}</p>
@@ -648,6 +650,17 @@ export function SettingsModal({ open, onClose }) {
     { id: 'controls2', category: 'controls', render: () => html`<${ScreenFitSection} />` },
     { id: 'keys', category: 'controls', render: (active) => html`<${ClientPreference} name="settings.keys"><${HotkeySection} active=${active} keys=${s.keys} touchUi=${touchUi} /><//>` },
     { id: 'theme', category: 'appearance', render: () => html`<${ClientPreference} name="settings.uiTheme"><${ThemeSection} activeId=${s.uiTheme || ''} onOpenScreen=${() => { onClose?.(); openThemeScreen(); }} /><//>` },
+    { id: 'homeAccent', category: 'appearance', render: () => html`<${ClientPreference} name="settings.homeAccent">
+      <label class="set-row"><span class="set-row__label">${t('主页弹窗主题色')}</span>
+        <select data-testid="home-accent" value=${s.homeAccent} onChange=${e => updateSettings({ homeAccent: e.currentTarget.value })}>
+          <option value="version">${t('跟随版本')}</option>
+          <option value="mint">${t('薄荷绿')}</option>
+          <option value="red">${t('朱红')}</option>
+          <option value="blue">${t('冰蓝')}</option>
+          <option value="violet">${t('淡紫')}</option>
+          <option value="gold">${t('暖金')}</option>
+        </select>
+      </label><//>` },
     { id: 'themeMotion', category: 'appearance', render: () => html`<${Toggle} setting="settings.themeMotion" label=${t('主题动画')} micro="THEME MOTION" value=${s.themeMotion} onChange=${(v) => updateSettings({ themeMotion: v })} />` },
     { id: 'themeVoice', category: 'appearance', render: () => html`<${Toggle} setting="settings.themeVoice" label=${t('对局主题语音')} micro="THEME VOICE" value=${s.themeVoice} onChange=${(v) => updateSettings({ themeVoice: v })} />
       <p class="set-hint" data-testid="theme-motion-hint">${t('规程里乌萨斯齐心团、可露希尔主题界面的循环动画（倒计时与按钮的闪光等）。关闭后只显示静态画面，适合配置较低的设备；系统开启“减少动态效果”时也不播放。')}</p>` },
@@ -689,11 +702,11 @@ export function SettingsModal({ open, onClose }) {
  * screen and a running match): the twin of the 玩法说明 button (ui/guide.js GuideButton), with the settings modal behind it
  * (mounted only while open). The same modal as the title screen's and the match's: nothing in it is match-only.
  * `square`: the gear alone (the lobby's top bar), the name stays title / aria-label — like GuideButton's.
- * @param {{ class?: string, size?: 'sm'|'md'|'lg'|'xl', variant?: string, label?: string, square?: boolean }} props
+ * @param {{ class?: string, size?: 'sm'|'md'|'lg'|'xl', variant?: string, label?: string, square?: boolean, onOpen?: () => void }} props
  */
-export function SettingsButton({ class: cls, size = 'sm', variant = 'ghost', label = t('设置'), square = false }) {
+export function SettingsButton({ class: cls, size = 'sm', variant = 'ghost', label = t('设置'), square = false, onOpen }) {
   const [open, setOpen] = useState(false);
-  return html`<${Button} variant=${variant} size=${size} square=${square} class=${cx('settings-btn', cls)} onClick=${() => setOpen(true)}
+  return html`<${Button} variant=${variant} size=${size} square=${square} class=${cx('settings-btn', cls)} onClick=${onOpen || (() => setOpen(true))}
       title=${t('设置')} aria-label=${t('设置')} data-testid="settings-btn"><${GIcon} name="gear" class="btn__icon" />${square ? null : label}<//>
     ${open ? html`<${SettingsModal} open=${true} onClose=${() => setOpen(false)} />` : null}`;
 }

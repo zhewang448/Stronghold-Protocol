@@ -29,19 +29,17 @@ test('directory and recruiting share AI occupancy and server reservation rules',
   assert.equal(source.split("net.request('room.list')").length - 1, 1, 'one directory request path');
 });
 
-test('three main entries and achievement news reuse existing actions without duplicate home discovery', () => {
+test('the public directory belongs to the co-op group; news stays with achievements', () => {
   const top = source.slice(source.indexOf('<header class="topbar hub-topbar">'), source.indexOf('<main class="hub-stage">'));
   const entries = source.slice(source.indexOf('<div class="hub-entries__row">'), source.indexOf('</main>'));
-  assert.ok(entries.includes('testId="public-room-lobby"'));
-  assert.ok(entries.includes("t('同盟大厅')"));
+  const alliance = source.slice(source.indexOf('export function AllianceSelect'), source.indexOf('export function MatchmakingModal'));
+  assert.equal(entries.includes('public-room-lobby'), false);
+  assert.ok(alliance.includes('data-testid="public-room-lobby"'));
+  assert.ok(alliance.includes("t('联机大厅')"));
   assert.equal(source.includes('<' + '$' + '{RecruitCard}'), false);
   assert.equal(top.includes('public-room-lobby'), false);
   assert.equal(top.includes('AnnouncementButton'), false);
   assert.equal(top.includes('ReleaseHistoryButton'), false);
-  const card = HubEntry({ name: '同盟大厅', en: 'ALLIANCE LOBBY', icon: 'users', testId: 'public-room-lobby', onClick() {} });
-  const button = [...walk(card)].find(v => v.type === 'button');
-  assert.equal(button.props['aria-label'], '同盟大厅');
-  assert.equal(button.props['data-testid'], 'public-room-lobby');
   assert.ok(source.includes('hub-ach-news'));
 });
 test('create alliance opens protocol first; failure returns to key setup',()=>{const body=source.slice(source.indexOf('const openCoopCreate ='),source.indexOf('const closeProtocol ='));assert.match(body,/setAllyOpen\(false\).*setSheetOpen\(true\)/);assert.match(source,/result === false.*closeProtocol\(\)/);assert.match(source,/customCode.*code: customCode/s);});
@@ -53,7 +51,7 @@ test('one alliance directory owns filters, search, timer and cancel without repl
   const modal = source.slice(source.indexOf('export function MatchmakingModal'), source.indexOf('// package: features'));
   for (const part of ['match-version', 'match-difficulty', 'mm-search-state', 'mm-cancel', 'mm-room-list', 'anyVersion:', 'mm-modal__foot']) assert.ok(modal.includes(part), part);
   assert.match(modal, /useState\('any'\)/);
-  assert.match(source, /const openSearch = .*setModalOpen\(true\)/);
+  assert.match(source, /const openSearch = \(\) => \{[^}]*setModalOpen\(true\)/);
   assert.equal(source.includes("t('快速匹配')"), false);
   assert.equal(source.includes("t('模拟邀约')"), false);
   assert.equal(source.includes('proto--searching'), false);

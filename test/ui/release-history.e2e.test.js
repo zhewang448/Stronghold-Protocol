@@ -26,8 +26,10 @@ test('manual release history is always reachable and independent of automatic no
     await page.waitForSelector('.title-screen ' + button);
     const before = await page.evaluate(() => [localStorage.getItem('sp.release-notes'), localStorage.getItem('sp.release-notes.upstream'), localStorage.getItem('sp.pref.settings')]);
     await page.click(button); await page.waitForSelector('[data-release-history-source="upstream"]');
-    assert.equal(await page.$$eval('.release-history__release', els => els.length), 16);
-    assert.match(await page.$eval('.release-history__release summary', el => el.textContent), /0.3.3/);
+    const upstream = await page.evaluate(async () => (await (await fetch('/release-history.json')).json()).upstream);
+    assert.ok(upstream.length >= 16);
+    assert.equal(await page.$$eval('.release-history__release', els => els.length), upstream.length);
+    assert.equal(await page.$eval('.release-history__release summary', el => el.textContent), upstream[0].title || upstream[0].version);
     await page.click('.release-history__release:last-child summary');
     assert.equal(await page.$eval('.release-history__release:last-child', el => el.open), true);
     await page.click('[data-release-history-source="extension"]');

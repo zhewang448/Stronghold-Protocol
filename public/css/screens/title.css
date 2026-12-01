@@ -15,7 +15,7 @@
   grid-template-rows: minmax(min-content, 1fr) auto;
   align-items: center;
   gap: .24rem;
-  padding: max(calc(72px * var(--sp-ui, 1)), .7rem) .44rem .3rem;
+  padding: max(calc(72px * var(--sp-ui, 1)), .7rem) .44rem .18rem;
   overflow-y: auto;
   scrollbar-gutter: stable both-edges;
 }
@@ -37,6 +37,7 @@
 /* The real backdrop already carries a radar + target point; keep only the sweep over it. */
 .title-bg.has-art .title-bg__target { display: none; }
 .title-bg.has-art .title-bg__radar { opacity: .35; }
+.title-bg.has-alliance :is(.title-bg__haze, .title-bg__radar, .title-bg__target, .title-bg__glow, .cross) { display: none; }
 .title-bg__ridge-art {
   position: absolute;
   left: 0;
@@ -320,16 +321,23 @@
 .title-conn > * { flex: none; }
 .title-conn__status { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .1rem; max-width: 100%; }
 .title-conn__status > * { flex: none; white-space: nowrap; }
-.title-conn__tools { display: inline-flex; align-items: center; justify-content: center; gap: .1rem; white-space: nowrap; }
-.title-conn__tools > * { flex: none; }
+.title-foot__tools {
+  --title-tool-size: max(.5rem, 44px);
+  display: inline-flex; align-items: center; gap: max(.1rem, 6px);
+}
+.title-foot__tools > * { flex: none; margin: 0; }
+.title-foot__tools > button :is(svg, img) { width: max(.29rem, 25px); height: max(.29rem, 25px); }
+.title-foot__tools > .title-settings .btn__label { display: grid; place-items: center; width: 100%; height: 100%; }
+.title-foot__tools > .title-settings .btn__icon { width: 64%; height: 64%; }
+.title-foot__tools > :is(.btn--square, .title-fs) { width: var(--title-tool-size); height: var(--title-tool-size); min-width: var(--title-tool-size); }
 .title-conn .ping__value { min-width: 4ch; text-align: right; }
 /* Informational actions stay on their own row below the login panel, before and after login. */
 .title-information { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .16rem; max-width: calc(100vw - 32px); margin-top: .2rem; }
 .title-information > .btn { flex: none; white-space: nowrap; }
 /* Keep the invisible touch targets in their own layout space too. */
-.sp-coarse .title-conn, .sp-coarse .title-conn__tools { gap: max(.1rem, calc(10px * var(--sp-ui, 1))); }
+.sp-coarse .title-foot__tools { --title-tool-size: max(.56rem, var(--tap-min)); gap: max(.1rem, calc(10px * var(--sp-ui, 1))); }
 .sp-coarse .title-information { gap: max(.16rem, calc(10px * var(--sp-ui, 1))); }
-.sp-coarse .title-conn__tools > :is(.btn, .fsbtn), .sp-coarse .title-information > .btn { min-width: var(--tap-min); min-height: var(--tap-min); }
+.sp-coarse .title-foot__tools > :is(.btn, .fsbtn), .sp-coarse .title-information > .btn { min-width: var(--tap-min); min-height: var(--tap-min); }
 /* 统计 (the local stats page) beside the language menu in the top-right corner */
 .title-corner__tools { display: flex; align-items: center; justify-content: flex-end; gap: .1rem; margin-bottom: .1rem; }
 .title-corner__tools .title-lang { margin-bottom: 0; }
@@ -349,10 +357,9 @@ html[data-script="alphabetic"] .title-login .btn--xl { letter-spacing: .3em; }
   z-index: 2;
   flex: none;
   width: 100%;
-  grid-column: 1 / -1;
-  grid-row: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  padding: .12rem max(.44rem, env(safe-area-inset-right)) max(.18rem, env(safe-area-inset-bottom)) max(.44rem, env(safe-area-inset-left));
   align-items: center;
   gap: .18rem;
   font-size: calc(.13 * var(--t));
@@ -381,27 +388,25 @@ html[data-script="alphabetic"] .title-login .btn--xl { letter-spacing: .3em; }
 .res-pill__text.is-warn { color: var(--amber); }
 .res-pill__hint { margin: .06rem 0 0; font-size: max(12px, calc(.13 * var(--t))); line-height: 1.6; color: var(--text-lo); }
 .res-pill:hover .res-pill__hint { color: var(--text-md); }
-.is-reg-still .title-scroll { grid-template-rows: minmax(0, 1fr) auto auto; }
+.is-reg-still .title-scroll { grid-template-rows: minmax(0, 1fr) auto; }
 .is-reg-still .title-main, .is-reg-still .title-preload { grid-row: 2; }
-.is-reg-still .title-foot { grid-row: 3; }
 @media (max-width: 1000px) {
-  .title-screen .title-scroll { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(min-content, 1fr) auto auto; }
+  .title-screen .title-scroll { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(min-content, 1fr) auto; }
   .title-screen .title-main { grid-row: 1; }
   .title-screen .title-preload { grid-column: 1; grid-row: 2; justify-self: end; width: min(100%, 270px); }
-  .title-screen .title-foot { grid-row: 3; }
-  .title-foot { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .title-foot__copyright { grid-column: 1 / -1; grid-row: 2; }
-  .title-foot .title-foot__meta { grid-column: 2; }
   .title-screen .title-reg-gap { display: none; }
 }
 @media (max-width: 700px) {
   .title-screen .title-preload { justify-self: center; width: min(100%, 440px); }
   .res-pill__label .micro { display: none; }
   .title-data-actions { grid-template-columns: minmax(0, 1fr); }
-  .title-foot { grid-template-columns: minmax(0, 1fr); text-align: center; }
-  .title-foot__actions { justify-content: center; }
-  .title-foot .title-foot__meta { grid-column: 1; grid-row: 2; justify-self: center; justify-content: center; }
-  .title-foot__copyright { grid-row: 3; }
+  .title-foot__actions { justify-content: flex-start; }
+}
+@media (max-width: 480px) {
+  .title-foot { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .title-foot__actions { grid-column: 1 / -1; }
+  .title-foot__copyright { grid-column: 1; grid-row: 2; text-align: left; }
+  .title-foot .title-foot__meta { grid-column: 2; grid-row: 2; }
 }
 /* a development build (shared/constants.js DEV_BUILD): an unmissable tag in the footer */
 .title-dev {
@@ -415,7 +420,7 @@ html[data-script="alphabetic"] .title-login .btn--xl { letter-spacing: .3em; }
 }
 
 /* ---- title footer repository link (upstream v0.2.5) ------------------------------------------------ */
-.title-foot__meta { display: flex; grid-column: 3; grid-row: 1; justify-self: end; min-width: 0; max-width: 100%; align-items: flex-end; gap: .16rem; flex-wrap: wrap; justify-content: flex-end; }
+.title-foot__meta { display: flex; text-align: right; grid-column: 3; grid-row: 1; justify-self: end; min-width: 0; max-width: 100%; align-items: flex-end; gap: .16rem; flex-wrap: wrap; justify-content: flex-end; }
 .title-repo { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
 .title-repo:hover, .title-repo:focus-visible { color: var(--text-hi); border-bottom-color: currentColor; }
 /* the server's plugins (DESIGN §32 P1a): 「本服务器安装了 N 个插件」, a button listing them (ui/pluginPanel.js InstalledPlugins) */

@@ -8,7 +8,7 @@ import { TestClient } from '../helpers/wsClient.js';
 
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const enabled = process.env.SP_E2E === '1' && fs.existsSync(CHROME);
-test('matching UI: solo cancel, four waiting players, host recruitment, original three home entries and touch layout', { skip: !enabled, timeout: 180000 }, async t => {
+test('matching UI: solo cancel, four waiting players, host recruitment, alliance directory and touch layout', { skip: !enabled, timeout: 180000 }, async t => {
   // Several real pages warm their loadouts simultaneously; rate limiting has its own real-socket test.
   const server = await startServer({ host: '127.0.0.1', port: 0, quiet: true, recovery: false, MatchClass: StubMatch, heavyBurst: 64 });
   const browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
@@ -25,8 +25,8 @@ test('matching UI: solo cancel, four waiting players, host recruitment, original
     return page;
   };
   const search = async page => {
-    await page.evaluate(() => [...document.querySelectorAll('.hub-entry')].find(e => e.textContent.includes('同盟模拟')).click());
-    await page.click('[data-testid="matchmaking-open"]');
+    if (!await page.$('[data-testid="public-room-lobby"]')) await page.click('.hub-entries .hub-entry-wrap:nth-child(2) .hub-entry');
+    await page.click('[data-testid="public-room-lobby"]');
     await page.waitForSelector('.mm-search');
     await page.evaluate(async () => { await Promise.allSettled(document.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished)); });
     await page.waitForFunction(() => { const b = document.querySelector('.mm-search'); return b && !b.disabled; });
@@ -40,7 +40,7 @@ test('matching UI: solo cancel, four waiting players, host recruitment, original
   assert.equal((await manualHost.request({ t: 'room.create', mode: 'coop', difficulty: 'NORMAL', code: 'LIST', capacity: 8 })).t, 'ok');
   const waitSearch = page => page.waitForFunction(() => globalThis.__SP__.store.get().matchmaking.status === 'searching', { timeout: 15000 });
   const first = await pageIn('匹配一');
-  assert.equal(await first.$$eval('.hub-entries .hub-entry', e => e.length), 3);
+  assert.equal(await first.$('.hub-topbar [data-testid="public-room-lobby"], .hub-entries__row [data-testid="public-room-lobby"]'), null);
   await search(first); await waitSearch(first);
   assert.equal(await first.$eval('[data-testid="match-difficulty"]', e => e.value), 'any');
   assert.equal(await first.evaluate(() => globalThis.__SP__.store.get().matchmaking.anyDifficulty), true);
@@ -89,7 +89,7 @@ test('matching UI: solo cancel, four waiting players, host recruitment, original
   assert.equal(server.lobby.rooms.get(states[0].code).match, null);
   // Verify a party opts in without splitting, and a solo is transferred by the same join route.
   const host = await pageIn('补人房主');
-  await host.evaluate(async () => { const { net } = await import('/js/net.js'); await net.request('room.create', { mode: 'coop', difficulty: 'NORMAL', code: 'TEAM' }); });
+  await host.evaluate(async () => { const { net } = await import('/js/net.js'); await net.request('room.create', { mode: 'coop', difficulty: 'NORMAL', code: 'TEAM', version: 'act2autochess' }); });
   await host.waitForSelector('.rs-search');
   await host.evaluate(async () => { await Promise.allSettled(document.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished)); });
   await host.click('.rs-search');

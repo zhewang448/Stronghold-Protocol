@@ -57,7 +57,7 @@
       "code": "public/js/ui/loadoutPresetsModel.js",
       "doc": "docs/FORK-FEATURES.md",
       "origin": "本库增强",
-      "imageUse": "干员调配相关实拍 · 2026-10-21 · 具体预设 / 范围操作见详细用法",
+      "imageUse": "v0.4.1 扩展候选实拍 · 2026-12-01 · 展示干员调配与卡片详情",
       "audience": "player",
       "audiences": [
         "player"
@@ -68,10 +68,10 @@
       "picture": {
         "file": "assets/screenshots/operator-skins.webp",
         "width": 1440,
-        "height": 803,
+        "height": 900,
         "source": "docs/img/features/operator-skins.webp",
-        "sourceSha256": "682361b247205a76d443eece575c65e66399daa7adfa8fcc9fc1f9ef1c4c2140",
-        "sha256": "7742ec8b24e5b39e9a30ea18f5aa0fbe644c864df773be88b114d3ce78d91a3d"
+        "sourceSha256": "b98bb47a051f4fc6138ab90d55c909fb44a3a633bbf3d3ac2567010bfc364948",
+        "sha256": "b98bb47a051f4fc6138ab90d55c909fb44a3a633bbf3d3ac2567010bfc364948"
       },
       "upstreamSource": "https://github.com/sganggs/Stronghold-Protocol/blob/b6d8b2ef46ed2da69585ea437c627c5fc2b4145e/public/js/ui/loadoutPresetsModel.js",
       "forkSource": "https://github.com/zhewang448/Stronghold-Protocol/blob/1b557e608926bdb23a3c1727281a13ae54cb94b7/public/js/ui/loadoutPresetsModel.js",
@@ -91,7 +91,7 @@
       "code": "public/js/ui/loadoutPresetsModel.js",
       "doc": "docs/FORK-FEATURES.md",
       "origin": "本库增强",
-      "imageUse": "干员调配相关实拍 · 2026-10-21 · 具体预设 / 范围操作见详细用法",
+      "imageUse": "v0.4.1 扩展候选实拍 · 2026-12-01 · 展示干员调配与卡片详情",
       "audience": "player",
       "audiences": [
         "player"
@@ -102,10 +102,10 @@
       "picture": {
         "file": "assets/screenshots/operator-skins.webp",
         "width": 1440,
-        "height": 803,
+        "height": 900,
         "source": "docs/img/features/operator-skins.webp",
-        "sourceSha256": "682361b247205a76d443eece575c65e66399daa7adfa8fcc9fc1f9ef1c4c2140",
-        "sha256": "7742ec8b24e5b39e9a30ea18f5aa0fbe644c864df773be88b114d3ce78d91a3d"
+        "sourceSha256": "b98bb47a051f4fc6138ab90d55c909fb44a3a633bbf3d3ac2567010bfc364948",
+        "sha256": "b98bb47a051f4fc6138ab90d55c909fb44a3a633bbf3d3ac2567010bfc364948"
       },
       "upstreamSource": "https://github.com/sganggs/Stronghold-Protocol/blob/b6d8b2ef46ed2da69585ea437c627c5fc2b4145e/public/js/ui/loadoutPresetsModel.js",
       "forkSource": "https://github.com/zhewang448/Stronghold-Protocol/blob/1b557e608926bdb23a3c1727281a13ae54cb94b7/public/js/ui/loadoutPresetsModel.js",
@@ -125,7 +125,7 @@
       "code": "public/js/ui/loadoutPresetsModel.js",
       "doc": "docs/FORK-FEATURES.md",
       "origin": "社区适配与本库增强",
-      "imageUse": "干员调配相关实拍 · 2026-10-21 · 具体预设 / 范围操作见详细用法",
+      "imageUse": "v0.4.1 扩展候选实拍 · 2026-12-01 · 展示干员调配与卡片详情",
       "audience": "player",
       "audiences": [
         "player"
@@ -136,10 +136,10 @@
       "picture": {
         "file": "assets/screenshots/operator-skins.webp",
         "width": 1440,
-        "height": 803,
+        "height": 900,
         "source": "docs/img/features/operator-skins.webp",
-        "sourceSha256": "682361b247205a76d443eece575c65e66399daa7adfa8fcc9fc1f9ef1c4c2140",
-        "sha256": "7742ec8b24e5b39e9a30ea18f5aa0fbe644c864df773be88b114d3ce78d91a3d"
+        "sourceSha256": "b98bb47a051f4fc6138ab90d55c909fb44a3a633bbf3d3ac2567010bfc364948",
+        "sha256": "b98bb47a051f4fc6138ab90d55c909fb44a3a633bbf3d3ac2567010bfc364948"
       },
       "upstreamSource": "https://github.com/sganggs/Stronghold-Protocol/blob/b6d8b2ef46ed2da69585ea437c627c5fc2b4145e/public/js/ui/loadoutPresetsModel.js",
       "forkSource": "https://github.com/zhewang448/Stronghold-Protocol/blob/1b557e608926bdb23a3c1727281a13ae54cb94b7/public/js/ui/loadoutPresetsModel.js",
@@ -374,14 +374,14 @@
       "title": "队友速查，盟约、干员、策略分列看",
       "benefit": "三列信息便于扫读，支持展开、头像点击和横向拖动，并照顾二十席分组。",
       "upstream": "上游已有队友速查；本库调整信息布局、交互与多人适配。",
-      "entry": "局内 → 队友头像 / 速查",
-      "default": "按当前界面显示",
+      "entry": "局内 → 队友头像。设置 → 战斗可开启悬停展开",
+      "default": "作战时查看队友默认开启，悬停展开默认关闭。",
       "scope": "四人及多人分组界面",
       "image": "cache:team-flyout-grid-20261115/merged-main-settled-20-1280.png",
       "code": "public/js/ui/teamFlyout.js",
       "doc": "docs/RELEASE-V0.4.0-EXTENDED.1.md",
       "origin": "本库增强",
-      "imageUse": "隔离验收实拍 · 2026-11-15",
+      "imageUse": "历史对局截图 · 展示队友速查的信息内容",
       "audience": "player",
       "audiences": [
         "player"
@@ -626,7 +626,7 @@
       "code": "public/js/ui/loadoutModel.js",
       "doc": "docs/FORK-FEATURES.md",
       "origin": "社区适配与本库增强",
-      "imageUse": "干员调配相关实拍 · 2026-10-21 · 具体预设 / 范围操作见详细用法",
+      "imageUse": "v0.4.1 扩展候选实拍 · 2026-12-01 · 展示干员调配与卡片详情",
       "audience": "player",
       "audiences": [
         "player"
@@ -637,10 +637,10 @@
       "picture": {
         "file": "assets/screenshots/operator-skins.webp",
         "width": 1440,
-        "height": 803,
+        "height": 900,
         "source": "docs/img/features/operator-skins.webp",
-        "sourceSha256": "682361b247205a76d443eece575c65e66399daa7adfa8fcc9fc1f9ef1c4c2140",
-        "sha256": "7742ec8b24e5b39e9a30ea18f5aa0fbe644c864df773be88b114d3ce78d91a3d"
+        "sourceSha256": "b98bb47a051f4fc6138ab90d55c909fb44a3a633bbf3d3ac2567010bfc364948",
+        "sha256": "b98bb47a051f4fc6138ab90d55c909fb44a3a633bbf3d3ac2567010bfc364948"
       },
       "upstreamSource": "https://github.com/sganggs/Stronghold-Protocol/blob/b6d8b2ef46ed2da69585ea437c627c5fc2b4145e/public/js/ui/loadoutModel.js",
       "forkSource": "https://github.com/zhewang448/Stronghold-Protocol/blob/1b557e608926bdb23a3c1727281a13ae54cb94b7/public/js/ui/loadoutModel.js",
@@ -1588,9 +1588,9 @@
     "插件体系、Forge 导入与插件工作台"
   ],
   "releaseHighlights": [
-    "规程 v5 战场场景用于休整与赛前地图预览。",
-    "恢复三套官方主题的盟约图标，临时层数合计使用金色显示。",
-    "骷髅手光标支持自动与 32–128 px 固定尺寸，战中可选查看队友。",
-    "Windows 场景提取优先在游戏磁盘准备临时文件。"
+    "跟进上游 v0.4.1 及规程更新，保留扩展房规与卡池余量显示。",
+    "联机大厅移入「联合模拟」，「更新内容」与「公告」放在「协议数据库」下方。标题页左下角集中放置添加到桌面、玩法说明、设置与全屏。",
+    "作战时查看队友默认开启，悬停展开默认关闭。盟约详情支持滚动，并保留卡池余量。",
+    "主页弹窗主题色默认跟随版本，也可在设置里指定颜色。物资调配处的道具页从右侧切换等阶，各等阶使用一致的卡片尺寸。"
   ]
 }

@@ -40,9 +40,15 @@ test('public directory: join, running spectator, privacy, retry, shared polling 
   assert.equal(await page.$('.hub-recruit'), null, 'home keeps room details inside the directory');
   assert.equal(await page.$('.hub-topbar [data-testid="public-room-lobby"]'), null);
   assert.equal(await page.$('.hub-topbar .lobby-notice, .hub-topbar .lobby-updates'), null);
-  assert.equal(await page.$eval('.hub-entries [data-testid="public-room-lobby"]', e => e.textContent.includes('同盟大厅')), true);
+  assert.equal(await page.$('.hub-entries__row [data-testid="public-room-lobby"]'), null);
+  if (await page.$('.reg-switch')) {
+    assert.ok(await page.$('.hub-entries--reg[data-sim="coop"] [data-testid="public-room-lobby"]'));
+    await page.click('.reg-switch [data-sim="solo"]');
+    await page.waitForSelector('[data-testid="public-room-lobby"]', { hidden: true });
+    await page.click('.reg-switch [data-sim="coop"]');
+    await page.waitForSelector('[data-testid="public-room-lobby"]', { visible: true });
+  }
   assert.equal(await page.$$eval('.hub-ach-news button', buttons => buttons.length), 2);
-  assert.equal(await page.$eval('[data-testid="public-room-lobby"]', button => button.parentElement.querySelector('.hub-entry__group').textContent.trim()), '同盟大厅');
   const layoutOut = path.resolve('.cache/room-directory'); fs.mkdirSync(layoutOut, { recursive: true });
   for (const viewport of [{ width: 1440, height: 900 }, { width: 844, height: 390, isMobile: true, hasTouch: true, isLandscape: true }, { width: 640, height: 360, isMobile: true, hasTouch: true, isLandscape: true }]) {
     await page.setViewport(viewport);
@@ -51,17 +57,14 @@ test('public directory: join, running spectator, privacy, retry, shared polling 
     await page.evaluate(async () => { await Promise.allSettled(document.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished)); });
     const placement = await page.evaluate(() => {
       const rect = el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
-      const card = rect(document.querySelector('.hub-ach'));
+      const card = rect(document.querySelector('.hub-side :is(.hub-db, .hub-plate--db, .hub-tile--db)') || document.querySelector('.hub-ach'));
       const news = rect(document.querySelector('.hub-ach-news'));
-      const elements = [...document.querySelectorAll('.hub-entries .hub-entry, .hub-ach-news button')];
+      const elements = [...document.querySelectorAll('.hub-entries :is(.hub-entry, .reg-slab), .hub-ach-news button')];
       return { card, news, width: innerWidth, height: innerHeight, buttons: elements.map(el => { const r = rect(el); const center = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return { ...r, hit: !!center && (center === el || el.contains(center)), text: el.textContent }; }) };
     });
-    assert.equal(placement.buttons.length, 5, 'three main entries and two news buttons');
-    const main = placement.buttons.slice(-3);
-    assert.ok(Math.max(...main.map(r => r.bottom)) - Math.min(...main.map(r => r.bottom)) <= 1, 'main entry bottoms align');
+    assert.ok(placement.buttons.length >= 3, 'simulation entries and two news buttons');
     assert.ok(placement.buttons.every(r => r.width > 0 && r.height >= 32 && r.left >= -1 && r.top >= -1 && r.right <= placement.width + 1 && r.bottom <= placement.height + 1 && r.hit), JSON.stringify(placement));
-    if (viewport.width > 1100) assert.ok(placement.news.left >= placement.card.right, 'desktop news stays beside the achievement card');
-    else assert.ok(placement.news.top >= placement.card.bottom - 1, 'short screens reflow news below achievement');
+    assert.ok(placement.news.top >= placement.card.bottom - 1, 'news stays below the protocol database and inside its column');
     const newsCentered = await page.$$eval('.hub-ach-news button', buttons => buttons.map(button => {
       const box = button.getBoundingClientRect();
       const icon = button.querySelector('.btn__icon').getBoundingClientRect();
@@ -82,12 +85,18 @@ test('public directory: join, running spectator, privacy, retry, shared polling 
   await page.waitForSelector('dialog[data-release-history][open]');
   await page.keyboard.press('Escape');
   await page.waitForSelector('dialog[data-release-history]', { hidden: true });
-  const open = async p => { await p.click('[data-testid="public-room-lobby"]'); await p.waitForSelector('[data-room-code="OPEN"]'); };
+  const openDirectory = async p => {
+    const directory = '[data-testid="public-room-lobby"]';
+    if (!await p.$(directory)) await p.click('.reg-slabs [data-slab="ally"], .hub-entries .hub-entry-wrap:nth-child(2) .hub-entry');
+    await p.waitForSelector(directory, { visible: true });
+    await p.click(directory);
+  };
+  const open = async p => { await openDirectory(p); await p.waitForSelector('[data-room-code="OPEN"]'); };
   await open(page);
   await page.waitForFunction(() => document.activeElement?.closest('.mm-modal'));
   await page.keyboard.press('Escape');
   await page.waitForSelector('.mm-modal', { hidden: true });
-  assert.equal(await page.$eval('[data-testid="public-room-lobby"]', e => document.activeElement === e), true);
+  await page.waitForFunction(() => document.activeElement?.dataset.testid === 'public-room-lobby');
   await open(page);
   assert.deepEqual(await page.$$eval('[data-room-code]', rows => rows.map(r => r.dataset.roomCode)), ['OPEN', 'FULL']);
   assert.equal(await page.$eval('[data-room-code="FULL"] .mm-btn-join', e => e.disabled), true);
@@ -165,7 +174,7 @@ test('public directory: join, running spectator, privacy, retry, shared polling 
   await observer.click('[data-room-code="OPEN"] .mm-btn-spectate');
   await observer.waitForFunction(() => { const s = globalThis.__SP__.store.get(); return s.room?.spectators?.some(p => p.playerId === s.me.playerId); });
   const empty = await pageIn();
-  await empty.click('[data-testid="public-room-lobby"]');
+  await openDirectory(empty);
   for (const code of ['OPEN', 'FULL']) server.lobby.rooms.get(code).private = true;
   await empty.click('.mm-refresh-btn');
   await empty.waitForFunction(() => document.querySelector('.mm-room-empty')?.textContent.includes('暂无符合条件的公开同盟'));

@@ -2,10 +2,10 @@
   {
     "file": "assets/screenshots/operator-skins.webp",
     "width": 1440,
-    "height": 803,
+    "height": 900,
     "source": "docs/img/features/operator-skins.webp",
-    "sourceSha256": "682361b247205a76d443eece575c65e66399daa7adfa8fcc9fc1f9ef1c4c2140",
-    "sha256": "7742ec8b24e5b39e9a30ea18f5aa0fbe644c864df773be88b114d3ce78d91a3d"
+    "sourceSha256": "b98bb47a051f4fc6138ab90d55c909fb44a3a633bbf3d3ac2567010bfc364948",
+    "sha256": "b98bb47a051f4fc6138ab90d55c909fb44a3a633bbf3d3ac2567010bfc364948"
   },
   {
     "file": "assets/screenshots/diy-four-choose-two.webp",

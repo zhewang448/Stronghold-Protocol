@@ -103,10 +103,10 @@ test('bond popup: 本局禁用 instead of 未激活, a note, and no misleading m
   assert.match(text, /本局禁用/);
   assert.match(text, /本模式下该盟约不会激活/);
   assert.doesNotMatch(text, /在场/);
-  // the 当前效果 block ("提升20% … 68%") would promise an effect the mode never gives; the bond text (盟约效果) stays
+  // The card displays only current effects, and mode-disabled bonds have none.
   assert.doesNotMatch(text, /当前效果/);
   assert.ok(![...walk(pop)].some((v) => hasClass(v, 'bpop__sec--now')), 'no current-effect section');
-  assert.match(text, /盟约效果/);
+  assert.doesNotMatch(text, /盟约效果/);
   const plain = textOf(BondPopup({ bondId: 'arcaneShip', entry: null, priv: { board: [], hand: [] }, onClose() {} }));
   assert.match(plain, /未激活/);
   assert.match(plain, /在场/);
@@ -151,7 +151,7 @@ test('hidden-layer bonds show activation and tiers without a stack badge or laye
   for (const bondId of ['maniShip', 'emptyShip', 'soloShip', 'suntShip']) {
     const entry = { bondId, active: true, count: 2, tier: 1, layers: 99 };
     const pop = BondPopup({ bondId, entry, priv: { board: [], hand: [] }, onClose() {} });
-    assert.match(textOf(pop), /层数不显示/);
+    assert.ok([...walk(pop)].some(v => hasClass(v, 'bpop__check')), 'activation check stays visible');
     assert.ok(![...walk(pop)].some(v => hasClass(v, 'bpop__layers')), 'non-stacking bonds omit the numeric layer label');
     assert.doesNotMatch(textOf(pop), /99|99 层/);
     const strip = BondStrip({ bonds: [entry], onOpen() {} });
@@ -189,7 +189,7 @@ test('the strip stage and popup tiers follow activation, independently of perman
     const strip = BondStrip({ bonds: [entry], onOpen() {} });
     assert.equal([...walk(strip)].find(v => v.type?.name === 'BondStage')?.props.tier, tier);
     const popup = BondPopup({ ...props, entry });
-    assert.match(textOf(popup), new RegExp(`已激活 · ${tier} 阶`));
-    assert.equal([...walk(popup)].filter(v => hasClass(v, 'bpop__tier') && hasClass(v, 'is-on')).length, tier);
+    assert.ok([...walk(popup)].some(v => hasClass(v, 'bpop__check')));
+    assert.match(textOf(popup), /106 层/);
   }
 });

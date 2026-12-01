@@ -54,9 +54,11 @@ export class MatchViews {
   _boardOps(ps) {
     if (!ps || ps.alive === false) return [];
     const gd = ps.gd || this.gd;
+    const fused = gd.fusedItemIds?.();
     return boardOrder(ps.board).filter(({ piece }) => piece.kind === 'chess').map(({ piece }) => {
       const rec = ps.fieldRecord(gd.chess(piece.id));
-      return { id: rec?.charId || piece.id, ...(rec?.isGolden ? { golden: 1 } : {}) };
+      const eq = (piece.items || []).map(item => fused?.has(item?.id) ? 1 : 0);
+      return { id: rec?.charId || piece.id, ...(rec?.isGolden ? { golden: 1 } : {}), ...(eq.length ? { eq } : {}) };
     });
   }
 

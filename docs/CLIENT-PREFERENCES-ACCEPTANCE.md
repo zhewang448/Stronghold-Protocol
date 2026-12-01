@@ -114,7 +114,7 @@
 | `skinRandom.scope` | 皮肤随机范围 | `"all"` | 允许 |
 | `skinRandom.auto` | 每局自动随机皮肤 | `false` | 允许 |
 | `skinRandom.locked` | 皮肤锁定干员 | `{}` | 允许 |
-| `hubBackdrop.theme` | 大厅背景主题 | `"night"` | 允许 |
+| `hubBackdrop.theme` | 大厅背景主题 | `"official"` | 允许 |
 | `hubBackdrop.dim` | 大厅背景暗度（百分比） | `45` | 允许 |
 | `hubBackdrop.blur` | 大厅背景模糊 | `0` | 允许 |
 | `hubBackdrop.overlay` | 背景战术网格 | `true` | 允许 |

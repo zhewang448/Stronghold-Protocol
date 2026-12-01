@@ -1503,7 +1503,7 @@
 .settings-nav__item.is-on { border-color: var(--mint-700); color: var(--mint-400); }
 .settings-content { min-width: 0; min-height: 0; overflow: auto; padding: 2px 8px 12px 2px; }
 .settings-content .settings-category, .settings-content .settings-entry { padding-top: 0; }
-.settings-content .settings-category[hidden], .settings-content .settings-entry[hidden], .settings-entry:empty { display: none; }
+.settings-content .settings-category[hidden], .settings-content .settings-entry[hidden], .settings-entry:empty { display: none !important; }
 .settings-category { margin-bottom: 20px; }
 .settings-category__title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; color: var(--mint-400); font-size: max(14px, calc(.18 * var(--t))); border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 .settings-search__status { font-size: max(12px, calc(.14 * var(--t))); color: var(--text-lo); margin-bottom: 14px; }
@@ -1540,4 +1540,24 @@
   .settings-search__field { padding: 8px; }
   .settings-search__field input { font-size: 14px; }
   .settings-modal .set-fit__row { grid-template-columns: minmax(0, 1fr) auto minmax(30px, 1fr) auto auto; }
+}
+
+/* Home dialogs can mount outside the season screen, including native dialogs in the top layer. */
+html[data-home-accent="mint"] { --home-dialog-accent: #4ed8af; }
+html[data-home-accent="red"] { --home-dialog-accent: #ff6650; }
+html[data-home-accent="blue"] { --home-dialog-accent: #8cc7ff; }
+html[data-home-accent="violet"] { --home-dialog-accent: #c3a5ff; }
+html[data-home-accent="gold"] { --home-dialog-accent: #efc46c; }
+html[data-home-accent] .modal__box:where(:not(.modal__box--red, .modal__box--amber, .modal__box--orange, .modal__box--gold, .modal__box--ice)) {
+  --bk-c: var(--home-dialog-accent);
+  --mstripe: var(--home-dialog-accent);
+  border-color: color-mix(in srgb, var(--home-dialog-accent) 40%, var(--line-2));
+}
+.settings-content [data-testid="home-accent"] {
+  max-width: 55%;
+  padding: .06rem .1rem;
+  min-height: 36px;
+  color: var(--text-hi);
+  background: var(--bg-1);
+  border: 1px solid var(--line-2);
 }

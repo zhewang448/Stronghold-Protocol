@@ -35,13 +35,15 @@ export const CLIENT_PREFERENCE_FIELDS = Object.freeze([
   choice('settings.quality', '画面质量', 'high', ['low', 'medium', 'high'], settings),
   choice('settings.officialFx', '官方特效', 'auto', ['auto', 'off', 'lite', 'full'], settings),
   choice('settings.dynamicIllustrations', '动态立绘', 'auto', ['auto', 'static'], settings),
+  choice('settings.homeAccent', '主页弹窗主题色', 'version', ['version', 'mint', 'red', 'blue', 'violet', 'gold'], settings),
   choice('settings.textSize', '文字大小', 'sm', ['sm', 'md', 'lg', 'xl'], settings),
   { key: 'settings.uiTheme', label: '界面主题', default: '', type: 'themeId', options: ['', 'ac_n_initial', 'ac_n_iron', 'ac_s_closur'], group: settings },
   bool('settings.themeVoice', '对局主题语音', false, settings),
   bool('settings.themeMotion', '主题动画', true, settings),
   choice('settings.cursorTheme', '骷髅手指光标', 'system', ['system', 'arknights'], settings),
   choice('settings.cursorSize', '鼠标大小', DEFAULT_CURSOR_SIZE, [DEFAULT_CURSOR_SIZE, ...CURSOR_SIZES], settings),
-  bool('settings.watchDuringBattle', '作战中查看队友', false, settings),
+  bool('settings.watchDuringBattle', '作战中查看队友', true, settings),
+  bool('settings.teamFlyoutHover', '悬停展开队友速查', false, settings),
   { key: 'settings.preloadVoiceLang', label: '预载语音语言', default: ['cn', 'jp'], type: 'voiceLanguages', group: settings },
   { key: 'settings.keys', label: '快捷键', type: 'keys', default: { buy: 'KeyW', refresh: 'KeyR', freeze: 'KeyF', levelUp: 'KeyD', retreat: 'KeyQ', sell: 'KeyX', ready: 'Space' }, group: '界面、语言与操作' },
   { key: 'language', label: '界面语言', type: 'language', default: 'zh', group: '界面、语言与操作' },
@@ -54,7 +56,7 @@ export const CLIENT_PREFERENCE_FIELDS = Object.freeze([
   choice('skinRandom.scope', '皮肤随机范围', 'all', ['all', 'equipped', 'unequipped'], '外观'),
   bool('skinRandom.auto', '每局自动随机皮肤', false, '外观'),
   { key: 'skinRandom.locked', label: '皮肤锁定干员', default: {}, type: 'skinLocks', group: '外观' },
-  choice('hubBackdrop.theme', '大厅背景主题', 'night', ['night', 'frost', 'ember', 'calm', 'custom'], lobbyMediaGroup),
+  choice('hubBackdrop.theme', '大厅背景主题', 'official', ['official', 'night', 'frost', 'ember', 'calm', 'custom'], lobbyMediaGroup),
   number('hubBackdrop.dim', '大厅背景暗度（百分比）', 45, 0, 85, 1, lobbyMediaGroup),
   number('hubBackdrop.blur', '大厅背景模糊', 0, 0, 16, 1, lobbyMediaGroup),
   bool('hubBackdrop.overlay', '背景战术网格', true, lobbyMediaGroup),
@@ -106,7 +108,7 @@ function migrateLobbyPolicy(raw) {
   const oldScene = defaults[scene] ?? 'official';
   const changedScene = oldScene !== 'official';
   if (unlockedDefault(theme) && (custom || changedScene || oldThemeLocked)) {
-    migrate(theme, custom ? 'custom' : changedScene ? oldScene : 'night', oldThemeLocked);
+    migrate(theme, custom ? 'custom' : oldScene, oldThemeLocked);
   }
   const oldDimLocked = userControls[dim] === false;
   const oldDim = defaults[dim] ?? 0.35;

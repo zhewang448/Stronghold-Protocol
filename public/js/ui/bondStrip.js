@@ -46,14 +46,14 @@ export function forecastSourceName(src) {
 import { cloneElement } from '../../vendor/preact.module.js';
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, BondDisc, Icon, MicroLabel, Tooltip } from './components.js';
-import { RichText, UnitThumb, BondGlyph, GIcon, Sprite } from './gameComponents.js';
+import { RichText, SquareOperatorThumb, BondGlyph, GIcon, Sprite, Img } from './gameComponents.js';
 import { bondStage } from './gameLogic/bonds.js';
 import { sortBonds, bondMembers, nextThreshold, bondTier, harmonyMembers, HARMONY_BOND, memberHeadCount, briefingBondTip, diyGetter, diyRecordFor, memberStandIn, standInForText } from './gameLogic.js';
 import { formatBondEffect } from './richText.js';
 import { bondEffectRecord } from './bondEffect.js';
-import { bondIconUrl } from './assetUrls.js';
+import { bondIconUrl, uiUrl } from './assetUrls.js';
 import { data } from '../data.js';
-import { t, tc, tParts, tName } from '../../../shared/i18n.js';
+import { t, tParts, tName } from '../../../shared/i18n.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
@@ -173,6 +173,11 @@ function BondScroller({ count, children }) {
  * that file is a byte copy of the folder's select_frame (the selection bracket), and the old crop of it read as a thin
  * mint line instead of Ⅰ / Ⅱ (the owner, 2026-11-30). A level above Ⅲ (none in the data) is the plain numeral.
  */
+function uiBackground(key) {
+  const url = uiUrl(data.get('assets'), key);
+  return url ? `url("${url}")` : 'none';
+}
+
 const stageNumeral = (stage) => ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ'][stage - 1] || stage;
 
 function BondStage({ tier: stage }) {
@@ -266,7 +271,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
  *   stand-in row's `standInFor` (0.2.0 补位: a teammate's card then shows the stand-in too), and a teammate's 自选 row's
  *   pick (`diy`, its unit's: the card composes their operator; the own rows' card reads m.private.diy); `off`: the
  *   mode never activates this bond (gameLogic modeOffBonds — 标准's 10 inactive bonds): 本局禁用 instead of 未激活, with a
- *   note, no 在场 count and no 当前效果 block (its numbers would promise an effect the mode never gives; the bond text stays).
+ *   note, no 在场 count and no 当前效果 block.
  *   `coreAbsent` (matchInfo regulationCoreAbsent): a regulation core the match has greyed. Its operators appear only
  *   through another lit bond, so the card does not take the `off` branch (that note is about a bond the mode never
  *   activates). It keeps the effect and the members, and says 「{name}：该核心盟约的干员无法出现，同属其他亮着的核心盟约的除外」.
@@ -274,7 +279,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
  *   `entry.harmony` (the server's bond views: the +1 调和 added to `count`): 在场 n（含调和 +1） and the 调和 row
  */
 export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onClose, onMember, place = null, over = false, beside = null, owner = null, ownerId, off = false, coreAbsent = false, modal = false, forecast = null, morphMode = 'official', onPrevious = null, onNext = null }) {
-  const { record: b, count, layers, tempLayers, total, thresholds: th, tier: reachedTier, stage, countCap } = bondDisplay(bondId, entry);
+  const { record: b, count, layers, tempLayers, total, thresholds: th, tier: reachedTier, stage: reachedStage } = bondDisplay(bondId, entry);
   if (!b) return null;
   // A greyed regulation core must not use `off`: that sentence is the opposite of "its operators cannot appear".
   // [ASSUMED] the card still shows 当前效果, 在场 and 成员; only the note changes. No official card settles the rest.
@@ -289,6 +294,8 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
   // 补位: the stand-in a row shows (a 自选 row — a member, or one through 变形同构体 with its record `rec` — is its operator already)
   const rawChess = (id) => data.lookup('chess', id);
   const siOf = (mb) => (mb.diy || mb.rec ? null : memberStandIn(priv, rawChess(mb.id), data.get('backups'), rawChess));
+  const cap = th[0] ?? '-';
+  const stage = active && data.get('config')?.version?.family === 'regulation' ? reachedStage : 0;
   const countsHand = entry?.countsHand ?? b.countsHand;
   const hasNow = !modeOff && !!(b.effectDescRaw || b.effectDesc);
   const at = place || (beside === 'left' ? 'beside' : 'left');
@@ -303,20 +310,34 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
     : t('{harmonyName}已激活：核心盟约激活人数 +{harmony}', { harmonyName, harmony });
   const card = html`<div class=${cx('bpop', 'brackets', `bpop--${at}`, over && 'is-over', owner && 'is-other')} data-place=${at} data-owner=${owner || null}
       role="dialog" aria-modal=${modal || undefined} aria-label=${owner ? t('{owner} 的盟约：{name}', { owner, name: b.name }) : t('盟约：{name}', { name: b.name })}>
-    <button type="button" class="bpop__close" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>
-    <header class="bpop__head">
-      <div class=${cx('bpop__disc', active && 'is-active')}><${BondGlyph} bondId=${bondId} /></div>
-      <div class="bpop__titles">
-        <span class="sw-sec__name bpop__kind"><i>[</i> ${b.isCore ? t('CORE BOND // 核心盟约') : t('ADD-ON BOND // 附加盟约')} <i>]</i></span>
-        ${owner ? html`<span class="bpop__owner"><${GIcon} name="eye" />${tParts('{owner} 的盟约', { owner: html`<b>${owner}</b>` })}</span>` : null}
-        <h3 class="bpop__name">${b.name}</h3>
-        <div class="bpop__facts">
-          ${modeOff ? null : html`<span>${t('在场')} <b class="num">${count}</b>${countCap != null ? html`<small class="num">/${countCap}</small>` : null}${countsHand ? html`<small>${t('（含整备区）')}</small>` : null}${harmony ? html`<small class="bpop__hnote" data-harmony=${harmony}>${t('（含{harmonyName} +{harmony}）', { harmonyName, harmony })}</small>` : null}</span>`}
-          ${b.noStack ? html`<span>${t('层数不显示')}</span>` : html`<span class="bpop__layers">${t('层数')} <b class="num t-mint">${layers}</b>${tempLayers > 0 ? html` <b class="bpop__temporary num">+${tempLayers}</b>` : null}</span>`}
-          <span class=${active ? 't-mint' : 't-lo'}>${active ? ((data.get('config')?.version?.family === 'regulation' ? stage > 0 : th.length > 1) ? t('已激活 · {tier} 阶', { tier: stage }) : t('已激活')) : modeOff ? t('本局禁用') : t('未激活')}</span>
-        </div>
+  ${active ? html`<${Img} class="bpop__stack-deco" src=${uiUrl(data.get('assets'), 'bondDetail/active_stack_deco')} />` : null}
+  <button type="button" class="bpop__close" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>
+  <header class=${cx('bpop__head', active && 'is-active')}>
+    <div class="bpop__disc">
+      <${BondDisc} name=${b.name} icon=${bondIconUrl(data.get('assets'), bondId)} tier=${tier}
+        maxTier=${th[0] ?? 1} active=${active} disabled=${modeOff || coreAbsent} boardSprite=${true} stage=${count} showName=${false} />
+    </div>
+    <div class="bpop__titles">
+      ${owner ? html`<span class="bpop__owner"><${GIcon} name="eye" />${tParts('{owner} 的盟约', { owner: html`<b>${owner}</b>` })}</span>` : null}
+      <h3 class="bpop__name">${b.name}</h3>
+      <div class="bpop__facts">
+        ${modeOff ? null : html`<span class=${cx('bpop__population', !active && 'is-inactive')} style=${!active ? `--bpop-inactive-bg: ${uiBackground('bondDetail/bond_inactive_bg')}` : null}>
+          <${Icon} name="users" /><span class="sr-only">${t('在场')}</span>
+          <span class="bpop__tally"><b class="num bpop__count">${count}</b><span class="num bpop__cap">/${cap}</span></span>
+          ${active ? html`<span class="bpop__check" aria-label=${t('已激活')}><${Icon} name="check" /></span>` : html`<span class="bpop__stage bpop__inactive">${t('尚未激活')}</span>`}
+        </span>`}
+        ${countsHand && !modeOff ? html`<small>${t('（含整备区）')}</small>` : null}
+        ${harmony ? html`<small class="bpop__hnote" data-harmony=${harmony}>${t('（含{harmonyName} +{harmony}）', { harmonyName, harmony })}</small>` : null}
+        ${stage > 0 ? html`<span class="bpop__stage is-active" title=${t('已激活 · {tier} 阶', { tier: stage })}>${t('阶段 {tier}', { tier: stageNumeral(stage) })}</span>`
+          : modeOff ? html`<span class="bpop__stage">${t('本局禁用')}</span>` : null}
       </div>
-    </header>
+    </div>
+    ${b.noStack ? null : html`<div class="bpop__layers" aria-label=${t('层数')}>
+      <span style=${`--bpop-layer-bg: ${uiBackground('bondDetail/bond_active_bg')}`}>${t('层数')} <b class="num t-mint">${layers}</b></span>
+      ${tempLayers > 0 ? html`<span class="bpop__temporary num">+${tempLayers}</span>` : null}
+    </div>`}
+  </header>
+  <div class="bpop__body" tabindex="0">
     ${forecast && !owner && !off ? html`<section class="bpop__sec bpop__forecast"><h4>${t('预计叠层')}</h4>
       <p><b class="num t-mint">+${forecast.bonds?.[bondId]?.n || 0}</b> ${t('层')}</p>
       ${(forecast.bonds?.[bondId]?.sources || []).map(x => html`<p>${forecastSourceName(x)} +${x.n}</p>`)}
@@ -324,17 +345,10 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
       ${forecast.random ? html`<p>${t('随机效果未计入')}</p>` : null}${forecast.partial ? html`<p>${t('插件效果未计入')}</p>` : null}
     </section>` : null}
     ${coreAbsent ? html`<p class="bpop__off" role="note">${briefingBondTip(b.name, 'off', 0, true)}</p>` : off ? html`<p class="bpop__off" role="note">${t('本模式下该盟约不会激活（其干员仍可能因所属的其他盟约出现）')}</p>` : null}
-    <div class="bpop__tiers">
-      ${th.map((n, i) => html`<span key=${i} class=${cx('bpop__tier', i < tier && 'is-on')}><b class="num">${n}</b><small>${b.maxCount != null ? t('名及以下') : tc('bond-threshold', '名')}</small></span>`)}
-    </div>
     ${hasNow ? html`<section class="bpop__sec bpop__sec--now">
       <h4><span class="sw-sec__name"><i>[</i> ${t('当前效果')} <i>]</i></span> ${b.noStack ? null : html`<small class="num">${t('（{layers} 层）', { layers: total })}</small>`}</h4>
       <${RichText} as="p" text=${formatBondEffect(b, total)} class="bpop__desc" />
     </section>` : null}
-    <section class="bpop__sec">
-      <h4><span class="sw-sec__name"><i>[</i> ${t('盟约效果')} <i>]</i></span></h4>
-      <${RichText} as="p" text=${b.descRaw || b.desc} class="bpop__desc" />
-    </section>
     <section class="bpop__sec">
       <h4 class="bpop__members-heading">${t('成员')} <small>${memberHeadCount(members, countsHand)}/${members.length}</small>
         ${stock ? html`<small class="bpop__stock-scope">${stock.scope === 'independent' ? t('个人独立卡池') : stock.scope === 'shared' ? t('同组共享卡池') : t('个人卡池')}</small>` : null}</h4>
@@ -354,7 +368,7 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
               onClick=${onMember ? () => (si ? onMember(mb.id, items, si.standInFor) : mb.pick ? onMember(mb.id, items, null, mb.pick) : onMember(mb.id, items)) : undefined}
               data-granted=${mb.granted ? '1' : null} data-standin=${si ? si.charId : null} data-diy=${mb.diy ? mb.rec?.charId || '1' : null}
               title=${`${name}${si ? t('（{note}）', { note: standInForText(mb.name) }) : ''}${mb.granted ? t('（变形同构体：视为本盟约成员）') : ''}${mb.banned ? t('（本局禁用）') : mb.onBoard ? t('（在场）') : mb.owned ? t('（整备区）') : ''}`}>
-            <${UnitThumb} kind="chess" id=${mb.id} ownerId=${ownerId ?? priv?.playerId} size="sm" dim=${!mb.owned || mb.banned} rec=${si || mb.rec || null} title=${name} />
+            <${SquareOperatorThumb} id=${mb.id} ownerId=${ownerId ?? priv?.playerId} dim=${!mb.owned || mb.banned} rec=${si || mb.rec || getChess(mb.id)} title=${name} />
             <span class="bpop__mname">${name}</span>
             ${hasStock ? html`<span class=${cx('bpop__stock', remaining === 0 && 'is-empty', remaining > 0 && remaining <= 2 && 'is-low')} data-stock-id=${mb.id} data-stock=${remaining === null ? 'unlimited' : remaining} title=${mb.diy ? t('自选个人卡池') : undefined}
                 aria-label=${remaining === null ? t('卡池不限量') : t('卡池剩余 {n} 张', { n: remaining })}>${remaining === null ? '∞' : t('剩余{n}张', { n: remaining })}</span>` : null}
@@ -365,6 +379,7 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
         })}
       </div>
     </section>
+    </div>
   </div>`;
   if (!onPrevious && !onNext) return card;
   return html`<div class="bpop-nav">

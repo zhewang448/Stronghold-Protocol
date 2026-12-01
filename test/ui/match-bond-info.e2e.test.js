@@ -109,7 +109,7 @@ for (const [engine, executablePath] of [
     await page.waitForFunction(id => window.__MOCK__.store.get().match.field?.fieldId === `n:${id}`, {}, mate.id);
     await page.click('[data-testid="check-player"]'); await showCard(chip);
     assert.equal(await page.$eval(card, e => e.dataset.owner), mate.name);
-    assert.match(await page.$eval(`${card} .bpop__facts`, e => e.textContent), /43/);
+    assert.match(await page.$eval(`${card} .bpop__layers`, e => e.textContent), /43/);
     await page.screenshot({ path: path.join(out, `${engine}-watched.png`) });
     await page.keyboard.press('Escape'); await page.waitForSelector(card, { hidden: true });
 

@@ -1,5 +1,5 @@
 import { audio } from '../audio.js';
-// Lobby hub backdrop (owner's request, 2026-10-13): original procedural scenes without a sun — 夜巡 (default), 霜原,
+// Lobby hub backdrop: the season's original scene by default, or one of the procedural scenes — 夜巡, 霜原,
 // 烬野, 静默 — or the player's own picture. A picture is downscaled on this device and kept in IndexedDB (never
 // uploaded); the choice and its dim / blur / overlay / motion settings are a localStorage pref. The ridges and the
 // stronghold silhouette are generated from fixed seeds, so every visit draws the same skyline.
@@ -10,9 +10,13 @@ import { createClientPreferenceStore, canChangeClientPreference } from '../clien
 import { ClientPreference } from './clientPreference.js';
 import { toast } from './toasts.js';
 import { t, N_ } from '../../../shared/i18n.js';
+import { AllianceBackdrop, spriteUrl, useLobbyArt } from './allianceScene.js';
+import { Img, Sprite } from './gameComponents.js';
+import { localAsset } from '../data.js';
+import { REGULATION, REGULATION_ART, RegulationBackdrop } from './regulationBackdrop.js';
 
 export const HUB_THEMES = [
-  { id: 'night', name: N_('夜巡'), en: 'NIGHT WATCH' },
+  { id: 'official', name: N_('默认背景'), en: 'DEFAULT' },
   { id: 'frost', name: N_('霜原'), en: 'FROSTLINE' },
   { id: 'ember', name: N_('烬野'), en: 'EMBERFIELD' },
   { id: 'calm', name: N_('静默'), en: 'SILENT' },
@@ -29,7 +33,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export function loadBackdropPref(raw = loadPref(PREF_KEY, null)) {
   const o = raw && typeof raw === 'object' ? raw : {};
   return {
-    theme: THEME_IDS.includes(o.theme) || o.theme === 'custom' ? o.theme : 'night',
+    theme: THEME_IDS.includes(o.theme) || o.theme === 'custom' ? o.theme : 'official',
     dim: clamp(num(o.dim, 45), 0, 85),
     blur: clamp(num(o.blur, 0), 0, 16),
     overlay: o.overlay !== false,
@@ -172,7 +176,7 @@ export function useHubBackdrop() {
     mediaChanged.current = true;
     setMediaKind('image');
     setImageUrl(null);
-    backdropPreferences.set({ theme: 'night', dim: 45, blur: 0 });
+    backdropPreferences.set({ theme: 'official', dim: 45, blur: 0 });
     return true;
   });
   return { pref, update, imageUrl, mediaKind, ready, busy, setImage, clearImage };
@@ -181,12 +185,12 @@ export function useHubBackdrop() {
 /** What the backdrop draws: a theme id, 'photo' (custom picture) or 'blank' (custom picture still loading). */
 function sceneOf(bg) {
   if (bg.pref.theme !== 'custom') return bg.pref.theme;
-  return bg.imageUrl ? 'photo' : bg.ready ? 'night' : 'blank';
+  return bg.imageUrl ? 'photo' : bg.ready ? 'official' : 'blank';
 }
 /** The `data-hub-theme` of the lobby root: the colour tokens shared by the backdrop, the radar and the swatches. */
 export function backdropTheme(bg) {
   const s = sceneOf(bg);
-  return s === 'photo' ? 'custom' : s === 'blank' ? 'night' : s;
+  return s === 'photo' ? 'custom' : s === 'blank' || s === 'official' ? 'night' : s;
 }
 
 // ---- the generated skyline (viewBox 1600×600, ground at the bottom) -------------------------------------------------
@@ -339,10 +343,21 @@ function HubVideo({bg}) {
   return html`<video ref=${ref} class="hub-bg__video" src=${bg.imageUrl} loop playsInline preload="metadata" muted style=${`position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:${bg.pref.blur?`blur(${bg.pref.blur}px)`:'none'}`} />`;
 }
 
+function AllianceLobbyBackdrop({ motion }) {
+  const artReady = useLobbyArt();
+  return artReady ? html`<${AllianceBackdrop} motion=${motion} />` : html`
+    <${Sprite} k="entry/entry_bkg_01" class="hub-bg__glow" />
+    <${Sprite} k="entry/entry_bkg_02" class="hub-bg__ship" />
+    <div class="hub-bg__grid"></div>`;
+}
+
 /** The hub's backdrop layer (behind everything; never takes pointer events). */
-export function HubBackdrop({ bg }) {
+export function HubBackdrop({ bg, season }) {
   const scene = sceneOf(bg);
   const { pref } = bg;
+  if (scene === 'official') return html`<div class="hub-bg" data-scene=${scene} data-motion=${pref.motion ? 'on' : 'off'} aria-hidden="true">
+    ${season === REGULATION ? html`<${RegulationBackdrop} />` : html`<${AllianceLobbyBackdrop} motion=${pref.motion} />`}
+  </div>`;
   return html`<div class="hub-bg" data-scene=${scene} data-motion=${pref.motion ? 'on' : 'off'} aria-hidden="true">
     ${scene === 'photo'
       ? html`${bg.mediaKind==='video'?html`<${HubVideo} key=${bg.imageUrl} bg=${bg} />`:html`<div class="hub-bg__photo" style=${`background-image:url("${bg.imageUrl}");filter:${pref.blur ? `blur(${pref.blur}px)` : 'none'}`}></div>`}
@@ -385,7 +400,7 @@ function Swatch({ theme }) {
 }
 
 /** The body of the 大厅背景 dialog. */
-export function BackdropSettings({ bg }) {
+export function BackdropSettings({ bg, season }) {
   const { pref, update, imageUrl, busy } = bg;
   const fileRef = useRef(null);
   const browse = () => fileRef.current?.click();
@@ -408,12 +423,16 @@ export function BackdropSettings({ bg }) {
     catch { toast(t('操作失败'), 'warn'); }
   };
   const custom = pref.theme === 'custom';
+  const selectedTheme = pref.theme;
+  const themes = HUB_THEMES;
+  const officialPreview = season === REGULATION ? localAsset(REGULATION_ART, 'bkg_season_on') : spriteUrl('night');
   return html`<div class="bgset">
     <${ClientPreference} name="hubBackdrop.theme"><div class="bgset__themes" role="radiogroup" aria-label=${t('背景主题')}>
-      ${HUB_THEMES.map((x) => html`<button key=${x.id} type="button" role="radio" aria-checked=${pref.theme === x.id ? 'true' : 'false'}
-          class=${`bgset__theme${pref.theme === x.id ? ' is-selected' : ''}`} onClick=${() => update({ theme: x.id })}>
-        <${Swatch} theme=${x.id} />
-        <span class="bgset__name">${x.name}</span><span class="bgset__en">${x.en}</span>
+      ${themes.map((x) => html`<button key=${x.id} type="button" role="radio" aria-checked=${selectedTheme === x.id ? 'true' : 'false'}
+          class=${`bgset__theme${selectedTheme === x.id ? ' is-selected' : ''}`} data-backdrop=${x.id} onClick=${() => update({ theme: x.id })}>
+        ${x.id === 'official' && officialPreview ? html`<${Img} class="bgset__swatch bgset__swatch--official"
+          src=${officialPreview} fallback=${html`<${Swatch} theme="night" />`} />` : html`<${Swatch} theme=${x.id} />`}
+        <span class="bgset__name">${t(x.name)}</span><span class="bgset__en">${x.en}</span>
       </button>`)}
       <button type="button" role="radio" aria-checked=${custom ? 'true' : 'false'} class=${`bgset__theme${custom ? ' is-selected' : ''}`}
           onClick=${() => (imageUrl ? update({ theme: 'custom' }) : browse())}>

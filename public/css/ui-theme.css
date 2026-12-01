@@ -93,7 +93,7 @@ html[data-sp-slot~="img_check_player"] .gtop__iconbtn {
   --chk-theme: var(--sp-img-img_check_player);
   background-image: var(--sp-img-img_check_player);
   background-size: 100% 100%; background-repeat: no-repeat;
-  background-color: rgba(78, 216, 175, .06);
+  background-color: transparent;
 }
 html[data-sp-slot~="img_check_enemy"] .enemybtn {
   --chk-theme: var(--sp-img-img_check_enemy);

@@ -169,26 +169,25 @@ test('ProtocolSelect: `official` hands the same props to 请选择模拟难度; 
   assert.match(ROOM, /readOnly=\$\{room\.hostControls\?\.difficulty === false\}/);
 });
 
-test('the 个人模拟 | 联合模拟 switch and its slabs: 极速模拟 + 独立模拟, or 同盟模拟 alone as the bright slab (搜寻队友 dropped), the .mode-card hooks kept, remembered', () => {
+test('the 个人模拟 | 联合模拟 switch groups the room directory beside 同盟模拟', () => {
   const opened = [];
   const sims = [];
-  const coop = RegulationEntries({ sim: 'coop', onSim: (v) => sims.push(v), onOpen: (k) => opened.push(k) });
+  const coop = RegulationEntries({ sim: 'coop', onSim: (v) => sims.push(v), onOpen: (k) => opened.push(k), onDirectory: () => opened.push('directory') });
   const radios = find(coop, (v) => v.props?.role === 'radio');
   assert.deepEqual(radios.map((r) => [r.props['data-sim'], r.props['aria-checked'], textOf(r)]), [['solo', 'false', '个人模拟'], ['coop', 'true', '联合模拟']]);
   assert.equal(find(coop, (v) => v.props?.role === 'radiogroup').length, 1);
   radios[0].props.onClick();
   assert.deepEqual(sims, ['solo']);
   const slabs = find(coop, (v) => v.type === 'button' && hasClass(v, 'reg-slab'));
-  assert.deepEqual(slabs.map((b) => [b.props['data-slab'], textOf(byClass(b, 'reg-slab__name')[0]), hasClass(b, 'is-primary')]), [['ally', '同盟模拟', true]]);
-  assert.doesNotMatch(textOf(coop), /搜寻队友/, 'the owner dropped 搜寻队友 (§37.402)');
-  assert.ok(hasClass(slabs[0], 'mode-card') && slabs[0].props['data-mode'] === 'coop', '同盟模拟 keeps the coop .mode-card hook');
+  assert.deepEqual(slabs.map((b) => [b.props['data-slab'], textOf(byClass(b, 'reg-slab__name')[0]), hasClass(b, 'is-primary')]), [['directory', '联机大厅', false], ['ally', '同盟模拟', true]]);
+  assert.ok(hasClass(slabs[1], 'mode-card') && slabs[1].props['data-mode'] === 'coop', '同盟模拟 keeps the coop .mode-card hook');
   for (const b of slabs) b.props.onClick();
-  const solo = RegulationEntries({ sim: 'solo', onSim: () => {}, onOpen: (k) => opened.push(k) });
+  const solo = RegulationEntries({ sim: 'solo', onSim: () => {}, onOpen: (k) => opened.push(k), onDirectory: () => opened.push('directory') });
   const soloSlabs = find(solo, (v) => v.type === 'button' && hasClass(v, 'reg-slab'));
   assert.deepEqual(soloSlabs.map((b) => [b.props['data-slab'], textOf(byClass(b, 'reg-slab__name')[0]), hasClass(b, 'is-primary')]), [['fast', '极速模拟', false], ['solo', '独立模拟', true]]);
   assert.ok(hasClass(soloSlabs[1], 'mode-card') && soloSlabs[1].props['data-mode'] === 'solo', '独立模拟 keeps the solo .mode-card hook');
   for (const b of soloSlabs) b.props.onClick();
-  assert.deepEqual(opened, ['ally', 'fast', 'solo']);
+  assert.deepEqual(opened, ['directory', 'ally', 'fast', 'solo']);
   // ←/→ move the choice
   const changed = [];
   const sw = RegSimSwitch({ value: 'solo', onChange: (v) => changed.push(v), labels: { solo: 'S', coop: 'C', group: 'G' } });
@@ -206,7 +205,8 @@ test('the new 规程 controls use the existing fork creation and room preference
   assert.match(LOBBY, /DIFFICULTIES\.includes\(mode\.difficulty\) === \(regIntent === 'solo'\)/);
   assert.match(LOBBY, /regIntent === 'fast'\) return; setLadderMode/, '极速模拟 does not overwrite the remembered level');
   assert.match(LOBBY, /onCreate=\$\{sheetChained && roomMode === 'coop' \? createCoop : create\}/);
-  assert.match(LOBBY, /onCreate=\$\{openCoopCreate\} onJoin=.*onSpectate=.*onSearch=\$\{openSearch\}/);
+  assert.match(LOBBY, /onCreate=\$\{openCoopCreate\} onJoin=.*onSpectate=/);
+  assert.match(LOBBY, /onDirectory=\$\{CAN_LIST \|\| CAN_QUEUE \? openSearch : undefined\}/);
   assert.doesNotMatch(LOBBY, /fillAiSeats|room\.addBot|AI 队友补满空位/);
   for (const screen of [LOBBY, ROOM]) assert.match(screen, /label=\$\{official \? t\('物资调配处'\) : t\('干员调配'\)\}/);
 });

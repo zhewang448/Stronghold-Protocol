@@ -220,14 +220,21 @@
 .bslot.has-temp-layers .bond__count, .bpop__facts .bpop__temporary, .team__fly-temp-bond .bond__count { color: var(--gold-2); }
 
 /* Keep navigation outside the scrolling card and clear of the viewport edges. */
+.bpop.bpop--center, .bpop-nav {
+  --bond-member-size: .9rem;
+  width: calc(7 * var(--bond-member-size) + 6 * .08rem + .44rem + 2px);
+}
 .bpop.bpop--center {
   left: 50%; translate: -50% 0; max-width: calc(100% - .28rem);
 }
+.bpop--center .bpop__members:not(.has-stock) { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.bpop--center .square-op-thumb { width: min(100%, var(--bond-member-size)); }
 .bpop-nav {
   --bond-nav-width: max(.6rem, 32px, calc(44px * var(--sp-ui, 1)));
   position: absolute; top: 2.1rem; left: 50%; translate: -50% 0; z-index: 10;
-  width: 5.4rem; max-width: calc(100% - 2 * (var(--bond-nav-width) + .14rem));
-  max-height: calc(100% - 2.4rem); display: grid; grid-template-columns: minmax(0, 1fr); pointer-events: none;
+  max-width: calc(100% - 2 * (var(--bond-nav-width) + .14rem));
+  max-height: min(calc(100% - 2.4rem), calc(100dvh - 2.4rem)); display: grid;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); pointer-events: none;
 }
 .bpop-nav > .bpop {
   position: relative; inset: auto; translate: none; width: 100%; max-width: 100%;
@@ -315,6 +322,11 @@
   pointer-events: none;
 }
 .bond--official.is-active:not(.is-disabled) .bond__core.has-icon::after { background-color: var(--bond-icon-active); }
+.gm__bonds--pf .bslot .bond--official.is-active:not(.is-disabled) .bond__core.has-icon::after {
+  /* Upstream draws the foreground icon at 66% of the .52rem strip disc. */
+  width: .3432rem;
+  height: .3432rem;
+}
 .gm .bond--official .bond__glyph { color: #5b6068; }
 .gm .bond--official.is-active:not(.is-disabled) .bond__glyph { color: var(--bond-icon-active); }
 .bond--official .bond__tier {
@@ -337,3 +349,32 @@
 .gm__bonds--pf .bslot__count:not(.bslot__off) { display: none; }
 .gm__bonds--pf .bslot__off { margin-top: .04rem; }
 .gm__bonds--pf .bslot.is-open .bond--official { filter: brightness(1.08); }
+
+.bond.is-sprite .bond__disc::before {
+  content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: var(--bond-frame-size); height: var(--bond-frame-size);
+  background: var(--bond-frame) center / contain no-repeat; pointer-events: none;
+}
+.bond.is-sprite .bond__core { position: relative; background: none; box-shadow: none; }
+.bond.is-sprite .bond__icon { filter: brightness(0) invert(.65); }
+.bond.is-sprite.is-active:not(.is-disabled) .bond__icon { filter: brightness(0) opacity(.85); }
+.bond.is-sprite .bond__glyph { color: var(--text-lo); }
+.bond.is-sprite.is-active:not(.is-disabled) .bond__glyph { color: #06221a; }
+
+/* Enlarge only the central plate of the same sprite; clip away the ring in this second layer. The mint underneath keeps an
+   active centre lit while the sprite loads. */
+.bond.is-sprite .bond__core::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: var(--bond-frame) center / calc(var(--bond-frame-size) * 1.08) calc(var(--bond-frame-size) * 1.08) no-repeat;
+  clip-path: circle(46% at 50% 50%);
+}
+.bond.is-sprite.is-active:not(.is-disabled) .bond__core::before { background-color: var(--mint-400); }
+.bond.is-sprite .bond__core > .bond__icon, .bond.is-sprite .bond__core > .bond__glyph { position: relative; }
+.bond.is-sprite .bond__ring { visibility: hidden; }
+
+/* Scale all active theme layers to the upstream board sprite footprint. */
+.gm__bonds .bslot.is-active .bond--official { --disc: .52rem; }
+.gm__bonds .bslot.is-active .bond--official :is(.bond__theme-track, .bond__theme-rim, .bond__theme-halo, .bond__theme-edge) {
+  width: .815rem;
+  height: .815rem;
+}

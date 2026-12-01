@@ -253,7 +253,7 @@ export function TitleScreen() {
   return html`<div class=${`screen title-screen${regStill ? ' is-reg-still' : ''}`}>
     <div class=${`title-bg${bgLoaded || alliance || regStart ? ' has-art' : ''}${alliance ? ' has-alliance' : ''}${regStart ? ' has-reg' : ''}${ridgesLoaded ? ' has-ridges' : ''}`} aria-hidden="true">
       ${regStart ? html`<div class="title-reg" data-season=${REGULATION}>
-        ${regStill ? html`<${RegulationStill} pack=${regPack} />` : regPack === null ? html`<${RegulationBackdrop} />` : null}
+        ${regPack ? html`<${RegulationStill} pack=${regPack} />` : html`<${RegulationBackdrop} />`}
       </div>` : null}
       ${alliance ? html`<${AllianceBackdrop} />` : null}
       ${backdrop && !alliance && !regStart ? html`<img class="title-bg__art" src=${backdrop} alt="" draggable=${false}
@@ -317,12 +317,6 @@ export function TitleScreen() {
               <span>${STATUS_TEXT[conn.status] ? t(STATUS_TEXT[conn.status]) : conn.status}</span>
               <${PingPill} ms=${conn.ping} online=${online} />
             </div>
-            <div class="title-conn__tools">
-              <${GuideButton} class="title-guide" label=${t('玩法说明')} />
-              <button type="button" class="title-settings fsbtn tapx" aria-label=${t('设置')} title=${t('设置')}
-                onClick=${() => setSettingsOpen(true)}><${GIcon} name="gear" /></button>
-              <${FullscreenButton} class="title-fs" />
-            </div>
           </div>
         </div>
         <div class="title-information">
@@ -333,22 +327,28 @@ export function TitleScreen() {
       </main>
 
       <div class="title-preload"><${ResourceLauncher} enabled=${settings.preload} /></div>
-      <footer class="title-foot">
-        <div class="title-foot__actions">
-          <${ResumeMatchButton} />
-          <${PwaInstallButton} />
-          <${NoticesButton} />
-          ${installed ? html`<button type="button" class="title-plugins" data-testid="title-plugins" onClick=${openPlugins}>
-            <${Icon} name="info" />${t('本服务器安装了 {n} 个插件', { n: installed })}</button>` : null}
-        </div>
-        <span class="title-foot__meta">
-          <a class="title-repo" href="https://github.com/zhewang448/Stronghold-Protocol" target="_blank" rel="noopener noreferrer">${t('项目仓库')}</a>
-          <${MicroLabel}>v${APP_VERSION} · WEB SIMULATION<//>
-          ${DEV_BUILD ? html`<span class="title-dev" role="note">${t('开发版 · 不稳定，请勿用于公开服务器')}</span>` : null}
-        </span>
-        <span class="title-foot__copyright">${t('非官方同人复刻 · 游戏素材版权归 上海鹰角网络 / Yostar 所有')}</span>
-      </footer>
     </div>
+    <footer class="title-foot">
+      <div class="title-foot__actions">
+        <div class="title-foot__tools">
+          <${PwaInstallButton} square=${true} />
+          <${GuideButton} class="title-guide" variant="secondary" square=${true} />
+          <${Button} size="sm" variant="secondary" square=${true} class="title-settings" aria-label=${t('设置')} title=${t('设置')}
+            onClick=${() => setSettingsOpen(true)}><${GIcon} name="gear" class="btn__icon" /><//>
+          <${FullscreenButton} class="title-fs" />
+        </div>
+        <${ResumeMatchButton} />
+        <${NoticesButton} />
+        ${installed ? html`<button type="button" class="title-plugins" data-testid="title-plugins" onClick=${openPlugins}>
+          <${Icon} name="info" />${t('本服务器安装了 {n} 个插件', { n: installed })}</button>` : null}
+      </div>
+      <span class="title-foot__meta">
+        <a class="title-repo" href="https://github.com/zhewang448/Stronghold-Protocol" target="_blank" rel="noopener noreferrer">${t('项目仓库')}</a>
+        <${MicroLabel}>v${APP_VERSION} · WEB SIMULATION<//>
+        ${DEV_BUILD ? html`<span class="title-dev" role="note">${t('开发版 · 不稳定，请勿用于公开服务器')}</span>` : null}
+      </span>
+      <span class="title-foot__copyright">${t('非官方同人复刻 · 游戏素材版权归 上海鹰角网络 / Yostar 所有')}</span>
+    </footer>
     <${SettingsModal} open=${settingsOpen} onClose=${() => setSettingsOpen(false)} />
     ${Installed ? html`<${Installed} open=${true} onClose=${() => setInstalled(null)} />` : null}
   </div>`;

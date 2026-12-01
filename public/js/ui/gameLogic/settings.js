@@ -38,7 +38,7 @@ export const TEXT_SIZES = Object.freeze(['sm', 'md', 'lg', 'xl']);
  *  bondTimers: selected-unit timed bond readouts (#746), off by default. [ASSUMED] Convenience HUD absent from
  *  the official game; maintainer approved 2026-10-18. Stored with the other preferences in sp.pref.settings.
  *  combatMetrics: 设置「作战统计」 (PR #618), on by default in this extension; saved false is retained.
- *  watchDuringBattle: 设置「作战中查看队友」 (PR #971), off by default: while the own battle still runs, a teammate row
+ *  watchDuringBattle: 设置「作战中查看队友」 (PR #971), on by default: while the own battle still runs, a teammate row
  *  may open that field (or the other boss group) — a second simulation in this page (battle/observe.js observeTarget).
  *  deploymentZoom: 设置「部署时镜头缩放」 — picking up a piece on the own prep board folds the shop and zooms
  *  (GitHub #602, PR #646). Default off in this extension. An explicit saved deploymentZoom boolean wins; otherwise
@@ -65,7 +65,7 @@ export const TEXT_SIZES = Object.freeze(['sm', 'md', 'lg', 'xl']);
  *  numbered cells and the plate named 干员调配 (screens/lobby.js), and 干员调配 opens on its list by default. Off by
  *  default: the official look. Only an explicit true turns it on.
  */
-export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'cn', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, officialBattleHud: true, shopPortraitFocus: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: true, watchDuringBattle: false, chatBubbles: true, deploymentZoom: false, prepDeployFold: false, fpsLimit: 0, showFps: true, preload: false, preloadOptional: false, preloadDynamic: false, preloadVoiceLang: Object.freeze(['cn', 'jp']), quality: 'high', officialFx: 'auto', otherSkins: true, deploySnap: true, dynamicIllustrations: 'auto', upstreamReleaseNotes: true, extensionReleaseNotes: true, textSize: 'sm', uiTheme: '', themeVoice: false, themeMotion: true, cursorTheme: 'system', cursorSize: DEFAULT_CURSOR_SIZE, keys: DEFAULT_HOTKEYS, shopMarkSkill: true, shopMarkStandIn: true, shopMarkProgress: true, shopFoldRewardHint: false, classicUi: false });
+export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'cn', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, officialBattleHud: true, shopPortraitFocus: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: true, watchDuringBattle: true, teamFlyoutHover: false, chatBubbles: true, deploymentZoom: false, prepDeployFold: false, fpsLimit: 0, showFps: true, preload: false, preloadOptional: false, preloadDynamic: false, preloadVoiceLang: Object.freeze(['cn', 'jp']), quality: 'high', officialFx: 'auto', otherSkins: true, deploySnap: true, dynamicIllustrations: 'auto', upstreamReleaseNotes: true, extensionReleaseNotes: true, textSize: 'sm', uiTheme: '', themeVoice: false, themeMotion: true, cursorTheme: 'system', cursorSize: DEFAULT_CURSOR_SIZE, keys: DEFAULT_HOTKEYS, shopMarkSkill: true, shopMarkStandIn: true, shopMarkProgress: true, shopFoldRewardHint: false, classicUi: false, homeAccent: 'version' });
 const QUALITIES = ['high', 'medium', 'low'];
 /** The values of 设置「官方特效」 (render/vfx/tier.js OFFICIAL_FX). Display order in the dialog is low / medium / high. */
 export const OFFICIAL_FX_MODES = Object.freeze(['auto', 'off', 'lite', 'full']);
@@ -84,9 +84,9 @@ function ammoEnergyCountOf(r) {
 /**
  * Sanitize persisted settings. Retired keys `ammoCount` and `mysticEnergy` are read here and never returned.
  * @param {any} raw
- * @returns {{ bgm: number, sfx: number, voice: number, voiceLang: 'cn'|'jp'|'en'|'kr', voiceNative: boolean, voiceOverrides: Record<string, string>, muted: boolean, damageNumbers: boolean, officialDamageNumbers: boolean, ammoEnergyCount: boolean, fullscreenWakeLock: boolean, bondTimers: boolean, combatMetrics: boolean, watchDuringBattle: boolean, prepDeployFold: boolean, quality: 'high'|'medium'|'low', officialFx: 'auto'|'off'|'lite'|'full', otherSkins: boolean, upstreamReleaseNotes: boolean, extensionReleaseNotes: boolean,
+ * @returns {{ bgm: number, sfx: number, voice: number, voiceLang: 'cn'|'jp'|'en'|'kr', voiceNative: boolean, voiceOverrides: Record<string, string>, muted: boolean, damageNumbers: boolean, officialDamageNumbers: boolean, ammoEnergyCount: boolean, fullscreenWakeLock: boolean, bondTimers: boolean, combatMetrics: boolean, watchDuringBattle: boolean, teamFlyoutHover: boolean, prepDeployFold: boolean, quality: 'high'|'medium'|'low', officialFx: 'auto'|'off'|'lite'|'full', otherSkins: boolean, upstreamReleaseNotes: boolean, extensionReleaseNotes: boolean,
  *   textSize: 'sm'|'md'|'lg'|'xl', uiTheme: string, themeVoice: boolean, themeMotion: boolean,
- *   cursorTheme: 'system'|'arknights', cursorSize: number|'auto', classicUi: boolean, keys: Record<'buy'|'refresh'|'freeze'|'levelUp'|'retreat'|'sell'|'ready', string> }}
+ *   cursorTheme: 'system'|'arknights', cursorSize: number|'auto', classicUi: boolean, homeAccent: string, keys: Record<'buy'|'refresh'|'freeze'|'levelUp'|'retreat'|'sell'|'ready', string> }}
  */
 export function sanitizeSettings(raw) {
   const r = migrateThemePreferences(isObj(raw) ? raw : {});
@@ -106,7 +106,8 @@ export function sanitizeSettings(raw) {
     ammoEnergyCount: ammoEnergyCountOf(r),
     bondTimers: r.bondTimers === true,
     combatMetrics: typeof r.combatMetrics === 'boolean' ? r.combatMetrics : DEFAULT_SETTINGS.combatMetrics,
-    watchDuringBattle: r.watchDuringBattle === true,
+    watchDuringBattle: typeof r.watchDuringBattle === 'boolean' ? r.watchDuringBattle : DEFAULT_SETTINGS.watchDuringBattle,
+    teamFlyoutHover: r.teamFlyoutHover === true,
     chatBubbles: typeof r.chatBubbles === 'boolean' ? r.chatBubbles : true,
     deploySnap: typeof r.deploySnap === 'boolean' ? r.deploySnap : true,
     deploymentZoom: typeof r.deploymentZoom === 'boolean' ? r.deploymentZoom : r.prepDeployFold === true,
@@ -140,6 +141,7 @@ export function sanitizeSettings(raw) {
     shopFoldRewardHint: r.shopFoldRewardHint === true,
     // 经典界面: the earlier remake screens only when the player asks for them (the official look is the default)
     classicUi: r.classicUi === true,
+    homeAccent: ['mint', 'red', 'blue', 'violet', 'gold'].includes(r.homeAccent) ? r.homeAccent : 'version',
     keys: sanitizeHotkeys(r.keys),
   };
 }

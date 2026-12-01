@@ -77,7 +77,7 @@ test('settings categories/search: controls, localization, imports, keyboard owne
       }
       await shot(`category-${id}`);
     }
-    assert.equal(await page.$$eval('.set-key[data-action="retreat"]',es=>es.length),1,'results reuse one control instance');
+    assert.equal(await page.$$eval('.settings-entry[data-setting-id] .set-key[data-action="retreat"]',es=>es.filter(e=>e.getClientRects().length).length),0,'inactive shortcuts stay hidden');
     await category('audio');
     await search('DPS');
     assert.deepEqual(await ids(),['combatMetrics'],'a description in another category can be found');
@@ -93,6 +93,10 @@ test('settings categories/search: controls, localization, imports, keyboard owne
     checks.push('cross-category search/control/clear');
 
     await search(' ＢＧＭ '); assert.deepEqual(await ids(),['bgm']);
+    await search('作战时查看队友'); assert.deepEqual(await ids(), ['watchDuringBattle']);
+    assert.equal(await page.$eval('[data-setting-id=watchDuringBattle] [role=switch]', e => e.getAttribute('aria-checked')), 'true');
+    await search('悬停展开队友速查'); assert.deepEqual(await ids(), ['teamFlyoutHover']);
+    assert.equal(await page.$eval('[data-setting-id=teamFlyoutHover] [role=switch]', e => e.getAttribute('aria-checked')), 'false');
     await search('.*'); assert.deepEqual(await ids(),[]);
     await shot('search-empty');
     await page.keyboard.press('Escape');

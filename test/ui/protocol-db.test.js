@@ -244,10 +244,13 @@ test('the window: a Modal with the 卫戍百科 | 更新日志 switch, × and th
   assert.equal(opened, 2);
 });
 
-test('the lobby: the plate (规程) or the tile (盟约) under 成就统计 and on short screens in the right column, outside 经典界面; the window too', () => {
+test('the lobby: protocol database appears above news in the left column outside classic mode', () => {
   const lobby = readFileSync(path.join(ROOT, 'public/js/screens/lobby.js'), 'utf8');
-  assert.match(lobby, /<\$\{AchievementEntry\}[^]*?extras && !shortScreen \? official \? html`<\$\{ProtocolDbPlate\}/, 'under the existing 成就统计 card');
-  assert.match(lobby, /hub-right__plates[^]*?extras && shortScreen \? html`<\$\{ProtocolDbPlate\} compact=\$\{true\} look=\$\{official \? 'regulation' : 'covenant'\}/, 'in the tools column on a short screen');
+  const side = lobby.slice(lobby.indexOf('class="hub-side"'), lobby.indexOf('class="hub-right"'));
+  assert.ok(side.includes('extras ? shortScreen ?'));
+  assert.ok(side.includes('ProtocolDbPlate'));
+  assert.ok(side.includes('compact=${true}'));
+  assert.ok(side.indexOf('ProtocolDbPlate') < side.indexOf('hub-ach-news'));
   assert.match(lobby, /const extras = !classicUi;/, 'every version outside 经典界面 (§37.406)');
   assert.match(lobby, /\$\{dbOpen && extras \? html`<\$\{ProtocolDatabase\}/);
   assert.match(lobby, /useEffect\(\(\) => \{ if \(!extras\) setDbOpen\(false\); \}, \[extras\]\);/, '经典界面 closes it');

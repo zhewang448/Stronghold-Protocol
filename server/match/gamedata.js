@@ -200,6 +200,10 @@ export class GameData {
   // ---- ids ------------------------------------------------------------------------------------------
 
   chess(id) { return own(this._chess, id); }
+  fusedItemIds() {
+    this._fusedItems ??= new Set(Object.values(this._items).filter(item => item?.canFuse === true && typeof item.fuseResult === 'string').map(item => item.fuseResult));
+    return this._fusedItems;
+  }
   item(id) { return own(this._items, id); }
   bond(id) { return own(this._bonds, id); }
   band(id) { return own(this.raw.bands, id); }

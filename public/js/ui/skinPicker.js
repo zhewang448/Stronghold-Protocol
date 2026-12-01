@@ -22,7 +22,7 @@
 
 import { useState, useRef, useEffect, useLayoutEffect } from '../../vendor/hooks.module.js';
 import { render } from '../../vendor/preact.module.js';
-import { html, MicroLabel, Modal, Button } from './components.js';
+import { html, MicroLabel, Modal, Button, Icon } from './components.js';
 import { useStore } from '../store.js';
 import { useData, data } from '../data.js';
 import { skinsStore, availableSkins, chosenSkin, hasAnySkinChoices, setSkin, clearSkin, SKINS_KEY,
@@ -37,19 +37,34 @@ import { t } from '../../../shared/i18n.js';
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /** Shared by the card and list headers; one persisted policy across all four versions. */
-export function SkinRandomControls({ ready = true }) {
+export function SkinRandomControls({ ready = true, expanded, onToggle, onDismiss }) {
   const policy = useStore((s) => s, Object.is, skinRandomStore);
   const skinReady = useData('assets', 'skins');
   const [open, setOpen] = useState(false);
+  const anchor = useRef(null);
+  const closeSettings = () => {
+    setOpen(false);
+    requestAnimationFrame(() => anchor.current?.focus());
+  };
   const scopeLabel = policy.scope === 'equipped' ? t('已装扮皮肤的干员')
     : policy.scope === 'unequipped' ? t('未装扮皮肤的干员') : t('全部干员');
-  return html`<span class="lo-skin-random">
-    <${Button} variant="ghost" size="sm" data-testid="skins-random" disabled=${!ready || !skinReady}
-      title=${t('随机范围：{scope}；跳过锁定干员', { scope: scopeLabel })}
-      onClick=${() => toast(t('已更换 {n} 名干员的皮肤', { n: randomizeSkins() }), 'info')}>${t('随机装备皮肤')}<//>
-    <${Button} variant="ghost" size="sm" data-testid="skins-random-settings" title=${t('皮肤随机设置')} onClick=${() => setOpen(true)}>${t('随机设置')}<//>
-    <${Modal} open=${open} onClose=${() => setOpen(false)} title=${t('皮肤随机设置')} micro="SKIN RANDOMIZATION" width="7.4rem"
-      actions=${html`<${Button} variant="primary" onClick=${() => setOpen(false)}>${t('完成')}<//>`}>
+  return html`<div class="lo-popwrap lo-skin-random">
+    <button ref=${anchor} type="button" class=${cx('lo-tbtn', 'lo-popbtn', expanded && 'is-on')}
+      data-testid="skins-menu" aria-expanded=${String(!!expanded)} onClick=${onToggle}>
+      <${Icon} name="image" /><span>${t('皮肤')}</span>
+    </button>
+    ${expanded ? html`<div class="lo-pop lo-pop--menu" role="group" aria-label=${t('皮肤')}>
+      <button type="button" data-testid="skins-random" disabled=${!ready || !skinReady}
+        title=${t('随机范围：{scope}；跳过锁定干员', { scope: scopeLabel })}
+        onClick=${() => { onDismiss(); anchor.current?.focus(); toast(t('已更换 {n} 名干员的皮肤', { n: randomizeSkins() }), 'info'); }}>
+        <${Icon} name="refresh" />${t('随机装备皮肤')}
+      </button>
+      <button type="button" data-testid="skins-random-settings" onClick=${() => { onDismiss(); setOpen(true); }}>
+        <${Icon} name="gear" />${t('随机设置')}
+      </button>
+    </div>` : null}
+    <${Modal} open=${open} onClose=${closeSettings} title=${t('皮肤随机设置')} micro="SKIN RANDOMIZATION" width="7.4rem"
+      actions=${html`<${Button} variant="primary" onClick=${closeSettings}>${t('完成')}<//>`}>
       <div class="set-list" data-testid="skin-random-settings">
         <${ClientPreference} name="skinRandom.scope"><div class="set-row"><span class="set-row__label">${t('随机范围')}</span>
           <select class="lo-skin-random__scope" aria-label=${t('随机范围')} value=${policy.scope} onChange=${(e) => updateSkinRandom({ scope: e.currentTarget.value })}>
@@ -67,7 +82,7 @@ export function SkinRandomControls({ ready = true }) {
         <p class="set-hint">${t('已锁定 {n} 名干员，可在各干员的皮肤栏中解锁。', { n: Object.keys(policy.locked).length })}</p>
       </div>
     <//>
-  </span>`;
+  </div>`;
 }
 
 /**
@@ -188,14 +203,18 @@ export function SkinSection({ charId }) {
   return html`<section class="lo-sec lo-sec--skin" data-testid="skin-section" data-skin-char=${charId} data-state=${rows.length > 1 ? 'ready' : 'empty'}>
     <header class="lo-sec__head">
       <h3>${t('皮肤')}<${MicroLabel}>SKIN<//></h3>
-      <${Button} size="sm" data-testid="illustration-preview" onClick=${() => setPreview(chosen || '')}>${t('查看立绘')}<//>
       ${/* always the count, 0 included ("0 套外观"): with the global rule an operator that has no skin of its own gets
             this section with the 默认 tile alone, and the count is what says the plugin is on and this operator simply
             has no 时装 — omitting it would leave the header looking like an empty section. One branch fewer, too. */ null}
       <span class="lo-sec__note">${t('{n} 套外观', { n: shown.length - 1 })}</span>
-      <${ClientPreference} name="skinRandom.locked"><button type="button" class=${cx('lo-skin-lock', randomPolicy.locked[id] && 'is-on')} data-testid="skin-lock"
-        aria-pressed=${String(!!randomPolicy.locked[id])} title=${t('锁定后，随机和批量恢复默认都不会更改此干员的皮肤。')}
-        onClick=${() => setSkinLocked(id, !randomPolicy.locked[id])}>${randomPolicy.locked[id] ? t('皮肤已锁定') : t('锁定皮肤')}</button><//>
+      <div class="lo-skin-actions">
+        <${Button} size="sm" data-testid="illustration-preview" onClick=${() => setPreview(chosen || '')}>${t('查看立绘')}<//>
+        <${ClientPreference} name="skinRandom.locked">
+          <${Button} size="sm" data-testid="skin-lock" active=${!!randomPolicy.locked[id]} aria-pressed=${String(!!randomPolicy.locked[id])}
+            title=${t('锁定后，随机和批量恢复默认都不会更改此干员的皮肤。')}
+            onClick=${() => setSkinLocked(id, !randomPolicy.locked[id])}>${randomPolicy.locked[id] ? t('皮肤已锁定') : t('锁定皮肤')}<//>
+        <//>
+      </div>
     </header>
     <div class="lo-skins" role="radiogroup" aria-label=${t('选择皮肤')}>
       ${shown.map((row) => html`<${SkinTile} key=${row.own ? 'default' : row.id} row=${row} chosen=${row.own ? !chosen : chosen === row.id}

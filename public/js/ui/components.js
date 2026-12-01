@@ -229,7 +229,7 @@ export function TierChip({ tier, golden = false, size = 'md', class: cls, overla
  */
 export function BondDisc({
   name = '', icon, count, layers, tier = 0, maxTier = 3, active = false, disabled = false, layersDisabled = false,
-  size = 'md', showName = true, onClick, class: cls, title, cross = disabled, tag = null, theme = null, stage = null,
+  size = 'md', showName = true, onClick, class: cls, title, cross = disabled, tag = null, theme = null, stage = null, boardSprite = false, splitBoardSprite = true,
 }) {
   // Remember which URL failed (a per-URL flag can't race a reset effect).
   const [badSrc, setBadSrc] = useState(null);
@@ -239,6 +239,10 @@ export function BondDisc({
   const lit = active && !disabled;
   const displayTier = stage ?? filled;
   const frameKey = theme ? bondRimKey(n, lit ? Math.max(1, filled) : 0) : null;
+  const spriteCount = Math.min(4, n);
+  const spriteMembers = Math.min(spriteCount, Math.max(0, stage ?? 0));
+  const spriteKey = lit ? (splitBoardSprite ? `${spriteCount}_${spriteCount}` : '1_1') : disabled || !spriteMembers ? '1_0' : `${spriteCount}_${spriteMembers}`;
+  const boardFrame = boardSprite ? uiUrl(data.get('assets'), `bondBoardIcon/${spriteKey}`) : null;
   const rim = useBondRim(frameKey ? uiUrl(data.get('assets'), frameKey) : null);
   const themeStyle = theme ? {
     '--bond-root-size': String(theme.rootWidth), '--bond-icon-ratio': String(theme.iconRatio),
@@ -259,8 +263,8 @@ export function BondDisc({
   const Tag = onClick ? 'button' : 'div';
   return html`<${Tag} type=${onClick ? 'button' : undefined}
       class=${cx('bond', `bond--${size}`, active && 'is-active', disabled && 'is-disabled', layersDisabled && 'is-frozen',
-        onClick && 'is-clickable', theme && 'bond--official', rim && 'has-native-rim', cls)}
-      data-theme=${theme?.id || undefined} style=${themeStyle} onClick=${onClick} title=${title || name}>
+        onClick && 'is-clickable', theme && 'bond--official', rim && 'has-native-rim', boardFrame && 'is-sprite', cls)}
+      data-theme=${theme?.id || undefined} style=${boardFrame ? { '--bond-frame': `url("${boardFrame}")`, '--bond-frame-size': lit ? 'calc(var(--disc) * .815 / .52)' : 'calc(var(--disc) * .688 / .52)' } : themeStyle} onClick=${onClick} title=${title || name}>
     <span class="bond__disc">
       ${theme ? html`<span class="bond__theme-layer bond__theme-back" aria-hidden="true"></span>` : null}
       <svg class="bond__ring" viewBox="-50 -50 100 100" aria-hidden="true">

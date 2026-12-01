@@ -4361,6 +4361,8 @@
   "查看对照源码": "View comparison source",
   "查看本库改进": "Explore improvements",
   "查看游玩说明": "Read the playing guide",
+  "发布候选": "Release candidate",
+  "发布候选说明": "Release candidate notes",
   "正式发布说明": "Release notes",
   "游戏玩法、确定性模拟、官方数据与插件基础继承上游。本库特色包含原创扩展、社区适配和持续维护，各项来源随图解说明。": "Gameplay, deterministic simulation, official data support and the plugin foundation come from upstream. This fork combines original extensions, community adaptations and ongoing maintenance; each entry explains its sources.",
   "玩家与服主": "Players and hosts",
@@ -4385,6 +4387,7 @@
   "如果本库让你的游玩或开服更顺手，欢迎点个 Star，支持这个非商业同人项目继续改进。": "If this fork makes playing or hosting easier, give it a Star to support further improvements to this non-commercial fan project.",
   "去 GitHub 点个 Star": "Star the project on GitHub",
   "作战中查看队友": "Watch teammates during battle",
+  "悬停展开队友速查": "Expand teammate preview on hover",
   "打开后，自己的作战还没结束时也能点队友前往查看，最终攻势和隐秘核心里也能看另一组。查看时本机要多演算一场战斗，较慢的设备可能卡顿。": "When on, you can open a teammate’s battle while your own is still running, and the other group’s field in the Final Assault and the Hidden Core. Watching runs a second battle on this device, so slower devices may stutter.",
   "作战结束后可前往查看；作战中查看需在设置中打开「作战中查看队友」": "You can watch once your battle is over. To watch during battle, turn on “Watch teammates during battle” in Settings.",
   "上一个盟约": "Previous bond",
@@ -4592,5 +4595,12 @@
   "保存": "Save",
   "不保存": "Don't Save",
   "保存修改？": "Save changes?",
-  "这一阶的自选干员有未确认的修改。": "This tier's Custom Squad Operators have unconfirmed changes."
+  "这一阶的自选干员有未确认的修改。": "This tier's Custom Squad Operators have unconfirmed changes.",
+  "主页弹窗主题色": "Home dialog accent",
+  "跟随版本": "Follow version",
+  "薄荷绿": "Mint",
+  "朱红": "Vermilion",
+  "冰蓝": "Ice blue",
+  "淡紫": "Lavender",
+  "暖金": "Warm gold"
 }

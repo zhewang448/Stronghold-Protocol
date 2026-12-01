@@ -17,6 +17,7 @@ test('outfit selection persists, synchronizes, draws real front/back models and 
     await c.open(); await c.enter('皮肤验证');
     await c.click('.lobby-screen [data-testid="loadout-open"]');
     await c.page.waitForSelector('.lo-op', { visible: true });
+    await c.click('[data-testid="skins-menu"]');
     await c.click('[data-testid="skins-random"]');
     await c.page.waitForFunction(async () => (await import('/js/ui/skins.js')).skinsStore.get().skinsSync === 'synced');
     const randomized = await c.page.evaluate(async () => {
@@ -61,7 +62,7 @@ test('outfit selection persists, synchronizes, draws real front/back models and 
     });
     assert.deepEqual(layout, { inside: true, wraps: true, image: true });
     await c.shot('mobile-picker');
-    const randomButtonFits = await c.page.$eval('[data-testid="skins-random"]', (el) => {
+    const randomButtonFits = await c.page.$eval('[data-testid="skins-menu"]', (el) => {
       const r = el.getBoundingClientRect();
       const tabs = document.querySelector('.lo-top__left').getBoundingClientRect();
       return r.left >= tabs.right && r.right <= innerWidth;

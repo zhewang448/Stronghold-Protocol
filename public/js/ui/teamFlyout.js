@@ -19,21 +19,22 @@ export function flyOpChessId(unit, lookup = (id) => data.lookup('chess', id), re
 export function flyOpRec(unit, lookup = (id) => data.lookup('chess', id)) {
   if (!unit || typeof unit.id !== 'string' || lookup(unit.id)) return null;
   const rec = data.list('chess').find((c) => c.charId === unit.id);
-  return { charId: unit.id, name: rec?.name || unit.id, assets: { avatar: unit.id }, isGolden: !!unit.golden };
+  return { charId: unit.id, name: rec?.name || unit.id, tier: rec?.tier, assets: { avatar: unit.id }, isGolden: !!unit.golden };
 }
 
-/** A narrow row needs icon-only discs; the main BondStrip includes names, counts and its own scroller. */
+/** Upstream board discs include the bond name and stack count, without a stage numeral. */
 function FlyBonds({ bonds, ownerId, onBond, layersDisabled }) {
   const manifest = data.get('assets');
   return visibleStripBonds(bonds)
     .filter((bond) => !bond.off)
     .map((bond) => {
-      const { record: rec, thresholds, tier, total, tempLayers, countCap } = bondDisplay(bond.bondId, bond);
+      const { record: rec, thresholds, count, tier, total, tempLayers } = bondDisplay(bond.bondId, bond);
       const name = rec?.name || bond.bondId;
-      const title = `${name} ${bond.count ?? 0}/${countCap ?? thresholds.at(-1) ?? '-'}${bond.harmony > 0 ? t('（含调和 +{harmony}）', { harmony: bond.harmony }) : ''}`;
+      const title = `${name} ${count}/${thresholds[0] ?? '-'}${bond.harmony > 0 ? t('（含调和 +{harmony}）', { harmony: bond.harmony }) : ''}`;
       return html`<${BondDisc} key=${bond.bondId} name=${name} icon=${bondIconUrl(manifest, bond.bondId)}
         layers=${rec?.noStack ? undefined : total} tier=${tier} class=${tempLayers > 0 ? 'team__fly-temp-bond' : undefined}
-        maxTier=${Math.max(1, thresholds.length)} active=${!!bond.active} size="sm" showName=${false}
+        maxTier=${thresholds[0] || 1} stage=${count} boardSprite=${true} splitBoardSprite=${data.get('config')?.version?.family !== 'regulation'}
+        active=${!!bond.active} size="sm"
         layersDisabled=${layersDisabled} title=${title} onClick=${onBond ? () => onBond(bond.bondId, ownerId) : undefined} />`;
     });
 }
@@ -41,11 +42,15 @@ function FlyBonds({ bonds, ownerId, onBond, layersDisabled }) {
 function FlyOps({ ops, player, onOp }) {
   return ops.map((unit, index) => {
     const id = flyOpChessId(unit), rec = flyOpRec(unit);
-    const thumb = html`<${UnitThumb} id=${unit.id} rec=${rec} golden=${!!unit.golden} ownerId=${player.playerId} size="xs" showTier=${false} class=${unit.golden ? 'team__fly-elite' : undefined} />`;
+    const thumb = html`<${UnitThumb} id=${unit.id} rec=${rec} golden=${!!unit.golden} ownerId=${player.playerId} size="xs" showTier=${true} class=${unit.golden ? 'team__fly-elite' : undefined} />`;
     const name = data.lookup('chess', id)?.name || rec?.name || unit.id;
-    return onOp && id ? html`<button type="button" key=${`${unit.id}:${index}`} class="team__fly-opbtn"
-      aria-label=${unit.golden ? `${name} · ${t('精锐')}` : name} title=${name}
-      onClick=${() => onOp({ ...unit, id }, player)}>${thumb}</button>` : html`<span key=${`${unit.id}:${index}`}>${thumb}</span>`;
+    const eq = Array.isArray(unit.eq) ? unit.eq : [];
+    const label = [name, unit.golden && t('精锐'), eq.length && `${t('装备')} ${eq.length}`].filter(Boolean).join(' · ');
+    const bars = eq.length ? html`<span class=${eq.length > 3 ? 'team__fly-eq is-many' : 'team__fly-eq'} aria-hidden="true">
+      ${eq.map((fused, i) => html`<i key=${i} class=${fused ? 'is-fused' : null}></i>`)}</span>` : null;
+    return onOp && id ? html`<button type="button" key=${`${unit.id}:${index}`} class="team__fly-opcell team__fly-opbtn"
+      aria-label=${label} title=${label}
+      onClick=${() => onOp({ ...unit, id }, player)}>${bars}${thumb}</button>` : html`<span class="team__fly-opcell" key=${`${unit.id}:${index}`}>${bars}${thumb}</span>`;
   });
 }
 
@@ -64,19 +69,26 @@ function BandPopup({ band, onClose }) {
   </div>`;
 }
 
-export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, viewKey = null, openRequest = 0, layersDisabled = false, bondsForPlayer = null, onBond = null, onOp = null }) {
+export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, viewKey = null, openRequest = null, avatarClickGap = 500, hoverExpand = false, layersDisabled = false, bondsForPlayer = null, onBond = null, onOp = null }) {
   const [open, setOpen] = useState(false), [present, setPresent] = useState(false), [layout, setLayout] = useState(null), [band, setBand] = useState(null);
-  const toggle = useRef(null), scroll = useRef(null), drag = useRef(null), dragged = useRef(false);
+  const scroll = useRef(null), drag = useRef(null), dragged = useRef(false);
   const hoverTimer = useRef(0), hover = useRef({ inside: false, pinned: false, blocked: false });
+  const lastAvatar = useRef(null);
   const ids = players.map((p) => p.playerId).join(':');
   const close = () => {
     clearTimeout(hoverTimer.current);
+    lastAvatar.current = null;
     hover.current.pinned = false;
     hover.current.blocked = hover.current.inside;
     setOpen(false);
   };
   useEffect(() => {
     if (!openRequest) return;
+    if (hover.current.pinned && lastAvatar.current?.id === openRequest.id) {
+      if (openRequest.at - lastAvatar.current.at >= avatarClickGap) close();
+      return;
+    }
+    lastAvatar.current = openRequest;
     clearTimeout(hoverTimer.current);
     hover.current.pinned = true;
     hover.current.blocked = false;
@@ -85,6 +97,12 @@ export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, vi
   // A navigation takes priority over an avatar request from the same event.
   useEffect(() => { close(); setBand(null); }, [phaseKey, viewKey]);
   useEffect(() => {
+    if (!hoverExpand) {
+      hover.current.inside = false;
+      hover.current.blocked = false;
+      if (!hover.current.pinned) setOpen(false);
+      return;
+    }
     const panel = panelRef.current;
     if (!panel) return;
     const enter = (event) => {
@@ -105,7 +123,7 @@ export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, vi
     panel.addEventListener('pointerenter', enter);
     panel.addEventListener('pointerleave', leave);
     return () => { clearTimeout(hoverTimer.current); panel.removeEventListener('pointerenter', enter); panel.removeEventListener('pointerleave', leave); };
-  }, [panelRef]);
+  }, [panelRef, hoverExpand]);
   useEffect(() => {
     if (open) { setPresent(true); return; }
     if (!present) return;
@@ -140,7 +158,7 @@ export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, vi
         return item;
       });
       const next = { rows, bottom: Math.max(0, list.scrollHeight - end), top: box.top - base.top, height: list.clientHeight,
-        width: Math.max(0, right - base.right - (toggle.current?.offsetWidth || 44)) };
+        backdropLeft: -base.left, backdropWidth: right, width: Math.max(0, right - base.right) };
       setLayout((old) => JSON.stringify(old) === JSON.stringify(next) ? old : next);
       sync();
     };
@@ -203,16 +221,14 @@ export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, vi
       top: Math.max(8, Math.min(rect.top, innerHeight - Math.min(280, innerHeight - 16))) });
   };
   const byId = new Map(players.map((p) => [p.playerId, p]));
-  const label = open ? t('收起队友速查') : t('展开队友速查');
-  return html`<div class=${`team__fly${open ? ' is-open' : present ? ' is-closing' : ''}`} onKeyDown=${(event) => {
-    if (event.key === 'Escape' && open) { event.stopPropagation(); close(); toggle.current?.focus(); }
+  return html`${open && layout ? html`<div class="team__fly-bg" style=${{ left: layout.backdropLeft, width: layout.backdropWidth }} aria-hidden="true"></div>` : null}<div class=${`team__fly${open ? ' is-open' : present ? ' is-closing' : ''}`} onKeyDown=${(event) => {
+    if (event.key === 'Escape' && open) { event.stopPropagation();
+      const id = lastAvatar.current?.id;
+      close();
+      const buttons = [...(panelRef.current?.querySelectorAll('.team__row:not(.is-self) .team__btn') || [])];
+      const origin = buttons.find(button => button.closest('.team__row')?.dataset.playerId === id);
+      (origin || buttons[0])?.focus({ preventScroll: true }); }
   }}>
-    <button ref=${toggle} type="button" class="team__bonds-toggle" aria-expanded=${String(open)} aria-controls="team-bonds"
-      aria-label=${label} title=${label} onKeyDown=${(event) => { if (event.key === ' ') event.stopPropagation(); }}
-      onClick=${() => {
-        if (open) close();
-        else { clearTimeout(hoverTimer.current); hover.current.pinned = true; hover.current.blocked = false; setOpen(true); }
-      }}><${Icon} name="chevronRight" /></button>
     ${(open || present) && layout ? html`<div id="team-bonds" class="team__fly-window" role="region" aria-label=${t('队友速查')}
       aria-hidden=${String(!open)} inert=${!open}
       style=${{ top: `${layout.top}px`, height: `${layout.height}px`, width: `${layout.width}px` }}>
@@ -232,7 +248,8 @@ export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, vi
               <div class="team__fly-track"><${FlyOps} ops=${ops} player=${player} onOp=${onOp} /></div>
             </div>
             ${strategy ? html`<button type="button" class="team__fly-band" aria-label=${t('策略')} title=${strategy.name || ''}
-              onClick=${(event) => openBand(player, event.currentTarget)}><${BandIcon} bandId=${player.bandId} /></button>`
+              onClick=${(event) => openBand(player, event.currentTarget)}><${BandIcon} bandId=${player.bandId} />
+              <span class="team__fly-band__zoom" aria-hidden="true"><${Icon} name="search" /></span></button>`
               : html`<div class="team__fly-band is-empty" aria-label=${t('策略')}></div>`}
           </section>`;
         })}

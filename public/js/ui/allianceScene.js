@@ -840,12 +840,12 @@ export function mountAllianceIntro(host) {
  * Renders nothing until those sprites have loaded (useLobbyArt / hasSprites(LOBBY_SPRITES) — a URL alone is not
  * enough, and the caller keeps its own fallback when a file fails).
  */
-export function AllianceBackdrop({ class: cls = '' }) {
+export function AllianceBackdrop({ class: cls = '', motion = true }) {
   const ref = useRef(null);
   useEffect(() => {
     let ctl = null;
-    try { ctl = mountAllianceBackdrop(ref.current, { motion: !reducedMotion() }); } catch (err) { console.warn('[alliance] backdrop failed', err); }
+    try { ctl = mountAllianceBackdrop(ref.current, { motion: motion && !reducedMotion() }); } catch (err) { console.warn('[alliance] backdrop failed', err); }
     return () => ctl?.destroy();
-  }, []);
+  }, [motion]);
   return html`<div ref=${ref} class=${`spa-backdrop ${cls}`} aria-hidden="true" style="position:absolute;inset:0;overflow:hidden"></div>`;
 }

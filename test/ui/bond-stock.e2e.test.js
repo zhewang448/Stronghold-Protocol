@@ -70,6 +70,11 @@ test('top bond popup shows live pool copies without changing member actions on d
     assert.equal(fits, true, 'stock labels stay within the existing member grid');
     await page.$eval(stockSelector, element => element.closest('.bpop__member').click());
     await page.waitForSelector('.dpanel');
+    assert.ok(await page.evaluate(() => {
+      const detail = document.querySelector('.dpanel');
+      const popup = document.querySelector('.bpop-nav') || document.querySelector('.bpop');
+      return Number(getComputedStyle(detail).zIndex) > Number(getComputedStyle(popup).zIndex);
+    }), 'operator detail sits above the bond popup and its navigation');
     await page.evaluate(() => {
       const { store } = globalThis.__MOCK__, state = store.get();
       store.patch('match', { public: { ...state.match.public, independentPools: true } });

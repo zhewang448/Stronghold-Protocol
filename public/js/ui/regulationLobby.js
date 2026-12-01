@@ -206,6 +206,9 @@ const SLAB_ICONS = {
   ally: () => html`<circle class="reg-slab__ring" cx="32" cy="32" r="26" />
     <g class="reg-slab__ink"><path d="M32 15l7 7-7 7-7-7zM20 27l7 7-7 7-7-7zM44 27l7 7-7 7-7-7zM32 39l7 7-7 7-7-7z" /></g>
     <path class="reg-slab__line" d="M60 32h50" /><path class="reg-slab__ink" d="M60 32l9-5v10z" />`,
+  directory: () => html`<circle class="reg-slab__ring" cx="32" cy="32" r="26" />
+    <path class="reg-slab__signal" d="M32 19v7m-4 8-7 8m15-8 7 8" />
+    <path class="reg-slab__ink" d="m32 12 5 5-5 5-5-5zm0 12 7 7-7 7-7-7zM19 39l5 5-5 5-5-5zm26 0 5 5-5 5-5-5z" />`,
   solo: () => html`<circle class="reg-slab__line" cx="32" cy="32" r="24" /><circle class="reg-slab__line reg-slab__line--thick" cx="32" cy="32" r="15" />
     <circle class="reg-slab__ink" cx="32" cy="32" r="8" /><path class="reg-slab__ink" d="M10 32l-8-5v10z" /><path class="reg-slab__line" d="M47 32h60" />
     <path class="reg-slab__ink" d="M47 32l9-5v10z" />`,
@@ -216,11 +219,11 @@ const SLAB_ICONS = {
  * 搜寻队友 left out, §37.402) 同盟模拟 bright teal with dark ink and text (`primary`); 独立模拟 carries the bracketed doctor,
  * the bright slabs the STRONGHOLD PROTOCOL line at their top. Keeps the `.mode-card` hook (data-mode solo / coop) of the
  * classic entries.
- * @param {{ kind: 'fast' | 'solo' | 'ally', name: string, primary?: boolean, mode?: string | null, title?: string, onClick: () => void }} props
+ * @param {{ kind: 'fast' | 'solo' | 'ally' | 'directory', name: string, primary?: boolean, mode?: string | null, title?: string, testId?: string, onClick: () => void }} props
  */
-export function RegSlab({ kind, name, primary = false, mode = null, title = '', onClick }) {
+export function RegSlab({ kind, name, primary = false, mode = null, title = '', testId, onClick }) {
   return html`<button type="button" class=${`reg-slab reg-slab--${kind}${primary ? ' is-primary' : ''}${mode ? ' mode-card' : ''}`} data-mode=${mode || undefined}
-      data-slab=${kind} title=${title || undefined} onClick=${onClick}>
+      data-slab=${kind} title=${title || undefined} data-testid=${testId} onClick=${onClick}>
     <span class="reg-slab__deco" aria-hidden="true"></span>
     ${primary ? html`<span class="reg-slab__brand" aria-hidden="true">STRONGHOLD PROTOCOL</span>` : null}
     ${kind === 'solo' ? html`<svg class="reg-slab__doc" viewBox="-14 -2 28 30" aria-hidden="true" focusable="false"><path class="reg-slab__brk" d="M-9 0h-3v26h3M9 0h3v26h-3" />${figure(0)}</svg>` : null}

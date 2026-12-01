@@ -38,8 +38,7 @@ export function SettingsBrowser({ categories, entries }) {
   const indexed = new Map(index.map(item => [item.id, item.text]));
   const matched = new Set(entries.filter(entry => {
     const text = indexed.get(entry.id);
-    const group = categories.find(c => c.id === entry.category);
-    return text != null && text.length > 0 && matchesSetting(`${tc('settings-category', group.label)} ${group.micro} ${text}`, query);
+    return !!text && matchesSetting([text, ...(entry.aliases || [])].join(' '), query);
   }).map(entry => entry.id));
   const show = entry => searching ? matched.has(entry.id)
     : category === entry.category && (indexed.get(entry.id) == null || indexed.get(entry.id).length > 0);

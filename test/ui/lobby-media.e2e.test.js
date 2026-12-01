@@ -55,6 +55,7 @@ async function client(t, viewport) {
   await page.evaluateOnNewDocument(() => {
     localStorage.setItem('sp.name', 'Backdrop QA');
     sessionStorage.setItem('sp.entered', '1');
+    if (!localStorage.getItem('sp.pref.hub.backdrop')) localStorage.setItem('sp.pref.hub.backdrop', JSON.stringify({ theme: 'night' }));
     const encode = HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
       if (this.width === 4 && this.height === 4 && type === 'image/jpeg') {
@@ -77,6 +78,13 @@ async function client(t, viewport) {
 const enabled = process.env.SP_E2E === '1' && hasChrome();
 test('the recent background choice wins over a pending upload and stays selected after reload', { skip: !enabled, timeout: 60000 }, async t => {
   const { page, errors } = await client(t, { width: 1440, height: 900 });
+  await theme(page, 'official');
+  await page.waitForSelector('.hub-bg .hub-reg');
+  assert.equal(await page.$eval('[data-backdrop="official"]', el => el.getAttribute('aria-checked')), 'true');
+  await page.click('[data-backdrop="frost"]');
+  await theme(page, 'frost');
+  await page.click('[data-backdrop="official"]');
+  await theme(page, 'official');
   await openPicker(page);
   await dispatchImage(page, 4);
   await page.waitForFunction(() => typeof globalThis.finishBackdropFixture === 'function');
@@ -101,7 +109,7 @@ test('a preset change cancels a pending background, leaves the live settings usa
   await dispatchImage(page, 4);
   await page.waitForFunction(() => typeof globalThis.finishBackdropFixture === 'function');
   assert.notEqual(await page.$('.bgset [role="status"]'), null);
-  await page.click('.bgset__theme:nth-child(2)');
+  await page.click('[data-backdrop="frost"]');
   await theme(page, 'frost');
   const opens = await page.evaluate(() => globalThis.backdropOpens);
   await page.evaluate(() => globalThis.finishBackdropFixture());
@@ -115,9 +123,9 @@ test('a preset change cancels a pending background, leaves the live settings usa
   await theme(page, 'photo');
   assert.equal(await page.evaluate(persistedWidth), 6);
   await page.click('.bgset__custom .btn--ghost');
-  await theme(page, 'night');
+  await theme(page, 'official');
   assert.equal(await page.evaluate(persistedWidth), null);
-  await page.click('.bgset__theme:nth-child(2)');
+  await page.click('[data-backdrop="frost"]');
   await theme(page, 'frost');
   assert(await page.$eval('.bgset', node => node.scrollWidth <= node.clientWidth + 1));
   if (process.env.SP_LOBBY_FIX_QA) {

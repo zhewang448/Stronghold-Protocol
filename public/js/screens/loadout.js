@@ -580,20 +580,9 @@ export function codexItems(items) {
 }
 
 /** 道具: the equipment codex — a tile per item (icon, tier, name, base effect), grouped by tier; a tile opens ItemDetail. */
-function ItemCodex({ m, items, deckRef, onOpen, onTier }) {
+function ItemCodex({ m, items, deckRef, onOpen }) {
   const groups = DECK_TIERS.map((tier) => ({ tier, items: items.filter((x) => x.tier === tier) })).filter((g) => g.items.length);
-  const raf = useRef(0);
   const dragScroll = useDragScroll();
-  const onScroll = (e) => {
-    const el = e.currentTarget;
-    cancelAnimationFrame(raf.current);
-    raf.current = requestAnimationFrame(() => {
-      const left = el.getBoundingClientRect().left + 24;
-      let cur = groups[0]?.tier || 1;
-      for (const sec of el.querySelectorAll('.lo-tgroup')) if (sec.getBoundingClientRect().left <= left) cur = Number(sec.dataset.tier);
-      onTier(cur);
-    });
-  };
   const onWheel = (e) => {
     if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
     e.currentTarget.scrollLeft += e.deltaY;
@@ -601,7 +590,7 @@ function ItemCodex({ m, items, deckRef, onOpen, onTier }) {
   };
   if (!items.length) return html`<div class="lo-deck lo-deck--empty" ref=${deckRef}><p class="lo-empty t-dim">${t('装备数据载入中…')}</p></div>`;
   let n = -1;
-  return html`<div class="lo-deck lo-deck--items" ref=${deckRef} onScroll=${onScroll} onWheel=${onWheel} ...${dragScroll} role="list" aria-label=${t('装备一览')}>
+  return html`<div class="lo-deck lo-deck--items" ref=${deckRef} onWheel=${onWheel} ...${dragScroll} role="list" aria-label=${t('装备一览')}>
     ${groups.map((g) => html`<section key=${g.tier} class=${cx('lo-tgroup', `lo-tgroup--t${g.tier}`)} data-tier=${g.tier}>
       <div class=${cx('lo-tmark', `tier--${g.tier}`)} aria-hidden="true">
         <span class="lo-tmark__no">NO.</span><b class="lo-tmark__n">${ROMAN[g.tier]}</b><span class="lo-tmark__cnt num">${g.items.length}</span>
@@ -668,18 +657,6 @@ export function DeckBar({ deckTab = 'ops', onDeckTab = null, counts, active, onJ
     ${locked ? html`<span class="lo-bbar__lock" role="status" data-testid="loadout-deck-locked" title=${locked}><${Icon} name="info" /><span>${t('本局已锁定 · 下一局生效')}</span></span>` : null}
     ${quick ? html`<button type="button" class="lo-confirm" data-testid="loadout-quick-done" onClick=${onConfirm}><${Icon} name="check" />${t('确认配置')}</button>` : null}
   </nav>`;
-}
-
-/**
- * DeckBar with the tier at the deck's left edge as its own state: the deck reports a crossing through `sink` while it
- * scrolls, so only the bar redraws — not the overlay and its 112 cards (PR #811 review).
- * @param {{ sink: { current: ((tier: number) => void) | null } } & Record<string, any>} props
- */
-function DeckBarLive({ sink, ...props }) {
-  const [active, setActive] = useState(1);
-  sink.current = setActive;
-  useEffect(() => () => { if (sink.current === setActive) sink.current = null; }, []);
-  return html`<${DeckBar} ...${props} active=${active} />`;
 }
 
 export function DeckIndex({ m, group, bonds, counts, active, onPick, folded, onFold, diyOpen = {} }) {
@@ -921,6 +898,7 @@ function LoadoutScreen({ st }) {
   const deckRef = useRef(null);
   const [deckTab, setDeckTab] = useState('ops');
   const [itemIdx, setItemIdx] = useState(null);
+  const [itemTier, setItemTier] = useState(null);
   useData('items', 'skins');
   const codex = codexItems(data.get('items'));
   const ui = useRef({});
@@ -1250,13 +1228,6 @@ function LoadoutScreen({ st }) {
     document.addEventListener('pointerdown', onDown, true);
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, [menu]);
-  const jumpTier = (tier) => {
-    const deck = deckRef.current;
-    const sec = deck?.querySelector(`.lo-tgroup[data-tier="${tier}"]`);
-    if (!deck || !sec) return;
-    deck.scrollTo({ left: Math.max(0, sec.offsetLeft - (drawer ? deck.clientWidth * 0.4 : 0)), behavior: reducedMotion() ? 'auto' : 'smooth' });
-    setActiveTier(tier);
-  };
   const nFilters = ['tier', 'prof', 'bond', 'changedOnly'].filter((k) => !!st.filters?.[k]).length + (String(st.filters?.query || '').trim() ? 1 : 0) + (operatorMode !== 'all' ? 1 : 0);
   const diyOpen = Object.fromEntries(DECK_TIERS.map((tier) => [tier, diySlots.filter((s) => s.tier === tier && !diyLegal[s.slotId]).length]));
   // the index filters the dimension of the deck's order (按等阶: the tier, 按盟约: the bond), the other filters stay; its
@@ -1283,8 +1254,13 @@ function LoadoutScreen({ st }) {
   const groups = view === 'deck' && tab === 'loadout' ? deckGroups(list, group, bonds, diySlots, diyFiltered, group === 'tier' ? st.filters?.tier || null : null) : [];
   const clearFilters = () => loadoutStore.set({ filters: { ...st.filters, tier: null, prof: null, bond: null, query: '', changedOnly: false, operatorMode: 'all', operatorVersions: [] } });
   const tierCounts = Object.fromEntries(DECK_TIERS.map(tier => [tier, codex.filter(x => x.tier === tier).length]));
-  const tierSink = useRef(null);
-  const setActiveTier = (tier) => tierSink.current?.(tier);
+  const itemCounts = Object.fromEntries(DECK_TIERS.map(tier => [`t:${tier}`, tierCounts[tier]]));
+  const shownItems = itemTier == null ? codex : codex.filter(item => item.tier === itemTier);
+  const pickItemTier = key => {
+    setItemTier(key == null ? null : Number(key.slice(2)));
+    setItemIdx(null);
+    if (deckRef.current) deckRef.current.scrollLeft = 0;
+  };
 
   const [syncText, syncCls] = tab === 'ownership' ? OWN_SYNC_TEXT[st.ownSync] || OWN_SYNC_TEXT.idle
     : tab === 'diy' ? DIY_SYNC_TEXT[st.diySync] || DIY_SYNC_TEXT.idle : SYNC_TEXT[st.sync] || SYNC_TEXT.idle;
@@ -1300,7 +1276,7 @@ function LoadoutScreen({ st }) {
   const lockedText = t('本局的调配已锁定（确认本局信息后无法修改），修改将在下一局生效');
   // The bottom bar retains the lock notice for both card tabs. The top note is for quick editing.
   const deckNote = quick === 'cult' ? t('潜能与练度按干员保存，普通、精锐形态与自选共用') : quick ? t('快速编辑：展示干员精锐形态的技能与模组，改动即时保存') : null;
-  const deckIdx = deck && deckTab === 'ops' && tab === 'loadout' && ready && !lost.length;
+  const deckIdx = deck && tab === 'loadout' && ready && !lost.length;
   const loadoutDetail = html`<${Detail} m=${m} chess=${base} golden=${golden} entries=${st.entries} ops=${st.ops} onChange=${change} onOps=${setOpsOf} onReset=${resetOne} locked=${locked && !deck}
     level=${golden ? previewLevel : 'normal'} onLevel=${setPreviewLevel}
     notOwned=${!!base && (st.notOwned || []).includes(base.chessId)} />`;
@@ -1308,7 +1284,7 @@ function LoadoutScreen({ st }) {
   return html`<${Fragment}>
   <div class=${cx('lo', deck && 'lo--deck', deckIdx && (folded ? 'has-idx-folded' : 'has-idx'), deck && drawerOn && 'has-drawer')} role="dialog" aria-modal="true" aria-label=${t('干员调配')}>
     <div class="lo__bg" aria-hidden="true"></div>
-    <div class=${cx('lo-header-layout', tab === 'loadout' && 'lo-header-layout--presets')}>
+    <div class=${cx('lo-header-layout', tab === 'loadout' && !drawerOn && 'lo-header-layout--presets')}>
     <header class=${cx('lo-top', deck && 'lo-top--deck', deck && tab === 'loadout' && 'lo-top--official')} inert=${diyPicking}>
       <div class="lo-top__left">
         ${deck && tab !== 'loadout'
@@ -1376,7 +1352,7 @@ function LoadoutScreen({ st }) {
               </div>
             </div>` : null}
           </div>
-        <${SkinRandomControls} ready=${ready} />
+          <${SkinRandomControls} ready=${ready} expanded=${menu === 'skin'} onToggle=${() => setMenu(menu === 'skin' ? null : 'skin')} onDismiss=${() => setMenu(null)} />
           <div class="lo-popwrap">
             <button type="button" class=${cx('lo-tbtn', 'lo-popbtn', menu === 'more' && 'is-on')} aria-expanded=${menu === 'more' ? 'true' : 'false'} aria-label=${t('更多')}
               data-testid="loadout-more" title=${t('导出 / 导入 / 全部恢复默认')} onClick=${() => setMenu(menu === 'more' ? null : 'more')}><${Icon} name="dots" /></button>
@@ -1398,12 +1374,12 @@ function LoadoutScreen({ st }) {
         ${syncText ? html`<span class=${cx('lo-sync', syncCls)} role="status">${t(syncText)}</span>` : null}
         <span class="lo-count">${t('已调整')} <b class="num">${nChanged}</b><span class="num t-dim">/${roster.length}</span></span>
         <${Button} variant="ghost" size="sm" data-testid="loadout-export" disabled=${!ready} onClick=${openExport} title=${t('导出当前调配（可复制或下载）')}>${t('导出')}<//>
-        <${SkinRandomControls} ready=${ready} />
+        <${SkinRandomControls} ready=${ready} expanded=${menu === 'skin'} onToggle=${() => setMenu(menu === 'skin' ? null : 'skin')} onDismiss=${() => setMenu(null)} />
         <${Button} variant="ghost" size="sm" data-testid="loadout-import" disabled=${!ready} onClick=${openImport} title=${t('导入调配（粘贴或选择文件）')}>${t('导入')}<//>
         <${Button} variant="secondary" size="sm" icon="refresh" disabled=${!nChanged} onClick=${resetAll}>${t('全部恢复默认')}<//>
       </div>`}
     </header>
-    ${tab === 'loadout' ? presets.toolbar : null}
+    ${tab === 'loadout' && !drawerOn ? presets.toolbar : null}
     </div>
     ${tab === 'diy'
       ? html`<p class=${cx('lo-note', ownLocked && 'is-locked')} inert=${diyPicking}><${Icon} name="info" />${diyText}</p>`
@@ -1421,7 +1397,7 @@ function LoadoutScreen({ st }) {
       : tab === 'ownership'
       ? html`<${OwnershipPanel} m=${m} roster=${ownRoster} notOwned=${st.notOwned} onToggle=${toggleOwned} />`
       : deck ? html`<main class="lo-deckwrap">
-        ${deckTab === 'items' ? html`<${ItemCodex} m=${m} items=${codex} deckRef=${deckRef} onOpen=${setItemIdx} onTier=${setActiveTier} />${itemIdx != null ? html`<${ItemDetail} m=${m} items=${codex} index=${itemIdx} all=${data.get('items')} onIndex=${setItemIdx} onClose=${() => setItemIdx(null)} />`: null}` : html`
+        ${deckTab === 'items' ? html`<${ItemCodex} m=${m} items=${shownItems} deckRef=${deckRef} onOpen=${setItemIdx} />${itemIdx != null ? html`<${ItemDetail} m=${m} items=${shownItems} index=${itemIdx} all=${data.get('items')} onIndex=${setItemIdx} onClose=${() => setItemIdx(null)} />`: null}` : html`
         <${DeckView} m=${m} groups=${groups} getChess=${getChess} st=${st} selId=${selId} quick=${quick} onPick=${pick} onChange=${quickChange} onOps=${setOpsOf}
           onDiy=${(tier) => { setTab('diy'); if (officialDiy && tier) { setDiyTouch(null); setDiyTier(tier); } }} diySlots=${diySlots} diyPicks=${diyLegal} deckRef=${deckRef}
           drawer=${drawerOn} filtered=${diyFiltered} diyCards=${diyCards} diyHidden=${diyHidden} diyOpen=${diyOpen} diySel=${diySel}
@@ -1436,8 +1412,9 @@ function LoadoutScreen({ st }) {
         `}
       </main>
       ${deckTab === 'ops' ? html`<${DeckIndex} m=${m} group=${group} bonds=${bonds} counts=${idxCounts} active=${idxActive} onPick=${pickIndex}
-        folded=${folded} onFold=${setFolded} diyOpen=${dim === 'tier' ? diyOpen : {}} />` : null}
-      <${DeckBarLive} deckTab=${deckTab} onDeckTab=${k => { setDeckTab(k); setItemIdx(null); setDrawer(false); setQuick(null); if (deckRef.current) deckRef.current.scrollLeft = 0; }} sink=${tierSink} counts=${tierCounts} onJump=${jumpTier} diyOpen=${{}} showTiers=${deckTab === 'items'}
+        folded=${folded} onFold=${setFolded} diyOpen=${dim === 'tier' ? diyOpen : {}} />` : html`<${DeckIndex} m=${m} group="tier" counts=${itemCounts} active=${itemTier == null ? null : `t:${itemTier}`}
+        onPick=${pickItemTier} folded=${folded} onFold=${setFolded} />`}
+      <${DeckBar} deckTab=${deckTab} onDeckTab=${k => { setDeckTab(k); setItemIdx(null); setDrawer(false); setQuick(null); if (deckRef.current) deckRef.current.scrollLeft = 0; }} showTiers=${false}
         locked=${locked ? lockedText : null} />`
       : html`<main class=${cx('lo-body', narrowDetail && 'is-detail')}>
       <section class="lo-roster">

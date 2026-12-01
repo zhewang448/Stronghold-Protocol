@@ -125,9 +125,9 @@ test('teammate lookup: twenty-seat component fixture follows roster scrolling an
       root.style.cssText = 'position:fixed;inset:0;z-index:2000;background:#101713;';
       document.body.append(root);
       const events = [];
-      const fixture = { pub, events, watching: null, viewKey: 'own' };
+      const fixture = { pub, events, watching: null, viewKey: 'own', hoverExpand: false };
       const draw = () => render(html`<${TeamPanel} pub=${pub} myId="p_0" watching=${fixture.watching} viewKey=${fixture.viewKey} bubbles=${new Map()} onWatch=${() => {}}
-        layersDisabled=${pub.phase === 'UNITE'}
+        layersDisabled=${pub.phase === 'UNITE'} hoverExpand=${fixture.hoverExpand}
         onBond=${(id, owner) => events.push({ kind: 'bond', id, owner })}
         onOp=${(unit, player) => events.push({ kind: 'op', id: unit.id, owner: player.playerId })} />`, root);
       globalThis.__TEAM_LOOKUP__ = Object.assign(fixture, { draw });
@@ -135,8 +135,7 @@ test('teammate lookup: twenty-seat component fixture follows roster scrolling an
     }, pub);
     for (const [w, height] of [[1280, 720], [667, 375]]) {
       await c.page.setViewport({ width: w, height, deviceScaleFactor: 1 });
-      await c.page.waitForSelector('#team-layout-fixture .team__bonds-toggle');
-      if (await c.page.$eval('.team__bonds-toggle', el => el.getAttribute('aria-expanded') !== 'true')) await c.click('.team__bonds-toggle');
+      if (!await c.exists('.team__fly-window')) await c.click('.team__row[data-player-id="p_1"] .team__btn');
       await c.page.waitForSelector('.team__fly-window');
       await c.page.evaluate(() => { const list = document.querySelector('#team-layout-fixture .team__list'); list.scrollTop = list.scrollHeight; });
       await c.shot(`before-scroll-check-${w}`);
@@ -160,7 +159,8 @@ test('teammate lookup: twenty-seat component fixture follows roster scrolling an
         return Math.abs(band.getBoundingClientRect().left - left) < 1 && ops.scrollLeft === 0;
       });
       assert.ok(fixed); assert.ok(await noHorizontalOverflow(c));
-      assert.equal(await c.page.$$eval('.team__fly .bond__name', nodes => nodes.length), 0);
+      assert.ok(await c.page.$$eval('.team__fly .bond__name', nodes => nodes.some(node => node.textContent.trim())));
+      assert.ok(await c.exists('.team__fly-row[data-player-id="p_19"] .team__fly-band__zoom .icon'));
       assert.equal(await c.page.$$eval('.team__fly-cell', nodes => nodes.length), 40);
       await c.click('.team__fly-row[data-player-id="p_19"] .team__fly-opbtn');
       assert.equal(await c.page.evaluate(() => globalThis.__TEAM_LOOKUP__.events.at(-1)?.owner), 'p_19');
@@ -172,23 +172,28 @@ test('teammate lookup: twenty-seat component fixture follows roster scrolling an
     }
     await c.page.evaluate(() => { const fixture = globalThis.__TEAM_LOOKUP__; fixture.pub.phase = 'UNITE'; fixture.draw(); });
     await c.page.waitForFunction(() => !document.querySelector('.team__fly-window'));
-    await c.click('.team__bonds-toggle');
+    await c.page.$eval('#team-layout-fixture .team__list', list => { list.scrollTop = 0; });
+    await c.click('.team__row[data-player-id="p_1"] .team__btn');
     await c.page.waitForSelector('.team__fly-window');
     assert.ok(await c.page.$$eval('.team__fly-bonds .bond', nodes => nodes.length > 0 && nodes.every(el => el.classList.contains('is-frozen'))));
-    await c.page.focus('.team__bonds-toggle'); await c.page.keyboard.press('Escape');
+    await c.page.focus('.team__fly-cell'); await c.page.keyboard.press('Escape');
     await c.page.waitForFunction(() => !document.querySelector('.team__fly-window'));
     assert.equal(await c.exists('.team__fly-window'), false);
     await c.page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
     await c.page.evaluate(() => document.activeElement?.blur());
     await c.page.mouse.move(1270, 710);
-    await c.page.waitForFunction(() => getComputedStyle(document.querySelector('.team__bonds-toggle')).opacity === '0');
-    assert.equal(await c.page.$eval('.team__bonds-toggle', el => getComputedStyle(el, '::before').width), '12px');
+    assert.equal(await c.exists('.team__bonds-toggle'), false);
     await c.page.hover('.team__row[data-player-id="p_1"] .team__btn');
-    await c.page.waitForFunction(() => document.querySelector('.team__bonds-toggle')?.getAttribute('aria-expanded') === 'true');
+    await new Promise(resolve => setTimeout(resolve, 180));
+    assert.equal(await c.exists('.team__fly-window'), false);
+    await c.page.mouse.move(1270, 710);
+    await c.page.evaluate(() => { const fixture = globalThis.__TEAM_LOOKUP__; fixture.hoverExpand = true; fixture.draw(); });
+    await c.page.hover('.team__row[data-player-id="p_1"] .team__btn');
+    await c.page.waitForFunction(() => document.querySelector('.team__fly-window')?.getAttribute('aria-hidden') === 'false');
     await c.page.mouse.move(1270, 710);
     await c.page.waitForFunction(() => !document.querySelector('.team__fly-window'));
     await c.click('.team__row[data-player-id="p_1"] .team__btn');
-    await c.page.waitForFunction(() => document.querySelector('.team__bonds-toggle')?.getAttribute('aria-expanded') === 'true');
+    await c.page.waitForFunction(() => document.querySelector('.team__fly-window')?.getAttribute('aria-hidden') === 'false');
     await c.page.mouse.move(1270, 710);
     assert.ok(await c.exists('.team__fly-window'));
     await c.page.evaluate(() => { const fixture = globalThis.__TEAM_LOOKUP__; fixture.watching = 'n:p_1'; fixture.viewKey = 'other'; fixture.draw(); });
@@ -197,10 +202,10 @@ test('teammate lookup: twenty-seat component fixture follows roster scrolling an
     await c.click('.team__row[data-player-id="p_1"] .team__btn');
     await c.page.waitForFunction(() => document.querySelector('.team__fly-window')?.getAttribute('aria-hidden') === 'false');
     assert.equal(await c.page.$eval('.team__fly-window', el => getComputedStyle(el).animationName), 'team-fly-fade-in');
-    await c.click('.team__bonds-toggle');
-    await c.page.waitForFunction(() => document.querySelector('.team__bonds-toggle')?.getAttribute('aria-expanded') === 'false');
-    await c.click('.team__bonds-toggle');
-    await c.page.waitForFunction(() => document.querySelector('.team__bonds-toggle')?.getAttribute('aria-expanded') === 'true');
+    await c.page.focus('.team__fly-cell'); await c.page.keyboard.press('Escape');
+    await c.page.waitForFunction(() => document.querySelector('.team__fly-window')?.getAttribute('aria-hidden') !== 'false');
+    await c.click('.team__row[data-player-id="p_1"] .team__btn');
+    await c.page.waitForFunction(() => document.querySelector('.team__fly-window')?.getAttribute('aria-hidden') === 'false');
     await new Promise(resolve => setTimeout(resolve, 180));
     assert.ok(await c.page.$eval('.team__fly-window', el => !el.inert));
     assert.deepEqual(problemsOf([c]), []);

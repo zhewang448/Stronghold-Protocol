@@ -1954,6 +1954,7 @@ function MatchScreen() {
       if (act === 'escape') {
         if (L.emoteOpen) setEmoteOpen(false);
         else if (L.pen && !L.detail) togglePenRef.current(false);
+        else if (L.bondOpen?.from === 'strip' && L.detail?.fromBondStrip) setDetail(null);
         else if (L.bondOpen) setBondOpen(null);
         else if (L.detail) setDetail(null);
         else if (L.drawer) setDrawer(null);
@@ -2272,7 +2273,7 @@ function MatchScreen() {
       </div>
 
       <${TeamPanel} onBond=${(id, ownerId) => openBond(id, ownerId, 'team')} pub=${pub} myId=${myId} watching=${watchingNow} bubbles=${bubbles} onWatch=${watchPlayer} cap=${gd.config?.lpCapPerRound ?? 10} uniteLocal=${uniteLocal}
-        onOp=${openTeamOperator} bondsForPlayer=${bondsForPlayer}
+        onOp=${openTeamOperator} bondsForPlayer=${bondsForPlayer} hoverExpand=${playerSettings.teamFlyoutHover}
         layersDisabled=${layersDisabled}
         viewKey=${`${field?.fieldId || ''}:${strip.ownerId || ''}`}
         spMarks=${sp ? spMarks(sp, { solo }) : null}
@@ -2370,10 +2371,10 @@ function MatchScreen() {
         place=${bpPlace} over=${!!resolved && bpPlace === dSide}
         onClose=${() => setBondOpen(null)} onMember=${(id, items, standInFor, diy) => {
           if (bondOpen?.from === 'info') { setBondOpen(null); setDrawer(null); }
-          setDetail({ kind: 'chess', id, owner: bondPop.ownerId, items: items || null, standInFor: standInFor || null, diy: diy || null });
+          setDetail({ kind: 'chess', id, owner: bondPop.ownerId, items: items || null, standInFor: standInFor || null, diy: diy || null, fromBondStrip: popupFrom === 'strip' });
         }} />` : null}
 
-      ${resolved ? html`<${DetailPanel} detail=${resolved} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }}
+      ${resolved ? html`<${DetailPanel} detail=${resolved} aboveBondPopup=${popupFrom === 'strip' && detail?.fromBondStrip} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }}
         bonds=${detailBonds} offBonds=${offBonds} loadout=${detailLoadout} ops=${priv?.ops ?? null} side=${dSide} shopOpen=${shopOpen} live=${liveStats} bondTimers=${bondTimers} voice=${true}
         morphMode=${morphMode} unequipAllowed=${unequipAllow}
         onUnequip=${editable && unequipAllow ? (itemUid) => actions.unequip(itemUid) : null}

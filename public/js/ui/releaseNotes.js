@@ -8,8 +8,8 @@ export function createReleaseDialog(title, label = title) {
     style.id = 'release-dialog-styles';
     style.textContent = `
       .release-notes {
-        --release-accent: var(--mint-500, #4ed8af);
-        --release-line: var(--line-2, #3e4b45);
+        --release-accent: var(--home-dialog-accent, var(--mint-500, #4ed8af));
+        --release-line: color-mix(in srgb, var(--release-accent) 30%, var(--line-2, #3e4b45));
         --release-space: clamp(8px, .2rem, 20px);
         --release-edge: max(8px, .3rem);
         box-sizing: border-box; color-scheme: dark;
@@ -78,7 +78,7 @@ export function createReleaseDialog(title, label = title) {
       }
       .release-notes__button:hover { border-color: var(--release-accent); }
       .release-notes__button--primary { background: var(--release-accent); color: var(--text-on-mint, #06110d); border-color: var(--release-accent); font-weight: 600; }
-      .release-notes__button--primary:hover { background: var(--mint-400, #59f4ca); }
+      .release-notes__button--primary:hover { background: color-mix(in srgb, var(--release-accent) 85%, white); }
       .release-notes__button:focus-visible { outline: 2px solid var(--release-accent); outline-offset: 3px; }
       .release-notes__button:active { transform: translateY(1px); }
       .release-notes ::selection { color: var(--text-on-mint, #06110d); background: var(--release-accent); }

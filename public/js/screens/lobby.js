@@ -1,4 +1,3 @@
-import { RegulationBackdrop } from '../ui/regulationBackdrop.js';
 import { VersionSwitch } from '../ui/versionPicker.js';
 import { EntryFilmButton } from '../ui/entryFilmButton.js';
 import { lobbyVersion, versionLabel, shownVersion, offeredDifficulties, soloTimedOf, setLobbyVersion, fallbackDifficulty, serverDefaultVersion, ladderModes, ladderPick, seasonOf, DEFAULT_VERSION, versionContentStatus } from '../versions.js';
@@ -9,13 +8,11 @@ import { MatchmakingCount } from '../ui/matchmaking.js';
 import { Emblem } from './title.js';
 import { ThemeCompanion } from '../ui/themeCompanion.js';
 import { useHubBackdrop, HubBackdrop, HubRadar, BackdropSettings, BackdropGlyph, backdropTheme } from '../ui/hubBackdrop.js';
-// Lobby screen — a hub (owner's request, 2026-10-13): an original backdrop (ui/hubBackdrop.js: generated night scenes or
-// the player's own picture) with the game's dot-matrix emblem in the middle, a left column (密钥加入 · tips), a right
-// column (S.W.E.E.P.报告 (screens/sweep.js) · 干员调配 · local data tools) and three main entries at the bottom right:
-// 独立模拟 / 同盟模拟 / 同盟大厅. Announcements and release history sit beside achievements, below them on small screens.
+// The lobby draws the season's backdrop or the player's selection. Announcements and release history
+// sit with achievements; S.W.E.E.P.报告, 调配 and local data tools remain on the right.
 // 独立模拟 / 无限火力 open their difficulty picker; 同盟模拟 goes through 选择同盟方式 → difficulty picker → room.
 // The existing start sheet also holds the mode settings (无限火力's variant, private room,
-// create), 搜寻队友 opens the shared directory and queue. The 密钥加入 dialog joins with a 同盟密钥 (recent codes remembered) —
+// create). The shared directory and queue sit under 同盟模拟. The 密钥加入 dialog joins with a 同盟密钥 (recent codes remembered) —
 // as a player (加入同盟) or in one of its MAX_SPECTATORS spectator seats (观战: room.spectate, also while its match
 // runs; community report #26). The server is picked on the title screen.
 
@@ -33,7 +30,7 @@ import { ResumeMatchButton } from '../ui/resumeMatch.js';
 import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, ROOM_CODE_LEN, MAX_SEATS, MAX_SPECTATORS, modeIdFor, ERR, ERR_TEXT } from '../../../shared/constants.js';
 import { RANDOM_MODE } from '../../../shared/randomMode.js';
-import { html, confirmDialog, useDialogFocus, Button, Icon, MicroLabel, Modal, Panel, TextField, PingPill, AvatarFrame, Tooltip, Spinner, DifficultyIcon, doctorNo } from '../ui/components.js';
+import { html, confirmDialog, useDialogFocus, Button, Icon, MicroLabel, Modal, Panel, TextField, PingPill, AvatarFrame, Spinner, DifficultyIcon, doctorNo } from '../ui/components.js';
 
 import { toast, toastError } from '../ui/toasts.js';
 import { GuideButton, openGuide } from '../ui/guide.js';
@@ -43,7 +40,7 @@ import { openRecovery } from '../ui/domainRecovery.js';
 import { AchievementEntry, AchievementPanel } from '../ui/achievements.js';
 import { FriendsTile } from '../ui/friends.js';
 
-import { SettingsButton, useSettings } from '../ui/settings.js';
+import { SettingsButton, SettingsModal, useSettings } from '../ui/settings.js';
 import { AnnouncementButton } from '../ui/announcement.js';
 import { ReleaseHistoryButton } from '../ui/releaseHistory.js';
 import { PwaInstallButton, fullscreen, useMediaQuery, SHORT_SCREEN_QUERY } from '../ui/device.js';
@@ -55,6 +52,7 @@ import { RegModeGlyph, RegCrosshair, ModeChoiceIcon, RegHolo, RegSimSwitch, RegS
 import { scriptOf } from '../../../shared/i18nPacks.js';
 import { ProtocolScene } from '../ui/protocolScene.js';
 import { uiUrl } from '../ui/assetUrls.js';
+import { Img, Sprite } from '../ui/gameComponents.js';
 import { REGULATION, REGULATION_ART } from '../ui/regulationBackdrop.js';
 import { RadarScene, CreateArt, JoinArt } from '../ui/matchFlow.js';
 import { useLeave } from '../ui/transitions.js';
@@ -506,13 +504,11 @@ export const SIM_KIND_PREF = 'lobby.simKind';
  * 规程's entries at the bottom right after the official lobby (owner recording 2026-11-30, video 1 0:00 and 2:58–3:00),
  * outside 设置「经典界面」: the 个人模拟 | 联合模拟 switch (remembered in this browser, SIM_KIND_PREF) above the slabs —
  * 个人模拟: 极速模拟 (the picker with its one row) and 独立模拟 (the picker at the remembered 规程等级); 联合模拟: 同盟模拟
- * alone (选择同盟方式), the bright slab in the right-hand place. The official 搜寻队友 beside it is left out — the owner's
- * decision of 2026-11-30, as this remake has no player search (§37.402); the slot it leaves stays empty, so 同盟模拟
- * stands under the switch where the recording's bright slab stands. `onOpen` gets 'fast' | 'solo' | 'ally'.
+ * (选择同盟方式), the bright slab on the right, and the fork's public directory in the darker slot beside it.
  * ui/regulationLobby.js draws the switch and the slabs.
- * @param {{ sim: 'solo' | 'coop', onSim: (v: 'solo' | 'coop') => void, onOpen: (k: string) => void }} props
+ * @param {{ sim: 'solo' | 'coop', onSim: (v: 'solo' | 'coop') => void, onOpen: (k: string) => void, onDirectory?: () => void }} props
  */
-export function RegulationEntries({ sim, onSim, onOpen }) {
+export function RegulationEntries({ sim, onSim, onOpen, onDirectory }) {
   const solo = sim === 'solo';
   // (an alphabetic script sets the slabs' names smaller: 「Simulation」 is ~5.5em, the slab's name keeps ~4.3em)
   return html`<section class="hub-entries--reg" aria-label=${t('模拟方式')} data-sim=${sim} data-script=${scriptOf(t('卫戍协议'))}>
@@ -521,17 +517,50 @@ export function RegulationEntries({ sim, onSim, onOpen }) {
       ${solo ? [
         html`<${RegSlab} key="fast" kind="fast" name=${t('极速模拟')} onClick=${() => onOpen('fast')} />`,
         html`<${RegSlab} key="solo" kind="solo" name=${t('独立模拟')} primary=${true} mode="solo" onClick=${() => onOpen('solo')} />`,
-      ] : html`<${RegSlab} kind="ally" name=${t('同盟模拟')} primary=${true} mode="coop" onClick=${() => onOpen('ally')} />`}
+      ] : [
+        onDirectory ? html`<${RegSlab} key="directory" kind="directory" name=${t('联机大厅')} testId="public-room-lobby"
+          title=${t('浏览公开房间，加入或观战')} onClick=${onDirectory} />` : null,
+        html`<${RegSlab} key="ally" kind="ally" name=${t('同盟模拟')} primary=${true} mode="coop" onClick=${() => onOpen('ally')} />`,
+      ]}
     </div>
   </section>`;
 }
 
 function HubTile({ icon, label, en, onClick, children, class: cls = '', testId }) {
   return html`<button type="button" class=${`hub-tile ${cls}`} data-testid=${testId} onClick=${onClick}>
-    <span class="hub-tile__icon"><${Icon} name=${icon} /></span>
+    <span class="hub-tile__icon" aria-hidden="true"><${Icon} name=${icon} /></span>
     <span class="hub-tile__text"><span class="hub-tile__label">${label}</span><span class="hub-tile__en">${en}</span></span>
     ${children}
   </button>`;
+}
+
+function LobbyTitle({ bg, season, version }) {
+  useData('local', 'assets');
+  const regulation = season === REGULATION;
+  const alphabetic = scriptOf(t('卫戍协议')) === 'alphabetic';
+  const chinese = /^zh/i.test(document.documentElement.lang || 'zh');
+  const logo = regulation ? localAsset(REGULATION_ART, 'entry_anim_season_logo') || localAsset(REGULATION_ART, 'entry_anim_season_logo_2') : null;
+  const word = regulation ? localAsset(REGULATION_ART, 'entry_anim_season_logo_text_2') : null;
+  const lockup = regulation && chinese ? localAsset(REGULATION_ART, 'common_title') : null;
+  const emblem = regulation
+    ? html`<${Img} src=${logo} class="hub-center__logo hub-center__fist" fallback=${html`<${Emblem} />`} />`
+    : html`<${Sprite} k="entry/season_logo" class="hub-center__logo" fallback=${html`<${Emblem} />`} />`;
+  const wordmark = regulation
+    ? html`<${Img} src=${word} class="hub-reg__word" fallback=${html`<div class="hub-reg__wordtext" lang="ru" aria-hidden="true">РЕГЛАМЕНТ</div>`} />`
+    : alphabetic ? null : html`<div class="hub-center__en">STRONGHOLD PROTOCOL <b>ALLIANCE</b></div>`;
+  const regTitle = html`<span class="hub-reg__brk">[</span>${t('卫戍协议·规程')}<span class="hub-reg__brk">]</span>`;
+  const title = regulation
+    ? html`<h1 class=${lockup ? 'hub-reg__lockup' : 'hub-center__title hub-reg__title'}>
+        <${Img} src=${lockup} alt=${t('卫戍协议·规程')} fallback=${html`<span class="hub-reg__title">${regTitle}</span>`} />
+      </h1>`
+    : html`<h1 class=${'hub-center__title' + (alphabetic ? ' hub-center__title--latin' : '')}>${t('卫戍协议')}<span>${alphabetic ? ': ' : '：'}</span><em>${t('盟约')}</em></h1>`;
+  return html`<div class=${'hub-center' + (regulation ? ' hub-center--reg' : '')}>
+    <div class="hub-center__mark"><${ThemeCompanion} fallback=${[html`<${HubRadar} bg=${bg} />`, emblem]} /></div>
+    ${wordmark}
+    ${title}
+    <div class="hub-center__version" data-testid="hub-version">${versionLabel(version)}</div>
+    <${EntryFilmButton} version=${version} class="hub-entry-film" />
+  </div>`;
 }
 
 /** Shared frame of the hub's two dialogs (the start sheet, 密钥加入). */
@@ -729,7 +758,7 @@ ${timedSolo ? html`<label class="proto-unlimited" data-testid="solo-unlimited"><
           ${roomMode !== 'solo' ? html`<div class="proto-opts">
             ${roomMode !== 'solo' && CAN_PRIVATE ? html`<label class="proto-private" title=${t('不在公开大厅显示，仅通过房间码或邀请加入')}>
               <input type="checkbox" checked=${privateRoom} disabled=${hostControls.private === false} onChange=${(e) => onPrivate(e.currentTarget.checked)} /><span>${t('私密房间')}</span></label>` : null}
-            ${roomMode === 'coop' && CAN_LIST ? html`<${Button} variant="secondary" size="md" icon="search" onClick=${onBrowse}>${t('同盟大厅')}<//>` : null}
+            ${roomMode === 'coop' && CAN_LIST ? html`<${Button} variant="secondary" size="md" icon="search" onClick=${onBrowse}>${t('联机大厅')}<//>` : null}
           </div>` : null}
           <p class="proto-hint">${hint}${Object.values(hostControls).some(allowed => allowed === false) ? html`<br />${t('主机未允许房主修改此项房间配置')}` : null}</p>
           <button type="button" class="proto-start" disabled=${!online || maint?.active || !!busy} onClick=${onCreate}>
@@ -886,7 +915,7 @@ export function RegulationProtocol({ roomMode, difficulty, onDifficulty, onClose
             <span>${t('测试房间')}</span>
           </label>` : null}
           ${onPrivate ? html`<label class="proto-private"><input type="checkbox" checked=${privateRoom} onChange=${e => onPrivate(e.currentTarget.checked)} />${t('私密房间')}</label>` : null}
-          ${onBrowse ? html`<${Button} variant="secondary" size="sm" onClick=${onBrowse}>${t('同盟大厅')}<//>` : null}
+          ${onBrowse ? html`<${Button} variant="secondary" size="sm" onClick=${onBrowse}>${t('联机大厅')}<//>` : null}
           <p class="proto-hint rp-bar__note">${online ? (hint ?? '') : html`<${Spinner} size="sm" label="CONNECTING" /> ${t('正在连接服务器…')}`}</p>
           <button type="button" class="proto-start rp-start" disabled=${!online || !!busy || loading || failed || disabled || !sel} aria-busy=${busy === 'create' ? 'true' : 'false'}
               onClick=${onCreate} style=${goArt ? `--rp-go-art:url("${goArt}")` : undefined}>
@@ -904,10 +933,17 @@ export function RegulationProtocol({ roomMode, difficulty, onDifficulty, onClose
  * key field, 观战, recent keys) at the right, 搜寻队友 (the shared alliance directory) between them, 入门协议 (玩法说明)
  * at the bottom left. Esc or ‹ returns to the hub.
  */
-export function AllianceSelect({ customCode, onCustomCode, customCodeOk, onClose, code, onCode, codeOk, recent, online, maint, busy, onCreate, onJoin, onSpectate, onSearch, difficulty }) {
+export function AllianceSelect({ customCode, onCustomCode, customCodeOk, onClose, code, onCode, codeOk, recent, online, maint, busy, onCreate, onJoin, onSpectate, onSearch, focusDirectory, difficulty, lanNote }) {
   const [leaving, leave] = useLeave(onClose);
   const pageRef = useRef(null);
+  const directoryButton = useRef(null);
   useDialogFocus(true, pageRef, leave);
+  useLayoutEffect(() => {
+    if (!focusDirectory) return undefined;
+    // Wait for the directory's focus trap to finish restoring its now-unmounted trigger.
+    const frame = requestAnimationFrame(() => directoryButton.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [focusDirectory]);
   useEffect(() => {
     document.body.classList.add('hub-dialog-open');
     return () => { document.body.classList.remove('hub-dialog-open'); };
@@ -938,9 +974,13 @@ export function AllianceSelect({ customCode, onCustomCode, customCodeOk, onClose
             ${busy === 'create' ? html`<${Spinner} size="sm" />` : html`<small>${t('难度：{name}（可在同盟内更改）', { name: t(DIFFICULTY_NAMES[difficulty]) })}</small>`}</span>
         </button>
         </div>
-        <div class="ally-links">
-          ${CAN_QUEUE ? html`<button type="button" class="ally-pill" data-testid="matchmaking-open" onClick=${onSearch}><${Icon} name="search" />${t('搜寻队友')}</button>` : null}
-        </div>
+        ${onSearch ? html`<div class="ally-links">
+          <button ref=${directoryButton} type="button" class="ally-pill" data-testid="public-room-lobby"
+            title=${CAN_LIST ? t('浏览公开房间，加入或观战') : undefined} onClick=${onSearch}>
+            <${Icon} name="search" />${CAN_LIST ? t('联机大厅') : t('搜寻队友')}
+          </button>
+        </div>` : null}
+        ${lanNote ? html`<p class="t-dim" role="status">${lanNote}</p>` : null}
         <div class="ally-card ally-card--join">
           <span class="ally-card__art"><${JoinArt} /></span>
           <label class="ally-key"><${Icon} name="search" />
@@ -995,11 +1035,11 @@ export function MatchmakingModal({ open, onClose, onJoin, onSpectate, directory,
 
   return html`<div class="modal mm-modal" role="presentation"
       onMouseDown=${(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
-    <div ref=${boxRef} class="modal__box mm-modal__box brackets" role="dialog" aria-modal="true" aria-label=${t('同盟大厅')} tabindex="-1">
+    <div ref=${boxRef} class="modal__box mm-modal__box brackets" role="dialog" aria-modal="true" aria-label=${t('联机大厅')} tabindex="-1">
       <div class="modal__stripe" aria-hidden="true"></div>
       <header class="modal__head mm-modal__head">
         <div class="mm-modal__title-row">
-          <h2 class="modal__title mm-modal__title">${t('同盟大厅')}</h2>
+          <h2 class="modal__title mm-modal__title">${t('联机大厅')}</h2>
           <button type="button" class="mm-modal__close" onClick=${onClose} aria-label=${t('关闭')}>
             <${Icon} name="close" />
           </button>
@@ -1145,9 +1185,13 @@ export function LobbyScreen() {
   const mm = useStore((s) => s.matchmaking, shallowEqual);
   const maint = useStore((s) => s.maintenance, shallowEqual);
   const [modalOpen, setModalOpen] = useState(() => new URLSearchParams(location.search).has('modal'));
+  const directoryReturn = useRef(false);
+  const focusDirectory = useRef(false);
   const directory = useRoomDirectory(online, modalOpen ? 4000 : 10000);
   const bg = useHubBackdrop();
   const [bgOpen, setBgOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [personalToolsOpen, setPersonalToolsOpen] = useState(false);
   // The Android shell can ask the local network who hosts a key, so a guest never types an address: the code is enough.
   const nativeShell = globalThis.AndroidNative?.isNativeApp?.() ? globalThis.AndroidNative : null;
   const [lanRoom, setLanRoom] = useState(null);
@@ -1243,6 +1287,7 @@ export function LobbyScreen() {
       return;
     }
     prepareCreation();
+    focusDirectory.current = false;
     setSheetChained(true); setAllyOpen(false); setSheetOpen(true);
   };
   const closeProtocol = () => {
@@ -1309,7 +1354,6 @@ export function LobbyScreen() {
   }, [sheetOpen]);
   const [allyOpen, setAllyOpen] = useState(false);            // 选择同盟方式
   const [sheetChained, setSheetChained] = useState(false);    // opened from 选择同盟方式: no darkening of the hub between
-  const [joinOpen, setJoinOpen] = useState(false);
   const [achOpen, setAchOpen] = useState(false);              // 成就统计 (ui/achievements.js)
   // 同盟模拟 → 选择同盟方式; 独立模拟 / 无限火力 → 选择模拟协议
   const prepareCreation = () => {
@@ -1319,8 +1363,33 @@ export function LobbyScreen() {
     }
     if (roomCreation?.hostControls?.difficulty === false) setDifficulty(roomCreation.defaults.difficulty);
   };
-  const openMode = (m, intent = null) => { setRegIntent(intent); modeTrigger.current = official && m !== 'firepower' ? `.reg-slabs [data-slab="${intent || 'ally'}"]` : m === 'solo' ? '.hub-entries__row .hub-entry-wrap:first-child .hub-entry' : '.hub-entries__row .hub-entry-wrap:nth-child(2) .hub-entry'; pickMode(m); prepareCreation(); if (m === 'coop') { setSheetChained(false); setAllyOpen(true); } else { setSheetChained(false); setSheetOpen(true); } };
-  const openSearch = () => { setSheetOpen(false); setSheetChained(false); setAllyOpen(false); setModalOpen(true); };
+  const openMode = (mode, intent = null) => {
+    setRegIntent(intent);
+    modeTrigger.current = official && mode !== 'firepower'
+      ? `.reg-slabs [data-slab="${intent || 'ally'}"]`
+      : mode === 'solo' ? '.hub-entries__row .hub-entry-wrap:first-child .hub-entry' : '.hub-entries__row .hub-entry-wrap:nth-child(2) .hub-entry';
+    pickMode(mode);
+    prepareCreation();
+    focusDirectory.current = false;
+    setSheetChained(false);
+    if (mode === 'coop') setAllyOpen(true);
+    else setSheetOpen(true);
+  };
+  const openSearch = () => {
+    directoryReturn.current = allyOpen;
+    setSheetOpen(false);
+    setSheetChained(false);
+    setAllyOpen(false);
+    setModalOpen(true);
+  };
+  const closeSearch = () => {
+    if (directoryReturn.current && !isSearching) {
+      focusDirectory.current = true;
+      setAllyOpen(true);
+    }
+    directoryReturn.current = false;
+    setModalOpen(false);
+  };
   const modeCard = MODE_CARDS.find((c) => c.id === simulation) || MODE_CARDS[0];
 
   if (sheetOpen && official && !randomMode) return html`<${ProtocolSelect} official=${true} roomMode=${roomMode} difficulty=${difficulty} ladder=${ladder} modeId=${shownMode}
@@ -1337,8 +1406,7 @@ export function LobbyScreen() {
       privateRoom=${privateRoom} onPrivate=${setPrivateRoom} online=${online} maint=${maint} busy=${busy} isSearching=${isSearching}
       onCreate=${sheetChained && roomMode === 'coop' ? createCoop : create} onBrowse=${openSearch} chained=${sheetChained} ladder=${ladder} modeId=${shownMode} onMode=${pickLadderMode} season=${season} />`;
   return html`<div class="screen lobby-screen lobby-hub" data-hub-theme=${backdropTheme(bg)} data-season=${season} data-extras=${extras ? '1' : undefined} data-covered=${sweepOpen ? 'sweep' : undefined}>
-    <${HubBackdrop} bg=${bg} />
-    ${season === 'act3autochess' && bg.pref.theme === 'night' ? html`<${RegulationBackdrop} />` : null}
+    <${HubBackdrop} bg=${bg} season=${season} />
     <header class="topbar hub-topbar">
       <div class="topbar__left">
         <${Button} variant="ghost" size="sm" icon="chevronLeft" onClick=${backToTitle} title=${t('返回标题')}>${t('返回')}<//>
@@ -1347,7 +1415,7 @@ export function LobbyScreen() {
         <div class="topbar__tools">
           <${VersionSwitch} />
           <${NoticesButton} />
-          <${SettingsButton} class="lobby-settings" variant="secondary" square=${true} />
+          <${SettingsButton} class="lobby-settings" variant="secondary" square=${true} onOpen=${() => setSettingsOpen(true)} />
           <${GuideButton} class="lobby-guide" variant="secondary" square=${true} />
           <${Button} variant="secondary" size="sm" square=${true} class="hub-bg-btn" onClick=${() => setBgOpen(true)}
             title=${t('背景与音乐')} aria-label=${t('背景与音乐')}><${BackdropGlyph} /><//>
@@ -1365,25 +1433,16 @@ export function LobbyScreen() {
     </header>
 
     <main class="hub-stage">
-      <div class="hub-center">
-        <div class="hub-center__mark"><${ThemeCompanion} fallback=${html`<${HubRadar} bg=${bg} /><${Emblem} />`} /></div>
-        <div class="hub-center__en">STRONGHOLD PROTOCOL <b>${season === 'act3autochess' ? 'REGULATION' : 'ALLIANCE'}</b></div>
-        <h1 class="hub-center__title">${season === 'act3autochess' ? t('卫戍协议·规程') : t('卫戍协议：盟约')}</h1>
-        <div class="hub-center__version" data-testid="hub-version">${versionLabel(selectedVersion)}</div>
-        <${EntryFilmButton} version=${selectedVersion} class="hub-entry-film" />
-      </div>
+      <${LobbyTitle} bg=${bg} season=${season} version=${selectedVersion} />
 
       <aside class="hub-side">
-        <div class="hub-ach-group">
-          <${AchievementEntry} key=${achOpen ? 'open' : 'shut'} onOpen=${() => setAchOpen(true)} />
-          <div class="hub-ach-news">
-            <${AnnouncementButton} class="hub-news-btn lobby-notice" />
-            <${ReleaseHistoryButton} class="hub-news-btn lobby-updates" variant="secondary" />
-          </div>
-        </div>
-        ${extras && !shortScreen ? official ? html`<${ProtocolDbPlate} onOpen=${() => setDbOpen(true)} />`
+        <${AchievementEntry} key=${achOpen ? 'open' : 'shut'} onOpen=${() => setAchOpen(true)} />
+        ${extras ? shortScreen ? html`<${ProtocolDbPlate} compact=${true} look=${official ? 'regulation' : 'covenant'} onOpen=${() => setDbOpen(true)} />` : official ? html`<${ProtocolDbPlate} onOpen=${() => setDbOpen(true)} />`
           : html`<${HubTile} class="hub-tile--db" testId="db-tile" icon="book" label=${t('协议数据库')} en="PROTOCOL DATABASE" onClick=${() => setDbOpen(true)} />` : null}
-        <${HubTile} icon="key" label=${t('密钥加入')} en="JOIN WITH KEY" onClick=${() => setJoinOpen(true)} />
+        <div class="hub-ach-news">
+          <${AnnouncementButton} class="hub-news-btn lobby-notice" />
+          <${ReleaseHistoryButton} class="hub-news-btn lobby-updates" variant="secondary" />
+        </div>
         <${FriendsTile} />
 
         <${TipsPanel} />
@@ -1393,15 +1452,12 @@ export function LobbyScreen() {
         <div class="hub-right__plates">
           <${SweepPlate} onClick=${() => setSweepOpen(true)} />
           <${LoadoutButton} from="lobby" size="lg" class="hub-plate hub-plate--loadout lobby-loadout" label=${official ? t('物资调配处') : t('干员调配')} />
-          ${extras && shortScreen ? html`<${ProtocolDbPlate} compact=${true} look=${official ? 'regulation' : 'covenant'} onOpen=${() => setDbOpen(true)} />` : null}
-          <${HubTile} icon="chart" label=${t('作战试算')} en="BATTLE TRAINING" onClick=${() => { location.href = `/training/?version=${encodeURIComponent(lobbyVersion(store.get()))}`; }} />
+          <div class="hub-right__actions">
+            <${HubTile} icon="chart" label=${t('作战试算')} en="BATTLE TRAINING" testId="hub-training" onClick=${() => { location.href = `/training/?version=${encodeURIComponent(lobbyVersion(store.get()))}`; }} />
+            <${HubTile} icon="user" label=${t('个人数据')} en="PERSONAL DATA" testId="hub-personal-data" onClick=${() => setPersonalToolsOpen(true)} />
+          </div>
         </div>
-        <div class="hub-personal-tools" role="group" aria-label=${t('个人数据与统计')}>
-        <${HubTile} icon="chart" label=${t('统计数据')} en="LOCAL RECORDS" onClick=${openStats} />
-        <${HubTile} icon="download" label=${t('导出 / 导入个人数据')} en="PERSONAL DATA" onClick=${openPersonalData} />
-        <${HubTile} icon="refresh" label=${t('找回数据')} en="RECOVER DATA" onClick=${openRecovery} />
         <${PersonalDataReminder} />
-        </div>
       </aside>
 
       <section class="hub-entries" aria-label=${t('模拟方式')}>
@@ -1413,11 +1469,11 @@ export function LobbyScreen() {
         </label>` : null}
         ${official ? html`<${RegulationEntries} sim=${simKind}
           onSim=${v => { setSimKind(v); savePref(SIM_KIND_PREF, v); }}
-          onOpen=${kind => kind === 'ally' ? openMode('coop') : openMode('solo', kind)} />` : null}
+          onOpen=${kind => kind === 'ally' ? openMode('coop') : openMode('solo', kind)}
+          onDirectory=${CAN_LIST || CAN_QUEUE ? openSearch : undefined} />` : null}
         <div class="hub-entries__row">
           ${!official ? html`<${HubEntry} group=${{ icon: 'user', label: t('独立模拟') }} name=${t('独立模拟')} en="SOLO" icon="user" onClick=${() => openMode('solo')} />
           <${HubEntry} group=${{ icon: 'users', label: t('同盟模拟') }} name=${t('同盟模拟')} en="ALLIANCE" icon="users" count=${matchmakingCounts?.total} onClick=${() => openMode('coop')} />` : null}
-          ${CAN_LIST ? html`<${HubEntry} group=${{ icon: 'users', label: t('同盟大厅') }} name=${t('同盟大厅')} en="ALLIANCE LOBBY" icon="users" testId="public-room-lobby" title=${t('浏览公开房间，加入或观战')} onClick=${() => setModalOpen(true)} />` : null}
           ${CAN_FIREPOWER ? html`<${HubEntry} name=${t('无限火力')} en="FIREPOWER" icon="dice" badge="1.1" tone="gold" onClick=${() => openMode('firepower')} />` : null}
         </div>
       </section>
@@ -1427,34 +1483,24 @@ export function LobbyScreen() {
 
     ${allyOpen ? html`<${AllianceSelect} customCode=${customCode} onCustomCode=${setCustomCode} customCodeOk=${customCodeOk} onClose=${() => setAllyOpen(false)} code=${code} onCode=${(v) => setCode(normalizeCode(v))} codeOk=${codeOk}
       recent=${recent} online=${online} maint=${maint} busy=${busy} difficulty=${difficulty}
-      onCreate=${openCoopCreate} onJoin=${() => join()} onSpectate=${() => spectate()} onSearch=${openSearch} />` : null}
-
-    <${HubDialog} open=${joinOpen} micro="JOIN WITH ALLIANCE KEY" title=${t('密钥加入')} onClose=${() => setJoinOpen(false)}>
-      <div class="join-row">
-        <${TextField} size="code" icon="key" value=${code} placeholder=${t('输入同盟密钥 / 粘贴邀请链接')}
-          transform=${normalizeCode} onInput=${(v) => setCode(normalizeCode(v))} onEnter=${() => join()} />
-      </div>
-      <div class="join-row hub-join__buttons">
-        <${Button} variant="amber" size="lg" icon="users" loading=${busy === 'join'} disabled=${!codeOk || !online} onClick=${() => join()}>${t('加入同盟')}<//>
-        <${Tooltip} text=${t('以观战者身份进入：不占博士席位，只能观看，模拟进行中也可进入')}>
-          <${Button} variant="secondary" size="lg" icon="eye" class="join-spectate" loading=${busy === 'spectate'} disabled=${!codeOk || !online} onClick=${spectate}>${t('观战')}<//>
-        <//>
-      </div>
-      ${lanNote && nativeShell ? html`<p class="t-dim">${lanNote}</p>` : null}
-      <div class="join-foot">
-        ${recent.length ? html`<span class="t-lo">${t('最近的同盟')}</span>
-          ${recent.map((c) => html`<button key=${c} type="button" class="code-chip num" title=${t('填入密钥（不会直接加入）')}
-            onClick=${() => setCode(c)}>${c}</button>`)}`
-          : html`<span class="t-dim">${t('向同伴索取 {ROOM_CODE_LEN} 位同盟密钥，或直接打开邀请链接', { ROOM_CODE_LEN })}</span>`}
-      </div>
-    <//>
+      onCreate=${openCoopCreate} onJoin=${() => join()} onSpectate=${() => spectate()}
+      onSearch=${!official && (CAN_LIST || CAN_QUEUE) ? openSearch : undefined} focusDirectory=${focusDirectory.current} lanNote=${lanNote} />` : null}
 
     <${HubDialog} open=${bgOpen} micro="LOBBY MEDIA" title=${t('背景与音乐')} onClose=${() => setBgOpen(false)}>
-      <${BackdropSettings} bg=${bg} />
+      <${BackdropSettings} bg=${bg} season=${season} />
       <${LobbyMusicButton} embedded=${true} />
     <//>
 
-    <${MatchmakingModal} open=${modalOpen} onClose=${() => setModalOpen(false)} onJoin=${join} onSpectate=${spectate} directory=${directory} online=${online} busy=${busy} maint=${maint} mm=${mm} onQueue=${queueMatch} onCancel=${cancelMatch} />
+    <${SettingsModal} open=${settingsOpen} onClose=${() => setSettingsOpen(false)} />
+    <${HubDialog} open=${personalToolsOpen} micro="PERSONAL DATA" title=${t('个人数据')} onClose=${() => setPersonalToolsOpen(false)}>
+      <div class="hub-personal-tools">
+        <${HubTile} icon="chart" label=${t('统计数据')} en="LOCAL RECORDS" onClick=${() => { setPersonalToolsOpen(false); openStats(); }} />
+        <${HubTile} icon="download" label=${t('导出 / 导入个人数据')} en="PERSONAL DATA" onClick=${() => { setPersonalToolsOpen(false); openPersonalData(); }} />
+        <${HubTile} icon="refresh" label=${t('找回数据')} en="RECOVER DATA" onClick=${() => { setPersonalToolsOpen(false); openRecovery(); }} />
+      </div>
+    <//>
+
+    <${MatchmakingModal} open=${modalOpen} onClose=${closeSearch} onJoin=${join} onSpectate=${spectate} directory=${directory} online=${online} busy=${busy} maint=${maint} mm=${mm} onQueue=${queueMatch} onCancel=${cancelMatch} />
     ${achOpen ? html`<${AchievementPanel} me=${me} onClose=${() => setAchOpen(false)} />` : null}
 
     ${extras ? html`<${ThemeEntry} />` : null}
