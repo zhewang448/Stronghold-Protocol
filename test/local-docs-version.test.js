@@ -10,7 +10,7 @@ const DOCS = ['README.md', 'docs/HANDOFF.md', 'docs/LOCAL-DEV.md', 'docs/DEPLOY.
 test('README, HANDOFF, LOCAL-DEV and LOCAL-CHANGELOG name RELEASE_TAG as the current release', () => {
   const readme = read('README.md');
   assert.ok(readme.includes(`badge/version-${RELEASE_TAG.slice(1).replace(/-/g, '--')}-`), 'README badge');
-  assert.ok(readme.includes(`最新发布的扩展版为 **\`${RELEASE_TAG}\`**`), 'README 当前版本');
+  assert.ok(readme.includes(`当前源码对应扩展版 **\`${RELEASE_TAG}\`**`), 'README 当前版本');
   assert.ok(read('docs/HANDOFF.md').includes(`当前版本为 \`${RELEASE_TAG}\``), 'HANDOFF §2 当前版本');
   assert.ok(read('docs/LOCAL-DEV.md').includes(`当前版本为 \`${RELEASE_TAG}\``), 'LOCAL-DEV §1 当前版本');
   // Source integrations can precede the latest release without inventing a published extension tag.

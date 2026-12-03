@@ -11,7 +11,7 @@
 用户设置仍沿用原 key、稀疏保存和别名迁移；锁定只覆盖生效层。测试入口为 `test/client-preferences.test.js` 和
 启用 `SP_E2E=1` 的 `test/ui/client-preferences.e2e.test.js`。
 
-当前版本为 `v0.4.1-extended.1`，基础游戏 0.4.1、启动器 1.4.1。本轮跟进上游规程更新，调整联机大厅入口和盟约详情。 [发布记录](RELEASE-V0.4.1-EXTENDED.1.md)
+当前版本为 `v0.4.2-extended.1`，基础游戏 0.4.2，启动器 1.4.2。已跟进上游开发线第 95–96 轮，第三期下半为新玩家默认。 [发布记录](RELEASE-V0.4.2-EXTENDED.1.md)
 
 v0.3.3 整合候选及验证边界见 [整合说明](UPSTREAM-V0.3.3-INTEGRATION.md)。
 

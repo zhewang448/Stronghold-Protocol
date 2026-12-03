@@ -1,13 +1,13 @@
 # 卫戍协议：盟约 · Stronghold Protocol: Alliance
 
-![扩展版本](https://img.shields.io/badge/version-0.4.1--extended.1-blue)
-![上游基础版本](https://img.shields.io/badge/version-0.4.1-2ea44f)
+![扩展源码版本](https://img.shields.io/badge/version-0.4.2--extended.1-blue)
+![基础游戏版本](https://img.shields.io/badge/version-0.4.2-2ea44f)
 ![许可](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
 > **[打开项目展示页 · 本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/)**
 > 用真实界面图解，快速了解本库相对上游的小优化与扩展功能。
 
-当前源码基于上游 0.4.1，保留本库多人分组、独立库存、作战试算及主机管理扩展。
+本库 0.4.2 以正式上游 v0.4.1 为基线，跟进开发线第 95–96 轮，保留多人分组、独立库存、作战试算及主机管理扩展。
 
 在浏览器里招募干员、布置阵容，与朋友合作迎敌。本库是《明日方舟》「卫戍协议：盟约」的非商业同人扩展分支，支持独立模拟与默认 **1–4 人同盟模拟**，当前源码可选最多二十人，空位可由 AI 队友补齐。
 
@@ -17,13 +17,13 @@ A non-commercial fan remake of the Arknights mode *Stronghold Protocol: Alliance
 
 [本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/) · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [特色图鉴](docs/FORK-FEATURES.md) · [本库特色详解](#本库特色详解) · [和朋友一起玩](#和朋友一起玩) · [更新记录](docs/LOCAL-CHANGELOG.md) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
 
-> 最新发布的扩展版为 **`v0.4.1-extended.1`**，基础游戏 0.4.1。跟进上游规程更新，联机大厅移入「联合模拟」，盟约详情支持滚动。附启动器 1.4.1。 [发布说明](docs/RELEASE-V0.4.1-EXTENDED.1.md)
+> 当前源码对应扩展版 **`v0.4.2-extended.1`**，新增第三期下半和 Windows 启动器 1.4.2。已公开的下载以 [GitHub Releases](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) 为准。 [发布说明](docs/RELEASE-V0.4.2-EXTENDED.1.md)
 >
 > 非官方、非商业同人项目，与《明日方舟》官方无隶属或授权关系。游戏素材与数据的权利归原权利人；代码、素材及截图的许可边界见 [NOTICE.md](NOTICE.md)。
 
-## Windows 启动器 1.4.1
+## Windows 启动器 1.4.2
 
-1.1.0 及更早版本请从本次 Release 下载 StrongholdProtocolLauncher-v1.4.1-win-x64.zip，关闭旧启动器，解压替换 EXE 后重新打开。1.2.0 及以上可使用顶部「启动器更新」。1.4.1 新增下载代理选择，并可独立更新启动器；1.4.0 的动态立绘下载选择继续保留，默认关闭。关闭窗口不会停止后台游戏服务；已有实例在游戏控制台选择是否更新或补装动态素材。详见 [启动器说明](launcher/README.md)。
+宽窗口从左侧切换实例，窄窗口使用顶部下拉框。实例页显示开服进度、素材报告和可用端口建议，准备阶段可以取消启动。「设置」内可选下载代理。1.2.0 及以上可使用「启动器更新」，更早的版本可从 Release 下载 ZIP，关闭窗口后替换 EXE。已有实例通过游戏控制台更新或补装动态素材。详见 [启动器说明](launcher/README.md)。
 
 如果本项目帮到了你，欢迎点一下仓库右上角的 Star ⭐，也欢迎反馈问题，帮助这个非商业同人项目继续改进。
 
@@ -56,7 +56,7 @@ v0.3.3-extended.14 接入原上游 dev 的规程·序列Ⅰ和队友速查，并
 
 ## 开始运行
 
-Windows 服主从同版本 Release 下载 StrongholdProtocolLauncher-v1.4.1-win-x64.zip，解压后双击 StrongholdProtocolLauncher.exe。可新建空目录自动安装游戏和便携 Node.js，也可导入已有根目录；EXE 可放在实例目录外。启动器支持多实例、监听端口＋索引发现、回收站删除和安全控制，不提供文件搜索。
+Windows 服主从 Release 下载 `StrongholdProtocolLauncher-*-win-x64.zip`，解压后双击 `StrongholdProtocolLauncher.exe`。可新建空目录自动安装游戏和便携 Node.js，也可导入已有根目录。EXE 可放在实例目录外。
 
 **关闭启动器窗口后服务继续运行；停服请点击「停止服务器」。** 公网隧道另需 cloudflared。使用与构建见 [启动器说明](launcher/README.md)，原脚本继续可用。
 
@@ -64,12 +64,12 @@ Windows 服主从同版本 Release 下载 StrongholdProtocolLauncher-v1.4.1-win-
 
 ### 下载整合包
 
-**v0.4.1-extended.1 的基础安装由 lite 程序包和 common、local、fx 三组素材分包组成，动态立绘使用可选的 dynamic-art.zip。** 推荐用启动器自动组装。手动安装时合并四个基础 ZIP 的同名文件夹，需要动态立绘时再合并 dynamic ZIP。本版增量包仅支持从 `v0.4.0-extended.4` 直接升级。更早版本请在游戏控制台检查更新。支持增量链的控制台会查找可用路径。 [本库 Releases](https://github.com/zhewang448/Stronghold-Protocol/releases)
+**基础安装由 Lite 程序包和 common、local、fx 三组素材分包组成。** 推荐用启动器自动组装。手动安装时合并同版四个基础 ZIP 的同名文件夹，动态立绘按需合并 dynamic ZIP。第三期下半的 37 条新增音频需随素材分包或增量包获取，单独使用 Lite 并通过公开源下载素材可能仍缺音频。 [本库 Releases](https://github.com/zhewang448/Stronghold-Protocol/releases)
 
 | 附件 | 适合的情况 |
 | --- | --- |
 | `*-lite.zip` | 游戏代码与运行依赖。搭配三组基础素材分包组装新实例 |
-| `*-update.zip`、`*-update-index.json` | 控制台用于从 `v0.4.0-extended.4` 直接升级到 `v0.4.1-extended.1` 的增量包与索引 |
+| `*-update.zip`、`*-update-index.json` | 本版支持从 `v0.4.1-extended.1` 直接升级到 `v0.4.2-extended.1`。更早版本可由支持增量链的控制台查找可用路径 |
 | `*-common-art.zip`、`*-local-art.zip`、`*-fx-art.zip` | 签名素材分包，由支持分包的更新器和启动器按需下载 |
 | `*-dynamic-art.zip` | 可选动态动画包，默认不下载；可随时补装，取消选择不会删除已有素材 |
 | `*-art-index.json` | 启动器和更新器据此校验素材并匹配分包 |
@@ -444,6 +444,6 @@ npm run golden       # 确定性战斗与整局黄金结果
 
 代码以 **GPL-3.0-or-later** 发布，见 [LICENSE](LICENSE)。游戏素材与数据不适用代码许可证；版权、Spine 组合分发附加许可和第三方组件说明见 [NOTICE.md](NOTICE.md) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。本项目保持非商业使用，不接受广告、付费服务或其他变现功能。
 
-## 四版本默认开放（本地扩展）
+## 六个玩法版本（本地扩展）
 
-可从大厅选择第二期下半、第二期上半、第一期下半、第一期上半，默认选中第二期下半。已有同盟通过房主提案及真人一致投票切换。历史版保留规则推算提示，本地联动仅默认版提供；服主可用 `--versions act2autochess` 限制单版，或用 `--versions <id,id> --version-default <id>` 指定列表与默认项，详见 [部署配置](docs/DEPLOY.md#11-四版本开放与部署配置)。
+第一期至第三期各有上半和下半。第三期下半是新玩家默认，已有玩家保存的选择优先生效。已有同盟通过房主提案及真人一致投票切换。本地联动仅默认版提供。服主可用 `--versions act2autochess` 限制单版，或用 `--versions <id,id> --version-default <id>` 指定列表和默认项。 [部署配置](docs/DEPLOY.md#11-六版本开放与部署配置)
