@@ -17,7 +17,7 @@ A non-commercial fan remake of the Arknights mode *Stronghold Protocol: Alliance
 
 [本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/) · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [特色图鉴](docs/FORK-FEATURES.md) · [本库特色详解](#本库特色详解) · [和朋友一起玩](#和朋友一起玩) · [更新记录](docs/LOCAL-CHANGELOG.md) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
 
-> 最新发布的扩展版为 **`v0.4.0-extended.4`**，基础游戏 0.4.0。同步上游第 85–91 轮，修正规程盟约层数、整备区容纳规则与装备库存，更新观战名单、官方特效和可露希尔画布商店。附启动器 1.4.1。 [发布说明](docs/RELEASE-V0.4.0-EXTENDED.4.md)
+> 最新发布的扩展版为 **`v0.4.1-extended.1`**，基础游戏 0.4.1。跟进上游规程更新，联机大厅移入「联合模拟」，盟约详情支持滚动。附启动器 1.4.1。 [发布说明](docs/RELEASE-V0.4.1-EXTENDED.1.md)
 >
 > 非官方、非商业同人项目，与《明日方舟》官方无隶属或授权关系。游戏素材与数据的权利归原权利人；代码、素材及截图的许可边界见 [NOTICE.md](NOTICE.md)。
 
@@ -64,12 +64,12 @@ Windows 服主从同版本 Release 下载 StrongholdProtocolLauncher-v1.4.1-win-
 
 ### 下载整合包
 
-**v0.4.0-extended.4 的基础安装由 lite 程序包和 common、local、fx 三组素材分包组成，动态立绘使用可选的 dynamic-art.zip。** 推荐用启动器自动组装。手动安装时合并四个基础 ZIP 的同名文件夹，需要动态立绘时再合并 dynamic ZIP。本版增量包直接适用于 v0.4.0-extended.3。更早版本可在支持增量链的控制台升级，或用启动器重新安装。 [本库 Releases](https://github.com/zhewang448/Stronghold-Protocol/releases)
+**v0.4.1-extended.1 的基础安装由 lite 程序包和 common、local、fx 三组素材分包组成，动态立绘使用可选的 dynamic-art.zip。** 推荐用启动器自动组装。手动安装时合并四个基础 ZIP 的同名文件夹，需要动态立绘时再合并 dynamic ZIP。本版增量包仅支持从 `v0.4.0-extended.4` 直接升级。更早版本请在游戏控制台检查更新。支持增量链的控制台会查找可用路径。 [本库 Releases](https://github.com/zhewang448/Stronghold-Protocol/releases)
 
 | 附件 | 适合的情况 |
 | --- | --- |
 | `*-lite.zip` | 游戏代码与运行依赖。搭配三组基础素材分包组装新实例 |
-| `*-update.zip`、`*-update-index.json` | 控制台用于从 v0.4.0-extended.3 升级的增量包与索引 |
+| `*-update.zip`、`*-update-index.json` | 控制台用于从 `v0.4.0-extended.4` 直接升级到 `v0.4.1-extended.1` 的增量包与索引 |
 | `*-common-art.zip`、`*-local-art.zip`、`*-fx-art.zip` | 签名素材分包，由支持分包的更新器和启动器按需下载 |
 | `*-dynamic-art.zip` | 可选动态动画包，默认不下载；可随时补装，取消选择不会删除已有素材 |
 | `*-art-index.json` | 启动器和更新器据此校验素材并匹配分包 |
@@ -83,7 +83,7 @@ Windows 服主从同版本 Release 下载 StrongholdProtocolLauncher-v1.4.1-win-
 
 ### 升级
 
-从旧版首次升级到本版时，先停止服务器，解压新包到新目录，再把旧目录 `logs/` 中需要的记录和设置迁移过去。之后可在控制台更新；手动安装时有活动对局仍需确认结束。恢复文件绑定版本及规则指纹，升级后不保证可恢复，建议打完再升级。从 0.2.6 升级到 0.3.0 时需要补齐新增官方特效、语音与海报素材；完整包已包含，轻量包 / 源码安装后重新运行 `npm run setup`。详见[部署说明](docs/DEPLOY.md#本库拓展版控制台下载并安装)。
+已有实例优先通过游戏控制台检查更新。若旧版控制台不支持更新，可用启动器在新目录安装本版，或停服后手动解压到新目录，再迁移旧目录 `logs/` 中需要的记录和设置。手动安装前请先结束活动对局。恢复文件绑定版本及规则指纹，升级后不保证可恢复，建议打完再升级。从 0.2.6 升级到 0.3.0 时需要补齐新增官方特效、语音与海报素材；完整包已包含，轻量包 / 源码安装后重新运行 `npm run setup`。详见[部署说明](docs/DEPLOY.md#本库拓展版控制台下载并安装)。
 
 ### 从源码运行
 
