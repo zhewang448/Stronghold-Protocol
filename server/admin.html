@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>卫戍协议 · 主机控制台</title>
 <style>
-  :root { color-scheme: dark; --bg: #0c0f0e; --panel: #141816; --line: #2f3a35; --mint: #4ed8af; --text: #dfe6e2; --dim: #8a9a92; --warn: #f6a329; --red: #e85a4a; }
+  :root { color-scheme: dark; --radius-control: 7px; --radius-panel: 10px; --bg: #0c0f0e; --panel: #141816; --line: #2f3a35; --mint: #4ed8af; --text: #dfe6e2; --dim: #8a9a92; --warn: #f6a329; --red: #e85a4a; }
   .access-password { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 8px; }
   .access-password > label { display: block; margin: 12px 0; max-width: 420px; }
   .access-password > label[hidden] { display: none; }
   .access-password input { display: block; width: 100%; min-height: 44px; margin-top: 6px; }
-  .access-risk { width: min(100% - 32px, 540px); padding: 24px; border: 1px solid var(--warn); border-radius: 6px; background: var(--panel); color: var(--text); box-shadow: 0 16px 48px #0008; }
+  .access-risk { width: min(100% - 32px, 540px); padding: 24px; border: 1px solid var(--warn); border-radius: var(--radius-panel); background: var(--panel); color: var(--text); box-shadow: 0 16px 48px #0008; }
   .access-risk::backdrop { background: #000a; }
   .access-risk .row { justify-content: flex-end; margin-top: 24px; }
   .access-risk button { min-height: 44px; }
@@ -18,17 +18,25 @@
   #admin-access-settings .meta { color: #a0afa7; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.5 system-ui, "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); }
+  body { caret-color: transparent; overflow-x: clip; }
+  main:not([hidden]) { view-transition-name: admin-page; }
+  :root::view-transition-group(root) { animation: none; }
+  :root::view-transition-old(root), :root::view-transition-new(root) { animation: none; }
+  ::view-transition-group(admin-page) { animation-duration: 300ms; }
+  ::view-transition-old(admin-page) { animation: admin-page-out 300ms ease-in-out both; }
+  ::view-transition-new(admin-page) { animation: admin-page-in 300ms ease-in-out both; }
+  @keyframes admin-page-out { to { transform: translateX(calc(-12% * var(--admin-direction, 1))); opacity: 0; } }
+  @keyframes admin-page-in { from { transform: translateX(calc(12% * var(--admin-direction, 1))); opacity: .35; } }
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+  }
+  :is(input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]) { caret-color: auto; }
   header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
   h1 { margin: 0; font-size: 18px; color: var(--mint); }
   h2 { margin: 0; font-size: 16px; }
   main { padding: 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
   main[hidden] { display: none; }
-  header nav button[data-tab] { transition: color 100ms ease-out, border-color 100ms ease-out, background-color 100ms ease-out; }
-  header nav button[data-tab][aria-pressed="true"] { background-color: #19332a; }
-  @media (prefers-reduced-motion: reduce) {
-    header nav button[data-tab] { transition-duration: 70ms; }
-  }
-  .room { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
+  .room { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-panel); padding: 14px 16px; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   [data-room-prep-rounds] { display: flex; flex-wrap: wrap; gap: 8px 16px; width: 100%; }
   [data-room-prep] [hidden] { display: none; }
@@ -57,7 +65,7 @@
   table { width: 100%; border-collapse: collapse; margin-top: 10px; }
   th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
   th { color: var(--dim); font-weight: normal; }
-  button, input, select { font: inherit; color: var(--text); background: #1e2421; border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; }
+  button, input, select { font: inherit; color: var(--text); background: #1e2421; border: 1px solid var(--line); border-radius: var(--radius-control); padding: 3px 8px; }
   button { cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--mint); }
   button:disabled { opacity: .45; cursor: not-allowed; }
@@ -69,7 +77,7 @@
   input.num { width: 72px; }
   .grant { width: 200px; }
   .autocomplete { display: inline-flex; }
-  .candidate-options { position: fixed; z-index: 10; width: 320px; max-width: calc(100vw - 24px); max-height: 240px; overflow: auto; padding: 3px; background: #1e2421; border: 1px solid var(--mint); border-radius: 4px; box-shadow: 0 5px 14px #0008; }
+  .candidate-options { position: fixed; z-index: 10; width: 320px; max-width: calc(100vw - 24px); max-height: 240px; overflow: auto; padding: 3px; background: #1e2421; border: 1px solid var(--mint); border-radius: var(--radius-control); box-shadow: 0 5px 14px #0008; }
   .candidate-options[hidden] { display: none; }
   .candidate-options [role="option"] { display: block; padding: 5px 8px; cursor: pointer; white-space: normal; overflow-wrap: anywhere; }
   .candidate-options [role="option"]:hover, .candidate-options [role="option"][aria-selected="true"] { background: #2b3c35; color: var(--mint); }
@@ -77,7 +85,7 @@
   .service-bar { padding: 10px 20px; border-bottom: 1px solid var(--line); }
   .service-bar button { min-height: 36px; }
   #service-status { flex: 1 1 240px; }
-  #msg { position: fixed; right: 20px; bottom: 20px; max-width: min(420px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); display: none; z-index: 40; }
+  #msg { position: fixed; right: 20px; bottom: 20px; max-width: min(420px, calc(100vw - 40px)); padding: 10px 14px; border-radius: var(--radius-panel); background: var(--panel); border: 1px solid var(--line); display: none; z-index: 40; }
   #msg.err { border-color: var(--red); }
   .off { color: var(--dim); }
   .live-link { display: inline-block; padding: 3px 6px; color: var(--mint); text-decoration: underline; text-underline-offset: 3px; }
@@ -104,7 +112,6 @@
   .devtools-list a { flex: none; color: var(--mint); text-underline-offset: 3px; }
   .devtools-scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0 24px; }
   .devtools-scenes a { padding: 10px 0; color: var(--mint); text-underline-offset: 3px; border-bottom: 1px solid var(--line); }
-  #devmode-toggle[aria-pressed="true"] { border-color: var(--mint); color: var(--mint); }
   @media (max-width: 600px) { .devtools-list li { align-items: flex-start; flex-direction: column; gap: 8px; } }
   input.small { width: 64px; }
   nav { display: flex; gap: 4px; }
@@ -127,7 +134,7 @@
   .chart-legend button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
   .chart-legend[hidden], label[hidden] { display: none; }
   @media (pointer: coarse) { .chart-legend button { min-height: 44px; } }
-  .tip { position: fixed; pointer-events: none; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; font-size: 12px; max-width: calc(100vw - 16px); overflow: hidden; overflow-wrap: anywhere; display: none; z-index: 30; }
+  .tip { position: fixed; pointer-events: none; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-control); padding: 8px 10px; font-size: 12px; max-width: calc(100vw - 16px); overflow: hidden; overflow-wrap: anywhere; display: none; z-index: 30; }
   .tip[data-pinned="true"] { pointer-events: auto; }
   .tip-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 0; border: 0; }
   .tip-head b { min-width: 0; line-height: 1.35; }
@@ -161,7 +168,7 @@
   .chat-members .row { margin-top: 8px; }
   .chat-compose { margin: 12px 0 18px; max-width: 760px; }
   .chat-compose textarea, #blocked-words { display: block; width: 100%; margin: 8px 0; padding: 10px; resize: vertical;
-    font: inherit; line-height: 1.6; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
+    font: inherit; line-height: 1.6; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-control); }
   .chat-compose :focus-visible, #settings :focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
   #settings { max-width: 1300px; margin: 0 auto; width: 100%; }
   .settings-intro h2 { margin: 0; font-size: 22px; }
@@ -220,7 +227,7 @@
   header { flex-wrap: wrap; }
   header > .meta { flex: 1 1 380px; font-size: 12px; }
   nav { flex-wrap: wrap; max-width: 100%; }
-  nav a { font: inherit; color: var(--text); background: #1e2421; border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; text-decoration: none; }
+  nav a { font: inherit; color: var(--text); background: #1e2421; border: 1px solid var(--line); border-radius: var(--radius-control); padding: 3px 8px; text-decoration: none; }
   nav a:hover { border-color: var(--mint); }
   .status-bar { padding: 8px 20px; border-bottom: 1px solid var(--line); color: var(--dim); font-variant-numeric: tabular-nums; }
   .status-bar .tag { color: var(--mint); }
@@ -272,18 +279,122 @@
   @media (max-width: 1000px) { header > .meta { flex-basis: 100%; } main { padding: 12px; } .room { padding: 12px; } }
   @media (max-width: 720px) { header { padding: 10px 12px; } .status-bar { padding: 8px 12px; } nav { gap: 6px; } nav button, nav a { min-height: 36px; } .room-summary td { white-space: normal; min-width: 86px; } }
   @media (max-width: 420px) { main { padding: 8px; } .room { padding: 10px; } .service-bar { padding: 8px 0; } }
+
+  /* Keep the status and active page distinct from the working area. */
+  body {
+    min-height: 100vh;
+    background: radial-gradient(ellipse at 14% 0%, #16322a 0%, transparent 45rem), var(--bg);
+  }
+  header { background: #101a17; box-shadow: 0 5px 20px #0003; }
+  h1 { letter-spacing: .06em; }
+  .status-bar { background: #101713; border-bottom: 1px solid var(--line); }
+  main { width: min(100%, 1440px); margin-inline: auto; }
+  main .room {
+    background: linear-gradient(150deg, #19231f, var(--panel) 24rem);
+    box-shadow: 0 8px 24px #0003;
+  }
+  .room > h2 { line-height: 1.3; }
+  .admin-pages { position: relative; flex-wrap: nowrap; gap: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .admin-pages::-webkit-scrollbar { display: none; }
+  .admin-pages button[data-tab] { flex: none; padding: 8px 11px; border: 0; border-radius: var(--radius-control) var(--radius-control) 0 0; background: transparent; white-space: nowrap; }
+  .admin-pages button[data-tab]:hover { background: #4ed8af14; }
+  .admin-pages button[data-tab][aria-pressed="true"] { color: #afffe4; }
+  .admin-pages button:focus-visible { outline-offset: -3px; }
+  .admin-page-line { position: absolute; bottom: 0; left: 0; height: 2px; background: var(--mint); pointer-events: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .admin-page-line { transition: transform 220ms cubic-bezier(.16, 1, .3, 1), width 220ms cubic-bezier(.16, 1, .3, 1); }
+  }
+  :is(button, input, select, textarea, summary, a):focus-visible {
+    outline: 2px solid var(--mint);
+    outline-offset: 3px;
+  }
+  tbody tr:hover > td { background-color: #4ed8af0c; }
+  @media (prefers-reduced-motion: no-preference) {
+    .access-risk[open] {
+      animation: admin-enter 220ms cubic-bezier(.16, 1, .3, 1) both;
+    }
+    button:not(:disabled) { transition: color 140ms, background-color 140ms, border-color 140ms, transform 100ms; }
+    button:not(:disabled):active { transform: translateY(1px); }
+    .disclosure-arrow { transition: transform 150ms ease-out; }
+    @keyframes admin-enter {
+      from { opacity: .65; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  }
+  .overview-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); gap:10px; margin:12px 0 0; }
+  .overview-metrics > div { padding:10px 14px; border:1px solid var(--line); border-radius:var(--radius-control); background:#0c1511; }
+  .overview-metrics dt { color:var(--dim); }
+  .overview-metrics dd { margin:2px 0 0; font-size:20px; font-weight:650; }
+  .overview-metrics dd, .table-num { font-variant-numeric:tabular-nums; }
+  .table-num { text-align:right; }
+  .summary-scroll { max-height:min(62vh, 560px); overflow:auto; border:1px solid var(--line); border-radius:var(--radius-control); }
+  .summary-scroll table { margin-top:0; border-collapse:separate; border-spacing:0; }
+  .summary-scroll th { position:sticky; top:0; z-index:1; background:#202e27; }
+  /* Leave room for both the control's focus outline and the table's sticky header. */
+  .room > .row + .row:has(input, select, textarea) { margin-top: 12px; }
+  .room > .row + :is(.xscroll, div:has(> .xscroll)) { margin-top: 12px; }
+  .room > .row:has(+ :is(.xscroll, div:has(> .xscroll))) { row-gap: 12px; }
+  #events-status:empty { display: none; }
+  #events-list, #summary-data { margin-top: 12px; }
+  @media (forced-colors: none) {
+    input[type="checkbox"] {
+      appearance: none;
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      vertical-align: middle;
+      border: 1px solid var(--dim);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    input[type="checkbox"]:is(:checked, :indeterminate) { background: var(--mint); border-color: var(--mint); }
+    input[type="checkbox"]::before {
+      content: '';
+      width: 8px;
+      height: 4px;
+      border: solid #102019;
+      border-width: 0 0 2px 2px;
+      transform: translateY(-1px) rotate(-45deg) scale(.55);
+      opacity: 0;
+    }
+    input[type="checkbox"]:checked::before { opacity: 1; transform: translateY(-1px) rotate(-45deg); }
+    input[type="checkbox"]:indeterminate::before { opacity: 1; transform: none; border-width: 0 0 2px; }
+    input[type="checkbox"]:disabled { opacity: .55; cursor: default; }
+    @media (prefers-reduced-motion: no-preference) {
+      input[type="checkbox"] { transition: background-color 150ms ease-out, border-color 150ms ease-out; }
+      input[type="checkbox"]::before { transition: opacity 120ms ease-out, transform 150ms ease-out; }
+    }
+  }
+  .table-state { display:inline-block; padding:2px 8px; border-radius:99px; background:#ffffff0a; border:1px solid currentColor; }
+  .table-state.good { color:var(--mint); }
+  .table-state.bad { color:#ff978b; }
+  #server .service-bar { padding:10px 0 0; border:0; }
+  .devtools-group { margin-top:14px; }
+  .devtools-group > strong { display:block; margin-bottom:8px; color:var(--mint); }
+  .devtools-scenes { margin-bottom:20px; }
 </style>
 </head>
 <body>
 <header>
   <h1>主机控制台</h1>
-  <nav aria-label="页面"><button data-tab="rooms" aria-pressed="true">房间</button><button data-tab="records" aria-pressed="false">对局记录</button><button data-tab="events" aria-pressed="false">事件记录</button><button data-tab="settings" aria-pressed="false">设置</button><button data-tab="server" aria-pressed="false">服务器</button><button data-tab="devtools" aria-pressed="false" hidden>模拟页面</button><button id="devmode-toggle" type="button" aria-pressed="false">开发者模式</button><a href="/resources" target="_blank" rel="noopener">资源 ↗</a></nav>
+  <nav class="admin-pages" aria-label="页面"><button data-tab="rooms" aria-pressed="true">房间</button><button data-tab="records" aria-pressed="false">对局记录</button><button data-tab="events" aria-pressed="false">事件记录</button><button data-tab="settings" aria-pressed="false">设置</button><button data-tab="server" aria-pressed="false">服务器</button><button data-tab="devtools" aria-pressed="false">开发者模式</button><span class="admin-page-line" aria-hidden="true"></span></nav><nav aria-label="工具"><a href="/resources" target="_blank" rel="noopener">资源 ↗</a></nav>
   <span class="meta" id="access-context">正在读取访问状态…</span><button id="admin-logout" type="button">退出登录</button>
   <span id="status" aria-live="polite"></span>
 </header>
 <div class="row status-bar" aria-label="服务器状态"><span id="host-overview" role="status">正在读取在线人数与资源…</span><span class="tag" id="notice-badge" hidden>公告生效中</span></div>
 <main id="server" hidden>
-<section class="room"><h2>服务控制</h2><div class="row service-bar" aria-label="服务控制">
+<section id="server-overview" class="room">
+  <h2>服务器概览</h2>
+  <dl class="overview-metrics">
+    <div><dt>服务状态</dt><dd id="overview-health">读取中</dd></div>
+    <div><dt>在线人数</dt><dd id="overview-online">—</dd></div>
+    <div><dt>房间数</dt><dd id="overview-rooms">—</dd></div>
+    <div><dt>进行中对局</dt><dd id="overview-matches">—</dd></div>
+  </dl>
+</section>
+<section class="room"><h2>重启与关闭</h2><div class="row service-bar" aria-label="服务控制">
   <button data-service="restart" disabled>重启服务</button>
   <button data-service="shutdown" class="danger" disabled>关闭服务</button>
   <span id="service-status" class="meta" role="status" aria-live="polite">正在读取服务状态…</span>
@@ -314,16 +425,16 @@
   </div>
   <p class="meta">默认立即开始、持续 1 小时；可选择定时开始或直到撤下。发布会替换当前公告；重启是否保留取决于上方设置，草稿始终独立保存。</p>
 </section>
+<section id="devtools" class="room" hidden aria-label="开发工具">
+  <section class="devtools-intro"><h2>开发者模式</h2><p class="meta">集中打开项目的模拟与预览页面。工具用于开发和排查，不会影响正式对局。</p></section>
+  <section aria-label="对局模拟场景"><h2>直接打开模拟场景</h2><p class="meta">同类工具复用已打开的预览页；Ctrl / ⌘ 点击或中键可另开。右侧中文面板可继续切换场景，按反引号键（`）收起面板。</p><div id="devtools-scenes" class="devtools-scenes"></div></section>
+  <section aria-label="开发工具"><div id="devtools-list"></div></section>
+</section>
 </main>
 <main id="rooms"></main>
 <main id="records" hidden></main>
 <main id="events" hidden></main>
 <main id="settings" hidden></main>
-<main id="devtools" hidden>
-  <section class="devtools-intro"><h2>开发者模式</h2><p class="meta">集中打开项目的模拟与预览页面。工具用于开发和排查，不会影响正式对局。</p></section>
-  <section aria-label="开发工具"><ol class="devtools-list" id="devtools-list"></ol></section>
-  <section aria-label="对局模拟场景"><h2>直接打开模拟场景</h2><p class="meta">同类工具复用已打开的预览页；Ctrl / ⌘ 点击或中键可另开。右侧中文面板可继续切换场景，按反引号键（`）收起面板。</p><div id="devtools-scenes" class="devtools-scenes"></div></section>
-</main>
 <datalist id="chess-list"></datalist>
 <datalist id="item-list"></datalist>
 <datalist id="equip-list"></datalist>
@@ -419,17 +530,25 @@ function openDevPreview(e, link) {
 
 async function drawDevTools() {
   const list = $('#devtools-list');
-  list.innerHTML = '<li class="meta" role="status">正在读取开发页面…</li>';
+  list.innerHTML = '<p class="meta" role="status">正在读取开发页面…</p>';
   try {
     const result = await api('/api/devtools');
     if (!Array.isArray(result.pages)) throw new Error(result.error || '页面清单无效');
     const available = new Set(result.pages.filter(p => p.available).map(p => p.file));
-    list.innerHTML = DEV_PAGES.map(([file, name, description]) => `<li data-devtool="${esc(file)}"><div><h3>${esc(name)}</h3><p>${esc(description)}</p></div>
-      ${available.has(file) ? `<a data-dev-preview href="/dev/${esc(file)}" target="_blank" rel="noopener noreferrer">打开${esc(name)} ↗</a>` : '<span class="meta">当前安装包未包含</span>'}</li>`).join('');
+    const renderTool = ([file, name, description]) => `<li data-devtool="${esc(file)}"><div><h3>${esc(name)}</h3><p>${esc(description)}</p></div>
+      ${available.has(file) ? `<a data-dev-preview href="/dev/${esc(file)}" target="_blank" rel="noopener noreferrer">打开${esc(name)} ↗</a>` : '<span class="meta">当前安装包未包含</span>'}</li>`;
+    const groups = [
+      ['对局模拟', ['game-mock.html']],
+      ['界面预览', ['render-demo.html', 'fx-viewer.html', 'uikit.html']],
+      ['诊断', ['sim-check.html', 'battle-perf.html']],
+    ];
+    const assigned = new Set(groups.flatMap(([, files]) => files));
+    groups[2][1].push(...DEV_PAGES.filter(([file]) => !assigned.has(file)).map(([file]) => file));
+    list.innerHTML = groups.map(([name, files]) => `<div class="devtools-group"><strong>${name}</strong><ul class="devtools-list">${DEV_PAGES.filter(([file]) => files.includes(file)).map(renderTool).join('')}</ul></div>`).join('');
     $('#devtools-scenes').innerHTML = available.has('game-mock.html') ? DEV_SCENES.map(([label, phase, variant]) =>
       `<a data-dev-preview href="${esc(devSceneUrl(phase, variant))}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`).join('') : '<p class="meta">当前安装包未包含对局模拟页面。</p>';
   } catch (e) {
-    list.innerHTML = `<li role="status">读取开发页面失败：${esc(e.message)} <button type="button" data-devtools-retry>重新读取</button></li>`;
+    list.innerHTML = `<p role="status">读取开发页面失败：${esc(e.message)} <button type="button" data-devtools-retry>重新读取</button></p>`;
     $('#devtools-scenes').textContent = '';
   }
 }
@@ -552,9 +671,9 @@ function battleStatus(match) {
   return `<div class="diagnostic-block"><h3>战场状态</h3><div class="xscroll"><table><thead><tr><th>战场</th><th>状态</th><th>最近进度</th><th>已运行</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 function roomOverview(rooms) {
-  return `<section class="room"><h2>房间概览 · ${rooms.length}</h2><p class="meta">选择房间查看操作或数据。</p><div class="xscroll"><table class="room-summary"><thead><tr><th>房间</th><th>模式 / 难度</th><th>阶段 / 回合</th><th>剩余时间</th><th>玩家 · LP · 在线状态</th></tr></thead><tbody>${rooms.map(r => {
+  return `<section class="room"><h2>房间概览 · ${rooms.length}</h2><p class="meta">选择房间查看操作或数据。</p><div class="xscroll summary-scroll" tabindex="0" role="region" aria-label="房间列表"><table class="room-summary"><thead><tr><th>房间</th><th>模式 / 难度</th><th>阶段 / 回合</th><th class="table-num">剩余时间</th><th>玩家 · LP · 在线状态</th></tr></thead><tbody>${rooms.map(r => {
     const m = r.match;
-    return `<tr class="${selectedRoom === r.code ? 'is-selected' : ''}"><td><button data-open-room="${esc(r.code)}" aria-expanded="${selectedRoom === r.code}">${disclosureArrow}${esc(r.code)}</button></td><td>${r.mode === 'solo' ? '独立模拟' : '同盟'} · ${esc(r.difficulty)} · ${esc(gameVersion(m?.version || r.version))}<br><span class="meta">${esc(rulesText(r.rules))}</span></td><td>${m ? `${esc(m.phaseName)} · 第 ${m.round} 回合` : '等待开局'}</td><td>${m ? m.left != null ? `${m.left} 秒` : m.paused ? '已暂停' : '不限时' : '—'}</td><td>${(m?.players || r.seats).map(p => `<span class="player-label">${esc(p.name)}${p.bot ? ' (AI)' : ''} · ${p.lp != null ? `LP ${p.lp} · ` : ''}${p.connected || p.bot ? '在线' : '离线'}${playerAccessLabel(p)}</span>`).join('')}</td></tr>`;
+    return `<tr class="${selectedRoom === r.code ? 'is-selected' : ''}"><td><button data-open-room="${esc(r.code)}" aria-expanded="${selectedRoom === r.code}">${disclosureArrow}${esc(r.code)}</button></td><td>${r.mode === 'solo' ? '独立模拟' : '同盟'} · ${esc(r.difficulty)} · ${esc(gameVersion(m?.version || r.version))}<br><span class="meta">${esc(rulesText(r.rules))}</span></td><td><span class="table-state ${m ? 'good' : 'meta'}">${m ? `${esc(m.phaseName)} · 第 ${m.round} 回合` : '等待开局'}</span></td><td class="table-num">${m ? m.left != null ? `${m.left} 秒` : m.paused ? '已暂停' : '不限时' : '—'}</td><td>${(m?.players || r.seats).map(p => `<span class="player-label">${esc(p.name)}${p.bot ? ' (AI)' : ''} · ${p.lp != null ? `LP ${p.lp} · ` : ''}${p.connected || p.bot ? '在线' : '离线'}${playerAccessLabel(p)}</span>`).join('')}</td></tr>`;
   }).join('')}</tbody></table></div></section>`;
 }
 function roomNodeKey(node) {
@@ -621,6 +740,12 @@ async function refreshStatus() {
   try {
     const data = await api('/api/overview'), r = data.current;
     if (r) $('#host-overview').textContent = `在线 ${r.sessions} 人 · 房间 ${r.rooms} · 对局 ${r.matches} · CPU ${r.cpu.toFixed(1)}% · 内存 ${(r.rss / 1048576).toFixed(0)} MB`;
+    if (r) {
+      $('#overview-health').textContent = '运行中';
+      $('#overview-online').textContent = r.sessions;
+      $('#overview-rooms').textContent = r.rooms;
+      $('#overview-matches').textContent = r.matches;
+    }
     const n = data.announcement;
     $('#notice-badge').hidden = !n || n.startAt > Date.now();
     $('#site-notice-status').textContent = n ? `${n.startAt > Date.now() ? '待生效' : '生效中'} · ${n.untilRemoved ? '直到撤下' : new Date(n.endAt).toLocaleString()} · ${n.text}` : '暂无公告';
@@ -628,7 +753,7 @@ async function refreshStatus() {
       const rooms = await api('/api/rooms');
       for (const r of rooms.rooms || []) if (chatPanels.has(r.code)) chatPanel(r);
     }
-  } catch { $('#host-overview').textContent = '服务器状态读取失败，正在重试…'; }
+  } catch { $('#overview-health').textContent = '读取失败'; $('#host-overview').textContent = '服务器状态读取失败，正在重试…'; }
 }
 
 function say(text, err = false) {
@@ -694,7 +819,7 @@ function confirmStock(message) {
     dialog.dataset.stockConfirm = '';
     dialog.setAttribute('aria-labelledby', 'stock-confirm-title');
     dialog.innerHTML = `<form method="dialog"><h3 id="stock-confirm-title">装备库存不足</h3><p>${esc(message)}</p><button value="no" autofocus>否</button> <button value="yes">是，强制加入</button></form>`;
-    dialog.style.cssText = 'max-width:min(480px,85vw);background:#141816;color:#eee;border:1px solid #657269;border-radius:8px;padding:20px';
+    dialog.style.cssText = 'max-width:min(480px,85vw);background:#141816;color:#eee;border:1px solid #657269;border-radius:var(--radius-panel);padding:20px';
     dialog.addEventListener('close', () => { const yes = dialog.returnValue === 'yes'; dialog.remove(); resolve(yes); }, { once: true });
     document.body.append(dialog);
     dialog.showModal();
@@ -1258,7 +1383,7 @@ function drawRecordList() {
   const pages = Math.max(1, Math.ceil(all.length / RECORD_PAGE_SIZE));
   recordPage = Math.min(Math.max(0, recordPage), pages - 1);
   const list = all.slice(recordPage * RECORD_PAGE_SIZE, (recordPage + 1) * RECORD_PAGE_SIZE);
-  $('#records-list').innerHTML = list.length ? `<div class="xscroll"><table><thead><tr><th>结束时间</th><th>房间</th><th>模式</th><th>规则</th><th>结果</th><th>通过回合</th><th>时长</th><th>玩家</th><th>操作</th></tr></thead><tbody>${list.map(x => `<tr><td>${new Date(x.savedAt).toLocaleString('zh-CN', { hour12: false })}</td><td>${esc(x.room)}</td><td>${x.mode === 'solo' ? '独立模拟' : '同盟'} · ${esc(x.difficulty)} · ${esc(gameVersion(x.version))}</td><td>${({ standard: '已确认默认', custom: '自定义 / 主机干预', unknown: '未知' })[x.ruleStatus] || '未知'}</td><td class="${x.victory ? 'good' : 'bad'}">${outcomeText(x)}</td><td>${x.roundsPassed ?? ''}</td><td>${dur(x.durationMs)}</td><td>${(x.players || []).map(p => esc(p.name)).join('、')}</td><td><button data-record="${esc(x.id)}">查看</button><a class="replay-link" href="/replay?id=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">回放</a><button class="danger" data-record-delete="${esc(x.id)}">删除</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">没有匹配的记录。</p>';
+  $('#records-list').innerHTML = list.length ? `<div class="xscroll summary-scroll" tabindex="0" role="region" aria-label="对局记录列表"><table><thead><tr><th>结束时间</th><th>房间</th><th>模式</th><th>规则</th><th>结果</th><th class="table-num">通过回合</th><th class="table-num">时长</th><th>玩家</th><th>操作</th></tr></thead><tbody>${list.map(x => `<tr><td>${new Date(x.savedAt).toLocaleString('zh-CN', { hour12: false })}</td><td>${esc(x.room)}</td><td>${x.mode === 'solo' ? '独立模拟' : '同盟'} · ${esc(x.difficulty)} · ${esc(gameVersion(x.version))}</td><td>${({ standard: '已确认默认', custom: '自定义 / 主机干预', unknown: '未知' })[x.ruleStatus] || '未知'}</td><td><span class="table-state ${x.victory ? 'good' : 'bad'}">${outcomeText(x)}</span></td><td class="table-num">${x.roundsPassed ?? ''}</td><td class="table-num">${dur(x.durationMs)}</td><td>${(x.players || []).map(p => esc(p.name)).join('、')}</td><td><button data-record="${esc(x.id)}">查看</button><a class="replay-link" href="/replay?id=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">回放</a><button class="danger" data-record-delete="${esc(x.id)}">删除</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">没有匹配的记录。</p>';
   $('#record-pagination').innerHTML = `<button data-record-page="${recordPage - 1}" ${recordPage === 0 ? 'disabled' : ''}>上一页</button><span role="status">第 ${recordPage + 1} / ${pages} 页 · ${all.length} 条 · 每页 ${RECORD_PAGE_SIZE} 条</span><button data-record-page="${recordPage + 1}" ${recordPage + 1 >= pages ? 'disabled' : ''}>下一页</button>`;
 }
 function showRecords() {
@@ -1334,7 +1459,7 @@ async function showRecord(id) {
   drawChart(host.querySelector('[data-part="chart"]'), history, nameOf, { metric: 'lp', table: false }, { players });
   drawRounds(host.querySelector('[data-part="rounds"]'), history, nameOf, { round: null });
   drawUnitRounds(host.querySelector('[data-part="unitRounds"]'), history, nameOf, { round: null, player: '', all: false }, { players });
-  host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  host.scrollIntoView({ block: 'start' });
 }
 
 
@@ -1700,7 +1825,7 @@ async function showSettings() {
     <p class="meta">所有房间、所有对局都用这一份，保存在 ${esc(d.file)}，重启服务器也保留。只对有计时的同盟对局生效：独立模拟和只有一个真人的同盟房间本来就不限时。
       进行中的对局从下一个休整期开始生效；房间默认跟随这里的配置，也可在房间卡片单独覆盖。房间倍率直接作用于游戏默认时长，不和这里的倍率重复相乘。不限时的休整期等所有人就绪后结束，也可以在房间里点「结束休整期」。</p>
     <form id="prep-form" class="stats-body" onsubmit="return false">
-      <fieldset style="border:1px solid var(--line);border-radius:6px"><legend>方式</legend>
+      <fieldset style="border:1px solid var(--line);border-radius:var(--radius-panel)"><legend>方式</legend>
         ${PREP_MODES.map(([k, l]) => `<label style="display:block;margin:4px 0"><input type="radio" name="prep-mode" value="${k}" ${p.mode === k ? 'checked' : ''}> ${l}
           ${k === 'scale' ? ` × <input id="prep-scale" class="small" type="number" step="0.1" min="0.1" max="10" value="${p.scale ?? 1.5}" aria-label="倍率">` : ''}
           ${k === 'fixed' ? ` <input id="prep-seconds" class="small" type="number" step="1" min="5" max="3600" value="${p.seconds ?? 120}" aria-label="每回合秒数"> 秒` : ''}</label>`).join('')}
@@ -2232,12 +2357,6 @@ document.addEventListener('click', (e) => {
   }
   const serviceButton = e.target.closest('button[data-service]');
   if (serviceButton && !serviceButton.disabled) { controlService(serviceButton.dataset.service); return; }
-  if (e.target.closest('#devmode-toggle')) {
-    devMode = !devMode;
-    saveDevMode();
-    setTab(devMode ? 'devtools' : 'rooms');
-    return;
-  }
   const previewLink = e.target.closest('a[data-dev-preview]');
   if (previewLink) { openDevPreview(e, previewLink); return; }
   if (e.target.closest('[data-devtools-retry]')) { drawDevTools(); return; }
@@ -2387,36 +2506,46 @@ document.addEventListener('click', event => {
     if (details.open && details.isConnected) revealDetails([...details.children].find(el => el !== summary));
   });
 });
-let currentTab = 'rooms', tabAnimation = null;
-function animateTab(name) {
-  if (name === currentTab) return;
-  currentTab = name;
-  tabAnimation?.cancel();
-  const host = $(`#${name}`);
-  if (!host.animate) return;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  tabAnimation = host.animate([
-    { opacity: reduced ? 0.96 : 0.86, transform: reduced ? 'none' : 'translateY(4px)' },
-    { opacity: 1, transform: 'none' },
-  ], { duration: reduced ? 70 : 140, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+let currentTab = 'rooms', requestedTab = currentTab, tabTransition;
+function positionPageLine() {
+  const tab = $('.admin-pages [aria-pressed="true"]');
+  const line = $('.admin-page-line');
+  line.style.width = tab.offsetWidth + 'px';
+  line.style.transform = 'translateX(' + tab.offsetLeft + 'px)';
 }
 async function setTab(name) {
-  for (const b of document.querySelectorAll('button[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === name));
-  $('[data-tab="devtools"]').hidden = !devMode;
-  const devToggle = $('#devmode-toggle');
-  devToggle.setAttribute('aria-pressed', String(devMode));
-  devToggle.textContent = devMode ? '退出开发者模式' : '开发者模式';
-
-  // Navigation must paint before any API finishes. Keep existing controls and drafts
-  // on return; settings saves and reset actions explicitly reload their own data.
-  for (const id of ['rooms', 'records', 'events', 'settings', 'server', 'devtools']) $(`#${id}`).hidden = name !== id;
-  animateTab(name);
+  requestedTab = name;
+  const tabs = [...document.querySelectorAll('.admin-pages button[data-tab]')];
+  const showDevTools = name === 'devtools';
+  const showPage = () => {
+    if (requestedTab !== name) return;
+    currentTab = name;
+    for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.tab === name));
+    positionPageLine();
+    for (const id of ['rooms', 'records', 'events', 'settings', 'server']) $(`#${id}`).hidden = id !== (showDevTools ? 'server' : name);
+    if (devMode !== showDevTools) { devMode = showDevTools; saveDevMode(); }
+    $('#devtools').hidden = !showDevTools;
+    for (const section of document.querySelectorAll('#server > section:not(#devtools)')) section.hidden = showDevTools;
+  };
+  tabTransition?.skipTransition();
+  if (name !== currentTab && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const index = id => tabs.findIndex(tab => tab.dataset.tab === id);
+    document.documentElement.style.setProperty('--admin-direction', index(name) > index(currentTab) ? '1' : '-1');
+    tabTransition = document.startViewTransition(showPage);
+    await tabTransition.updateCallbackDone;
+    if (requestedTab !== name) return;
+  } else {
+    showPage();
+  }
+  if (showDevTools) {
+    if (!$('#devtools-list').hasChildNodes()) await drawDevTools();
+    return;
+  }
   if (name === 'server') return;
   const host = $(`#${name}`);
   if (tabLoads.has(name)) return tabLoads.get(name);
   if (name === 'records' && host.querySelector('#records-list')) return;
   if (name === 'settings' && host.querySelector('#prep-form')) return;
-  if (name === 'devtools' && host.querySelector('[data-devtool]')) return;
   if (!host.hasChildNodes()) host.innerHTML = '<p class="empty" role="status">正在读取…</p>';
   host.setAttribute('aria-busy', 'true');
   const load = (async () => {
@@ -2425,7 +2554,6 @@ async function setTab(name) {
       else if (name === 'events') await showEvents();
       else if (name === 'settings') await showSettings();
       else if (name === 'rooms') await refresh(true);
-      else if (name === 'devtools') await drawDevTools();
     } catch (error) { say(`读取页面失败：${error.message}`, true); }
     finally { host.removeAttribute('aria-busy'); tabLoads.delete(name); }
   })();
@@ -2514,6 +2642,8 @@ setInterval(() => { if (currentTab === 'events') showEvents(); }, 5000);
 loadService();
 openUpdateConsole();
 api('/api/release-notes').then((n) => showReleaseNotes(n, { storageKey: 'sp.admin.release-notes' })).catch(() => {});
+positionPageLine();
+new ResizeObserver(positionPageLine).observe($('.admin-pages'));
 if (devMode) setTab('devtools');
 </script>
 </body>

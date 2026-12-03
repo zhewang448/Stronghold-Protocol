@@ -28,7 +28,8 @@ test('developer tools reuse previews, preserve explicit new tabs and recover clo
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(admin.url, { waitUntil: 'networkidle0' });
   assert.equal(await page.$eval('#devtools', e => e.hidden), true);
-  await page.click('#devmode-toggle');
+  await page.click('[data-tab="devtools"]');
+  assert.equal(await page.$eval('.admin-pages [aria-pressed="true"]', e => e.dataset.tab), 'devtools');
   await page.waitForSelector('[data-devtool] a', { visible: true });
   assert.equal(await page.$$eval('[data-devtool]', es => es.length), DEV_PAGES.length);
   assert.equal(await page.$$eval('#devtools-scenes a', es => es.length), DEV_SCENES.length);
@@ -80,7 +81,7 @@ test('developer tools reuse previews, preserve explicit new tabs and recover clo
   assert.equal((await previewPages()).length, 3, 'Ctrl click deliberately opens another preview');
   await modified.close();
   await page.bringToFront();
-  await page.click('[data-tab="server"]');
+  await page.click('[data-tab="rooms"]');
   await page.click('[data-tab="devtools"]');
   await page.waitForSelector('[data-devtool] a', { visible: true });
   await page.click('#devtools-scenes a:nth-child(2)');
@@ -102,9 +103,9 @@ test('developer tools reuse previews, preserve explicit new tabs and recover clo
   assert.equal(await fallback.evaluate(() => window.opener === null), true, 'native fallback retains opener isolation');
   await fallback.close();
   await page.bringToFront();
-  await page.click('#devmode-toggle');
+  await page.click('[data-tab="server"]');
   await page.reload({ waitUntil: 'networkidle0' });
   assert.equal(await page.$eval('#devtools', e => e.hidden), true);
-  assert.equal(await page.$eval('[data-tab="devtools"]', e => e.hidden), true);
+  assert.equal(await page.$eval('[data-tab="devtools"]', e => e.getAttribute('aria-pressed')), 'false');
   assert.deepEqual(errors, []);
 });
