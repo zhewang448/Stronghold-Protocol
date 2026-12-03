@@ -119,7 +119,8 @@ test('bond plans validate and broadcast every core bond against the room version
         assert.equal(h.last(guest).seats[0].bondPlan, bondId, version);
       }
       const before = host.bondPlan;
-      const absent = version === 'act3autochess@V3_1' ? 'lateranoShip' : 'ursusShip';
+      const absent = Object.keys(h.lobby.safeData().bonds).find(id => !Object.hasOwn(bonds, id)) || 'missingBond';
+      assert.equal(Object.hasOwn(bonds, absent), false, version);
       for (const bondId of [absent, '__proto__', Object.keys(bonds).find(id => !bonds[id].isCore)]) {
         refused(h.lobby.bondPlan(host, { bondId }), ERR.BAD_MSG);
         assert.equal(host.bondPlan, before, 'invalid choices leave the preference unchanged');
