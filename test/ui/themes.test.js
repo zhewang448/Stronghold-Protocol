@@ -76,8 +76,12 @@ function entry(path, text) {
 test('installed official voice keeps the same clip identity in both language trees', async () => {
   const id = 'ac_s_closur', group = `themes/${id}`, base = `/assets/local/${group}/`;
   const json = JSON.stringify(manifest({ id, voice: { AUTOCHESS_GAME_START: ['voice/cn_001.mp3'] } }));
-  const theme = createThemeLibrary({ openDb: memoryOpen(), createUrl: () => 'blob:cn-voice', revokeUrl() {},
-    fetchImpl: async url => ({ ok: true, text: async () => json, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }) });
+  const theme = createThemeLibrary({ openDb: memoryOpen(),
+    createUrl: blob => blob.size === 4 ? 'blob:jp-voice' : 'blob:cn-voice', revokeUrl() {},
+    fetchImpl: async url => ({ ok: true, text: async () => json,
+      arrayBuffer: async () => new ArrayBuffer(url.includes('/voice/jp/') ? 4 : 3),
+    }),
+  });
   const result = await theme.loadOfficial({ id, group }, { groups: { [group]: {
     'theme.json': { path: base + 'theme.json' }, 'voice/cn_001.mp3': { path: base + 'voice/cn_001.mp3' },
     'voice/jp/cn_001.mp3': { path: base + 'voice/jp/cn_001.mp3' },
@@ -85,8 +89,9 @@ test('installed official voice keeps the same clip identity in both language tre
   assert.equal(result.ok, true);
   const pack = theme.get(id);
   assert.deepEqual(pack.voice.AUTOCHESS_GAME_START, ['blob:cn-voice']);
-  assert.deepEqual(pack.voiceJp.AUTOCHESS_GAME_START, [base + 'voice/jp/cn_001.mp3']);
-  assert.equal(pack.voiceStem[base + 'voice/jp/cn_001.mp3'], pack.voiceStem['blob:cn-voice']);
+  assert.deepEqual(pack.voiceLangs.jp.AUTOCHESS_GAME_START, ['blob:jp-voice']);
+  assert.equal(pack.voiceStem['blob:jp-voice'], 'cn_001');
+  assert.equal(pack.voiceStem['blob:jp-voice'], pack.voiceStem['blob:cn-voice']);
 });
 
 test('a good pack keeps colours, tokens, images, banners and voice', () => {
