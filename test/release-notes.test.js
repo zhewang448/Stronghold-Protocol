@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReleaseNotes, parseReleaseHistory, readReleaseHistory, readReleaseNotes } from '../server/release-notes.js';
+import { parseReleaseNotes, parseReleaseHistory, readReleaseHistory, readReleaseNotes, readUpstreamReleaseNotes } from '../server/release-notes.js';
 import fs from 'node:fs';
 import { APP_VERSION } from '../shared/constants.js';
 import { RELEASE_TAG } from '../server/release-version.js';
@@ -40,7 +40,10 @@ test('installed history covers both complete source documents and permanent entr
     assert.equal(history[source].length, headings.length);
     assert.ok(history[source].every(r => r.title && r.entries.length));
   }
-  assert.equal(history.upstream.find(row => row.version)?.version, APP_VERSION);
+  const upstreamCurrent = readUpstreamReleaseNotes(fileURLToPath(root));
+  assert.equal(upstreamCurrent.version, APP_VERSION);
+  assert.ok(upstreamCurrent.entries.length, 'the current upstream release has player-facing notes');
+  assert.equal(history.upstream.find(row => row.version === APP_VERSION)?.title, upstreamCurrent.title);
   assert.equal(history.extension.find(row => row.version)?.version, RELEASE_TAG);
   const current = readReleaseNotes(fileURLToPath(root));
   assert.equal(current.version, RELEASE_TAG);
