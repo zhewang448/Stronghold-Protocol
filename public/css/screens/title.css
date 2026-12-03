@@ -323,7 +323,7 @@
 .title-conn__status > * { flex: none; white-space: nowrap; }
 .title-foot__tools {
   --title-tool-size: max(.5rem, 44px);
-  display: inline-flex; align-items: center; gap: max(.1rem, 6px);
+  display: inline-flex; align-items: center; gap: max(.1rem, calc(6px * var(--sp-ui, 1)));
 }
 .title-foot__tools > * { flex: none; margin: 0; }
 .title-foot__tools > button :is(svg, img) { width: max(.29rem, 25px); height: max(.29rem, 25px); }

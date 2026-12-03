@@ -1,6 +1,6 @@
 # 卫戍协议：盟约 · Stronghold Protocol: Alliance
 
-![扩展版本](https://img.shields.io/badge/version-0.4.0--extended.4-blue)
+![扩展版本](https://img.shields.io/badge/version-0.4.1--extended.1-blue)
 ![上游基础版本](https://img.shields.io/badge/version-0.4.1-2ea44f)
 ![许可](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 

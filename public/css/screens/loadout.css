@@ -802,7 +802,7 @@
   .lo:not(.lo--deck) .lo-tab {
     min-height: 32px;
     padding: 0 .12rem;
-    font-size: max(.22rem, 12px);
+    font-size: max(calc(.22 * var(--t)), 12px);
     letter-spacing: .025em;
     white-space: normal;
   }

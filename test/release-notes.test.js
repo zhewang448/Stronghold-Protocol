@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReleaseNotes, parseReleaseHistory, readReleaseHistory } from '../server/release-notes.js';
+import { parseReleaseNotes, parseReleaseHistory, readReleaseHistory, readReleaseNotes } from '../server/release-notes.js';
 import fs from 'node:fs';
+import { APP_VERSION } from '../shared/constants.js';
+import { RELEASE_TAG } from '../server/release-version.js';
 import { fileURLToPath } from 'node:url';
 import { shouldShowReleaseNotes } from '../public/js/ui/releaseNotes.js';
 
@@ -38,8 +40,11 @@ test('installed history covers both complete source documents and permanent entr
     assert.equal(history[source].length, headings.length);
     assert.ok(history[source].every(r => r.title && r.entries.length));
   }
-  assert.equal(history.upstream[0].title, 'Unreleased');
-  assert.equal(history.upstream.find(row => row.version)?.version, '0.4.0');
+  assert.equal(history.upstream.find(row => row.version)?.version, APP_VERSION);
+  assert.equal(history.extension.find(row => row.version)?.version, RELEASE_TAG);
+  const current = readReleaseNotes(fileURLToPath(root));
+  assert.equal(current.version, RELEASE_TAG);
+  assert.ok(current.entries.length, 'the current extension release has player-facing notes');
   assert.equal(history.upstream.at(-1).version, '0.1.0');
   for (const screen of ['title', 'lobby']) assert.match(fs.readFileSync(new URL('../public/js/screens/' + screen + '.js', import.meta.url), 'utf8'), /ReleaseHistoryButton/);
 });

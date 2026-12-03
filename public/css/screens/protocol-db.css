@@ -15,7 +15,7 @@
   align-items: center;
   gap: .16rem;
   width: 100%;
-  min-height: max(.86rem, 44px);
+  min-height: max(.86rem, 32px, calc(44px * var(--sp-ui, 1)));
   padding: .10rem .27rem .12rem .22rem;
   font: inherit;
   text-align: left;

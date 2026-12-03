@@ -1551,6 +1551,7 @@ html[data-home-accent="gold"] { --home-dialog-accent: #efc46c; }
 html[data-home-accent] .modal__box:where(:not(.modal__box--red, .modal__box--amber, .modal__box--orange, .modal__box--gold, .modal__box--ice)) {
   --bk-c: var(--home-dialog-accent);
   --mstripe: var(--home-dialog-accent);
+  border-color: var(--line-2);
   border-color: color-mix(in srgb, var(--home-dialog-accent) 40%, var(--line-2));
 }
 .settings-content [data-testid="home-accent"] {
