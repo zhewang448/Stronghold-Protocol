@@ -19,7 +19,7 @@
 // data.js as it reads a gameplay plugin's content set.
 // Texts go through t() (docs/I18N.md).
 
-import { DEFAULT_VERSION, VERSIONS, versionById, versionSlug } from '../../shared/versions.js';
+import { DEFAULT_VERSION, LOBBY_DEFAULT_VERSION, VERSIONS, versionById, versionSlug } from '../../shared/versions.js';
 import { DIFFICULTIES, modeIdFor } from '../../shared/constants.js';
 import { t, N_ } from '../../shared/i18n.js';
 import { loadPref, savePref, selectRoute, store as appStore } from './store.js';
@@ -171,17 +171,44 @@ export const VERSION_PERIODS = Object.freeze({
   'act2autochess@V2_1': { half: 'second', sub: 'V2_1', from: '2026-03-14', to: '2026-03-27' },
   act1autochess: { half: 'first', sub: 'V1_2', from: '2025-11-25', to: '2025-12-12' },
   'act1autochess@V1_1': { half: 'first', sub: 'V1_1', from: '2025-11-14', to: '2025-11-25' },
-  // 序列Ⅰ: open from 2026-11-08 16:00; its 修订期 starts 2026-11-30 04:00 (PRTS 卫戍协议·规程)
-  'act3autochess@V3_1': { half: 'regulation', sub: 'V3_1', from: '2026-11-08', to: '2026-11-30' },
+  // 第三期上半: 序列Ⅰ opened 2026-11-08 16:00 (official notice of 11-08) and ran until the 2026-12-02 update
+  'act3autochess@V3_1': { half: 'regulation', sub: 'V3_1', from: '2026-11-08', to: '2026-12-02' },
+  // 第三期下半: the update (maintenance 2026-12-02 06:00–12:00; PRTS: 「【序列Ⅰ】更新调整」 12:00) onwards. No end date
+  // is announced: PRTS expects a 内容更新 in 2027-01, the 修订期 in 2027-03 and the end of 序列Ⅰ in 2027-05
+  'act3autochess@V3_1_1': { half: 'regulation', sub: 'V3_1_1', from: '2026-12-02', to: null },
 });
+
+/**
+ * A list of versions (ids, or entries with an `id`) from the oldest official period to the newest: 第一期上半 at the top,
+ * 第三期下半 at the bottom (owner 2026-12-03: 「版本切换的地方一二三期按照顺序从上往下排」), by VERSION_PERIODS `from`. A version
+ * the table lacks keeps its place after them. A new array; the registry order itself stays (the server, goldens and the
+ * data build follow it). Used by the version picker and the stats screen's version filter.
+ * @param {readonly any[]} list
+ * @returns {any[]}
+ */
+export function inPeriodOrder(list) {
+  const from = (v) => VERSION_PERIODS[typeof v === 'string' ? v : v?.id]?.from ?? null;
+  return [...list].sort((a, b) => {
+    const fa = from(a);
+    const fb = from(b);
+    if (fa === fb) return 0;
+    if (fa === null) return 1;
+    if (fb === null) return -1;
+    return fa < fb ? -1 : 1;
+  });
+}
 
 const PERIOD_TEXT = { first: N_('官方「盟约·上半」{sub}（{from} – {to}）'), second: N_('官方「盟约·下半」{sub}（{from} – {to}）'),
   regulation: N_('官方「卫戍协议·规程」{sub}（{from} – {to}）') };
+/** The line of a period still running (no `to`). */
+const PERIOD_OPEN_TEXT = { regulation: N_('官方「卫戍协议·规程」{sub}（{from} 起）') };
 
 /** The official period line of a version (VERSION_PERIODS), or '' for one the table lacks. @param {string} id */
 export function periodLine(id) {
   const p = VERSION_PERIODS[id];
-  return p ? t(PERIOD_TEXT[p.half], { sub: p.sub, from: p.from, to: p.to }) : '';
+  if (!p) return '';
+  if (!p.to && PERIOD_OPEN_TEXT[p.half]) return t(PERIOD_OPEN_TEXT[p.half], { sub: p.sub, from: p.from });
+  return t(PERIOD_TEXT[p.half], { sub: p.sub, from: p.from, to: p.to });
 }
 
 /**
@@ -252,17 +279,19 @@ export const REGULATION_SEASON = 'act3autochess';
 /**
  * The version the start-up screens wear (the entry film, the title backdrop, the title music): this browser's lobby
  * version as stored (`sp.pref.lobby.version`, the list not loaded yet), else 规程 — a first start opens on 规程, a later
- * one on the version the lobby was left on (the owner, 2026-11-13).
+ * one on the version the lobby was left on (the owner, 2026-11-13). 规程 is the lobby default when that is a 规程 version
+ * (第三期下半 since the 2026-12-02 update), else the first 规程 version of the registry.
  * @param {any} s the app store's state
  */
 export function startupVersion(s) {
   const pref = s?.lobbyVersion;
   if (typeof pref === 'string' && versionById(pref)) return pref;
+  if (versionById(LOBBY_DEFAULT_VERSION)?.season === REGULATION_SEASON) return LOBBY_DEFAULT_VERSION;
   return VERSIONS.find((v) => v.season === REGULATION_SEASON)?.id || DEFAULT_VERSION;
 }
 
 /**
- * The season whose music the screen plays (public/js/audio.js). The title uses the start-up version's season
+ * The version whose screen is up, the same branches musicSeason has always used. The title uses the start-up version
  * (startupVersion: the stored lobby version, else 规程; the entry film, 盟约's and timed to that lobby track, plays only
  * for a 盟约 start, ui/entryFilm.js). The lobby uses the lobby version, or the stored
  * match's while 统计数据 replays it (`replayVersion`). A room — players and spectators — uses the room's version,
@@ -271,17 +300,32 @@ export function startupVersion(s) {
  * @param {any} s the app store's state
  * @returns {string}
  */
-export function musicSeason(s) {
+export function musicVersion(s) {
   const route = selectRoute(s);
-  if (route === 'title') return seasonOf(startupVersion(s));
+  if (route === 'title') return startupVersion(s);
   if (route === 'lobby') {
-    if (typeof s?.replayVersion === 'string' && versionById(s.replayVersion)) return seasonOf(s.replayVersion);
-    return seasonOf(lobbyVersion(s));
+    if (typeof s?.replayVersion === 'string' && versionById(s.replayVersion)) return s.replayVersion;
+    return lobbyVersion(s);
   }
-  if (s?.room) return seasonOf(roomVersion(s.room));
-  if (typeof s?.replayVersion === 'string' && versionById(s.replayVersion)) return seasonOf(s.replayVersion);
-  if (s?.match?.public || s?.match?.result) return seasonOf(matchFrameVersion(s.match));
-  return seasonOf(DEFAULT_VERSION);
+  if (s?.room) return roomVersion(s.room);
+  if (typeof s?.replayVersion === 'string' && versionById(s.replayVersion)) return s.replayVersion;
+  if (s?.match?.public || s?.match?.result) return matchFrameVersion(s.match);
+  return DEFAULT_VERSION;
+}
+
+/**
+ * The `audio.seasons` key for {@link musicVersion}. A version whose manifest lists `audio.seasons[<version id>]`
+ * (a sub-version whose banks differ from the season — 第三期下半) uses that id. Every other version uses its season,
+ * so an older manifest that only has season keys keeps reading those, and 第三期上半 keeps the season table.
+ * @param {any} s the app store's state
+ * @param {any} [manifest] data/assets.json. Absent, or without that id's table: the season.
+ * @returns {string}
+ */
+export function musicSeason(s, manifest = null) {
+  const id = musicVersion(s);
+  const table = manifest?.audio?.seasons;
+  if (typeof id === 'string' && table && typeof table === 'object' && table[id] && typeof table[id] === 'object') return id;
+  return seasonOf(id);
 }
 
 /**

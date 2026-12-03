@@ -2613,17 +2613,19 @@ button.ally-card:disabled { filter: grayscale(.7) brightness(.7); cursor: var(--
 }
 .hub-reg { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 95% at 52% 38%, #45160f 0%, #1b0907 52%, var(--reg-ink) 100%); }
 .hub-reg__ground { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .42; mix-blend-mode: screen; }
-/* the constructivist sun behind the emblem (drawn): slow, and still under 减少动态效果 */
+/* the constructivist sun behind the emblem (drawn): slow, and still under 减少动态效果. The turning square is only the disc
+   its fade leaves visible (0.62 × the old 170vmax, the stops scaled to match — the same rays): it is a GPU layer of its
+   own, and the old square was 2.6× this area of transparent tiles turning with it (§37.413) */
 .hub-reg__rays {
   position: absolute;
   left: 50%;
   top: 40%;
-  width: 170vmax;
-  height: 170vmax;
+  width: 105.4vmax;
+  height: 105.4vmax;
   transform: translate(-50%, -50%);
   background: repeating-conic-gradient(from 0deg, rgba(226, 65, 44, .15) 0deg 6deg, transparent 6deg 15deg);
-  -webkit-mask: radial-gradient(closest-side, #000 12%, transparent 62%);
-  mask: radial-gradient(closest-side, #000 12%, transparent 62%);
+  -webkit-mask: radial-gradient(closest-side, #000 19.35%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 19.35%, transparent 100%);
   animation: hub-reg-rays 120s linear infinite;
 }
 @keyframes hub-reg-rays { to { transform: translate(-50%, -50%) rotate(360deg); } }
@@ -2720,7 +2722,7 @@ button.ally-card:disabled { filter: grayscale(.7) brightness(.7); cursor: var(--
 
 /* Upstream v0.4.0 presentation, scoped to .proto to retain extension controls. */
 .proto .proto-brief p, .proto .proto-hint, .proto .proto-foot .proto-start__label { text-wrap: pretty; }
-.proto .modal.proto-veil { padding: 0px; background: rgb(11, 12, 12); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.modal.proto-veil { padding: 0px; background: rgb(11, 12, 12); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .proto { position: fixed; inset: 0px; width: auto; max-height: none; padding: var(--sa-t, 0px) var(--sa-r, 0px) var(--sa-b, 0px) var(--sa-l, 0px); color: rgb(238, 240, 239); background: rgb(11, 12, 12); border: 0px; box-shadow: none; overscroll-behavior: contain; animation: proto-in 200ms var(--ease-out) backwards; }
 .proto::after, .proto > .modal__stripe { display: none; }
 .proto > .modal__body { flex: 1 1 auto; min-height: 0px; display: flex; flex-direction: column; padding: 0px; overflow: hidden; color: inherit; }

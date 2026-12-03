@@ -7,9 +7,9 @@ test('regulation-default server creates the explicitly selected classic version 
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 120000,
 }, async () => {
   const srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, recovery: false, assetIndex: false,
-    versions: { enabled: 'all', default: 'act3autochess@V3_1' } });
+    versions: { enabled: 'all', default: 'act3autochess@V3_1_1' } });
   const P = (await import('puppeteer-core')).default;
-  const c = new Client(P, srv.url, 'classic-switch', { prefix: 'regulation-classic-switch' });
+  const c = new Client(P, srv.url, 'classic-switch', { prefix: 'regulation-classic-switch', lobbyVersion: 'act3autochess@V3_1_1' });
   try {
     await c.open('?render=fallback'); await c.enter('ClassicTester');
     await c.click('[data-testid="version-switch"]');

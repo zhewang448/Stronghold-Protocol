@@ -1289,7 +1289,7 @@ describe('websocket lobby', () => {
     assert.ok(h.sockets >= 1);
     assert.ok(h.sessions >= 1);
     assert.deepEqual(h.versions.enabled, VERSIONS.map(version => version.id));
-    assert.equal(h.versions.default, 'act3autochess@V3_1');
+    assert.equal(h.versions.default, 'act3autochess@V3_1_1');
   });
 });
 

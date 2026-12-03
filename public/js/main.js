@@ -431,9 +431,11 @@ function App() {
     else delete root.dataset.homeAccent;
     return () => { delete root.dataset.homeAccent; };
   }, [route, homeAccent]);
+  // the backdrop comes after the screen (its z-index keeps it under): theme.css hides it under a screen that paints all of
+  // itself with a sibling rule (§37.413)
   return html`<div class="app-root">
-    <div class="app-bg" aria-hidden="true"></div>
     ${error ? html`<${ScreenCrashed} error=${error} reset=${resetError} />` : html`<${Screen} key=${route} />`}
+    <div class="app-bg" aria-hidden="true"></div>
     ${route !== 'game' ? html`<${ChatPanel} />` : null}
     <${AnnouncementBanner} /><${AnnouncementHost} />
     <${SocialHost} />
@@ -551,8 +553,16 @@ async function boot() {
   // a cosmetic plugin's sound that will not load falls back like its art (content.js, DESIGN §32 P1a)
   installAudio({ getManifest: () => data.get('assets'), subscribe: store.subscribe, getState: store.get, selectRoute, seasonOf: musicSeason, settings: settingsStore.get(),
     onFailed: (url) => cosmetics.fail(url) });
-  // …and the music follows the art: the screen's track again when the cosmetic layers change its URLs
+  // …and the music follows the art: the screen's track again when the cosmetic layers change its URLs.
+  // installAudio runs before assets load, so the seasons key is chosen again once the manifest is in: a version id
+  // only when that file lists audio.seasons[<id>] (versions.js musicSeason). A missing file leaves the key alone.
   cosmetics.subscribe(() => audio.refreshBgm());
+  data.subscribe((name) => {
+    if (name !== 'assets') return;
+    const manifest = data.get('assets');
+    if (!manifest || typeof manifest !== 'object') return;
+    audio.setSeason(musicSeason(store.get(), manifest));
+  });
   data.load('assets').catch(() => {});
   // Warm the data cache in the background (missing files are tolerated).
   data.loadAll('config').catch(() => {});

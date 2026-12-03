@@ -425,6 +425,8 @@ Sources: [伤判效果](https://prts.wiki/w/伤判效果), [伤害分类](https:
 | [逻各斯](https://prts.wiki/w/逻各斯) | Source calculation, target arts addition and successful arts-damage riders use separate stages; HP loss does not generate the damage rider. S1 checks execution death before the talent and inherited-HP follow-up. Templates: `logos_t_2/core`, `logos_s_1`. |
 | [娜仁图亚](https://prts.wiki/w/娜仁图亚) | Attribute theft follows calculation but precedes target injury; it does not recalculate this instance's already computed base damage. |
 | Lord additions | Use each operator's template inputs and eligibility; precomputed ADDITION skips the source calculation event, retains target calculation and DEF/RES, and remains distinct from attack behavior. No profession-wide guess replaces per-template filters. |
+| 予愿安洁莉娜 T1 | Each eligible hit, including 伊比利亚骨刺刀's arts hit, produces one arts ADDITION. Incoming ADDITION cannot trigger T1. The knife hit stays NORMAL, so 卡西米尔 still follows it (§37.427). [PRTS talent notes](https://prts.wiki/w/予愿安洁莉娜#天赋) |
+| 遥 S2 | [ASSUMED] 汲取者之喙 and 汲取者之镰 return HP to 遥 when her splash deals damage. Their lifesteal cannot trigger S2. Other eligible self-heals splash around 遥 (§37.427). |
 | [棘刺](https://prts.wiki/w/棘刺) | Fixed BUFF poison is precomputed and ordinarily dodgeable; S2 filters native type and counters after 0.5 s; Delta derives gauge intake from source output. |
 | [仇白](https://prts.wiki/w/仇白) | Check control after the authored 0.1 s delay, then issue precomputed ADDITION; first-hit marks are deployment-local. |
 | Weakness selection | The 混乱 trait (`garrisons/battle.js weaknessType`): at each source calculation of phys / arts damage (not precomputed or source-less damage), compare the theoretical phys and arts damage from attack input/scales, the target's arts input addition, penetration and DEF/RES only — no damage multiplier or injury effect, no speculative event; near-equal keeps the type. 双模机械臂, 以己之长 and 赤刃明霄陈 still decide in `hit` with the mitigation-only comparison (`items/battle.js weaknessRetype`). Sources: [术语释义 弱点伤害](https://prts.wiki/w/术语释义), [下半盟约记录](https://prts.wiki/w/卫戍协议：盟约_下半/PRTS盟约记录) (混乱 备注). |
@@ -471,6 +473,21 @@ existing handlers. Delayed replacement callbacks explicitly hold battle completi
 punisher replacement has no artificial one-second delay. A leak does not count as a kill and silence does not
 suppress these death talents. Sources, exact ids and retained placement assumptions:
 [Regulation death-summon investigation](../research/sarkaz-death-spawns-20261113.md).
+
+### Regulation companion abilities
+
+The companions the round-83 audit left on their stats follow their PRTS pages and buff templates
+(`server/sim/content/enemies/regulation.js`, 规程 keys only): 速射轻弩手 / 劲弩手 直击 (an attack-class skill: three bolts
+0.1 s apart at the first ally in its row or column), 无畏掷弹兵 (once, its first damage while unsilenced and unblocked:
+four line bombs, then speed +0.7 and weight −2), 补给车 / 改装补给车 (per kind, one ATK +10 % stack and one 10 % 凋亡
+share per living unsilenced cart, at most 5, on every 重生造物 — 大君之触, 仁慈之触, 大君之赐, 慷慨之赐), 新生血裔 (attack
+scale 1 + 0.2 × the enemies its target blocks, 220 % lifesteal), the bombardiers' shell (it blows up 4 s after landing),
+骸骨卫士长 (its damager loses 40 ASPD for 5 s, not stacked or restarted), 狂暴凶豕兽 (weight 2, rush layers, crash and
+first-hit damage from its current move speed, precomputed), 乌萨斯突击者队长 (`enemy_1111_ucommd_2`, weight 2 [ASSUMED] from the
+handbook line 「只能被阻挡数大于等于2的单位阻挡」; the pinned row has no blackboard and `blockCnt` stays 1; the line that
+names 乌萨斯平民 and 斗士塔露拉 has no such unit in this mode), 神勇的帕拉杜利斯 (the initial mode's mark and charge; the 入戏
+branch needs a field state 规程 has not) and 诡核 / 异光体集养者 (one split below half HP). The kits mark their
+assumptions.
 
 ### Regulation Nymph fear garrison
 

@@ -137,9 +137,12 @@ untimed. Solo: free pick, no timer, no skip. Starting LP = `bands[id].totalHp`.
 
 `server/match/bandCommands.js` owns the command chain of a band with `skills` (currently 61 regulation strategies,
 74 skill rows). Covenant data has no command state. Unlocks advance monotonically by round, shop level, cumulative
-spending or bond member count. Each effect keeps its cost, round uses, total uses and ready round across command swaps.
-`ROUND_RESET` refills at prep start; `ALL_LIMIT` persists for the match; `DEFAULT` has no numeric stock. A cooldown N
-used in R is ready at R+N. These timing/stock choices are `[ASSUMED]` where the official tables specify no swap rule.
+spending or bond member count. Holding an effect keeps its cost, round uses, total uses and ready round, including
+across an in-place upgrade of the same chain. Picking that effect again from a 投机骰子 / 追随者们 draft replaces the
+record: cost returns to the row's `skill.cost`, uses and total uses return to 0, and it is ready (official screenshots,
+#1023, §37.429). `ROUND_RESET` refills at prep start; `ALL_LIMIT` persists for the match while the effect stays held;
+`DEFAULT` has no numeric stock. A cooldown N used in R is ready at R+N. These timing choices are `[ASSUMED]` where the
+official tables specify no clock.
 
 The private snapshot's `command` contains `effectId`, `bandId`, type, cost, cooldown, uses left, refusal reason, rich
 text, unlock parameters and exact valid targets. `g.command {effectId,target}` accepts `{}`, `{uid}`, `{slot}` or
@@ -160,9 +163,17 @@ ITEMS integration: import `openSkillChangeDraft(player, choiceId, ctx?)` from `s
 It returns false for unknown choices or commandless data. The pool is one row per other strategy chain, at the
 level the player would hold now: start at `skills[0]` and walk `next` while that row's unlock holds (the same rule
 as the held command). Official Followers screenshots (PR #940, 2026-11-14) include both ACTIVE and PASSIVE cards.
-A chain still on a NONE row is left out, as is the held chain. A resolved row whose buffs include
-`auto_chess_effect_replace` (变约 stays on the opening band) or `gain_band_skill_from_pool_in_prep` (追随者们' own
-per-round choice) is left out. `[ASSUMED]` exact server weights are unavailable. `commandDraft` exposes the first
+A chain still on a NONE row is left out, as is the held chain, except a leading empty NONE `band_skill_load_by_round`
+gate whose next row is ACTIVE and has `skill_transform_char_up_tier`: the draft offers that row from round 1
+(昆图斯, #1023). `[ASSUMED]` other leading round gates (但书, 信仰搅拌机) stay locked until their round. A resolved
+row is left out when it can no longer take effect: a PASSIVE with no buffs (opening LP only, 歌利亚); a row whose
+buffs are only `preparation_start_gain_chess_from_round` once every listed round has passed — the current round
+counts as passed once the phase is PREP or later, because these drafts open at or after `onPrepStart` (森蚺, Pith;
+芬 stays while any listed round is still ahead) `[ASSUMED]`. A resolved row whose buffs include
+`auto_chess_effect_replace` is left out unless every other buff is `skill_gain_bond_char` and `Match.bondPlayable`
+is true for that bond (歌蕾蒂娅; a grey 阿戈尔 core stays out; picking still applies 变约) `[ASSUMED]`.
+`gain_band_skill_from_pool_in_prep` (追随者们' own per-round choice) is left out. Touch (`auto_chess_change_map`)
+stays. `[ASSUMED]` exact server weights are unavailable. `commandDraft` exposes the first
 queued draft; `g.commandChoice {choiceId,idx}` takes a card. Ready waits for these choices, while bots and the prep
 deadline resolve them deterministically.
 
@@ -610,6 +621,12 @@ registry.garrison('SERVER_ADD_BOND_METHOD', {
   },
 });
 ```
+
+A comma-separated `bbStr.bond` is a list (`ids` in `garrisons/meta.js`). `SERVER_ADD_BOND_BOARD_SELL_PRICE`
+(棘刺) adds the same capped on-board sell-price total to each listed bond and skips an inactive bond on its own.
+[ASSUMED] 「每回合至多叠加N层」 is that cap on each bond, matching the other multi-bond grants. V3_1's single
+`iberiaShip` is one bond and is unchanged. The sum is the carrier's own board (`chess` only); a teammate's
+board is not included.
 
 ### 2.4 The handler context (`ctx`)
 Reads: `playerId seat name round phase modeId difficulty isSolo isCoop data (frozen raw data) gd (GameData) rng`
@@ -1395,7 +1412,7 @@ AI 策略保存在 AI 席位，开局时按本房数据再次检查；被占用�
 
 ## 2026-11-12 规程选择自编与领袖榜
 
-规程的大厅六槽预设与本局带入分开：BAND_DRAFT 后 CUSTOM_CHECK 逐阶带入零至二名，确认前库存为空。g.diyBring 以正式槽位确认，拒绝越阶上限、重复、未配置或被禁成员；[] 明确不带。旧 g.diyApply 仍服务其余四版本，在规程拒绝。确认随恢复、回档保留。领袖榜以 b.progress.ops 收集实际入账伤害，公开 leaderTop 最多三行；召唤物归召唤者，不超过席位已计入的血池伤害。扩展多人和个人库存边界见 [迁移记录](UPSTREAM-DEV-20261112.md)。
+规程的大厅六槽预设与本局带入分开：BAND_DRAFT 后 CUSTOM_CHECK 逐阶带入零至二名，确认前库存为空。g.diyBring 以正式槽位确认，拒绝越阶上限、重复、未配置或被禁成员；[] 明确不带。旧 g.diyApply 仍服务其余四版本，在规程拒绝。真人默认空选，计时结束时未确认则本局不带入自选。机器人及托管仍代选。确认随恢复、回档保留。领袖榜以 b.progress.ops 收集实际入账伤害，公开 leaderTop 最多三行；召唤物归召唤者，不超过席位已计入的血池伤害。扩展多人和个人库存边界见 [迁移记录](UPSTREAM-DEV-20261112.md)。
 Commercial Packaging includes both `sell_char_count_gain_equip_owner_bond` (second period) and
 `sell_char_count_gain_equip_owner_original` (first period), using the same `pack:<uid>` counter and each record's
 `params.count`. The watched field's effects feed both the sidebar and 本局信息 during prep and combat; fields with

@@ -30,6 +30,7 @@ import { ResumeMatchButton } from '../ui/resumeMatch.js';
 import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, ROOM_CODE_LEN, MAX_SEATS, MAX_SPECTATORS, modeIdFor, ERR, ERR_TEXT } from '../../../shared/constants.js';
 import { RANDOM_MODE } from '../../../shared/randomMode.js';
+import { useCover } from '../ui/cover.js';
 import { html, confirmDialog, useDialogFocus, Button, Icon, MicroLabel, Modal, Panel, TextField, PingPill, AvatarFrame, Spinner, DifficultyIcon, doctorNo } from '../ui/components.js';
 
 import { toast, toastError } from '../ui/toasts.js';
@@ -709,6 +710,7 @@ function ClassicProtocol({ card, roomMode, random, variant, difficulty, onDiffic
   const timedSolo = roomMode === 'solo' && soloTimedOf(getConfig(), currentVersion) === true;
   const [leaving, leave] = useLeave(onClose);
   const pageRef = useRef(null);
+  useCover(true, 'full', pageRef);
   useLayoutEffect(() => { pageRef.current?.querySelector('.proto-back')?.focus(); }, []);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && !document.querySelector('.modal, .guide, .lo, .st, [aria-modal="true"]')) { e.preventDefault(); e.stopPropagation(); leave(); } };
@@ -861,7 +863,7 @@ export function RegulationProtocol({ roomMode, difficulty, onDifficulty, onClose
   const sceneD = DIFFICULTIES.includes(glyph) ? glyph : 'FUNNY';
   const goArt = localAsset(OUTER, 'confirm_btn_bg');
   const off = sel?.info?.offBonds || [];
-  return html`<${Modal} open=${true} onClose=${onClose} class="proto proto--reg" veilClass="proto-veil">
+  return html`<${Modal} open=${true} onClose=${onClose} class="proto proto--reg" veilClass="proto-veil" cover="full">
     <div class="proto__body rp" style=${`--d-color:${color}`} data-difficulty=${glyph} data-mode=${roomMode} data-season=${season} data-look="official"
       data-script=${scriptOf(t('卫戍协议'))} data-testid="reg-picker">
       <div class="rp-bg" aria-hidden="true"><span class="rp-bg__mark">RHODES<br />ISLAND</span></div>
@@ -937,7 +939,7 @@ export function AllianceSelect({ customCode, onCustomCode, customCodeOk, onClose
   const [leaving, leave] = useLeave(onClose);
   const pageRef = useRef(null);
   const directoryButton = useRef(null);
-  useDialogFocus(true, pageRef, leave);
+  useDialogFocus(true, pageRef, leave, { cover: 'full' });
   useLayoutEffect(() => {
     if (!focusDirectory) return undefined;
     // Wait for the directory's focus trap to finish restoring its now-unmounted trigger.
@@ -1405,7 +1407,7 @@ export function LobbyScreen() {
       brief=${randomMode ? html`<${FirepowerBrief} variant=${fpVariant} onVariant=${pickVariant} />` : null}
       privateRoom=${privateRoom} onPrivate=${setPrivateRoom} online=${online} maint=${maint} busy=${busy} isSearching=${isSearching}
       onCreate=${sheetChained && roomMode === 'coop' ? createCoop : create} onBrowse=${openSearch} chained=${sheetChained} ladder=${ladder} modeId=${shownMode} onMode=${pickLadderMode} season=${season} />`;
-  return html`<div class="screen lobby-screen lobby-hub" data-hub-theme=${backdropTheme(bg)} data-season=${season} data-extras=${extras ? '1' : undefined} data-covered=${sweepOpen ? 'sweep' : undefined}>
+  return html`<div class="screen lobby-screen lobby-hub" data-hub-theme=${backdropTheme(bg)} data-season=${season} data-extras=${extras ? '1' : undefined}>
     <${HubBackdrop} bg=${bg} season=${season} />
     <header class="topbar hub-topbar">
       <div class="topbar__left">

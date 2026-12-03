@@ -23,6 +23,7 @@ import { bondRimKey, useBondRim } from './bondTheme.js';
 import { PixBot } from './pixbots.js';
 import { playerSeatColor } from './playerSeries.js';
 import { LiveArt } from './dynamicIllustration.js';
+import { openCover, refreshCover } from './cover.js';
 
 /**
  * h() for htm with its static-subtree cache switched off. htm keeps the vnode it built for a fully static subtree in
@@ -437,15 +438,19 @@ const modalStack = []; // open modals, topmost last: only the topmost handles ke
 /**
  * Shared dialog focus lifecycle: trap Tab in the topmost dialog and restore its opener on close.
  * @param {boolean} open @param {{ current: any }} boxRef @param {Function} [onClose]
+ * @param {{ cover?: 'full'|'dim' }} [opts]
  */
-export function useDialogFocus(open, boxRef, onClose) {
+export function useDialogFocus(open, boxRef, onClose, { cover = 'dim' } = {}) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useLayoutEffect(() => {
     if (!open) return undefined;
     const token = {};
     modalStack.push(token);
+    // the focus is read before the overlay covers anything (a covered opener loses it), and given back only after
+    // the overlay is gone (a covered opener cannot take it)
     const prevFocus = typeof document !== 'undefined' ? document.activeElement : null;
+    const uncover = openCover(cover, boxRef);
     const box = boxRef.current;
     // The independent guide can open above SettingsModal (its z-index is higher than --z-modal).
     const topmost = () => modalStack[modalStack.length - 1] === token && !document.querySelector('.guide');
@@ -484,20 +489,24 @@ export function useDialogFocus(open, boxRef, onClose) {
       window.removeEventListener('focusin', onFocus);
       const i = modalStack.indexOf(token);
       if (i >= 0) modalStack.splice(i, 1);
+      uncover();
       prevFocus?.focus?.();
     };
-  }, [open]);
+  }, [open, cover]);
+  // the overlay's element may be replaced while it is open: the cover follows it
+  useLayoutEffect(() => { if (open) refreshCover(); });
 }
 
 /**
  * Modal dialog (declarative). Esc / backdrop click call onClose.
  * @param {{ open: boolean, title?: any, micro?: string, tone?: string, onClose?: Function, actions?: any,
- *   width?: string, closeOnBackdrop?: boolean, class?: string, veilClass?: string, children?: any }} props
- * `veilClass` styles the backdrop itself (e.g. a dialog that dims the field without blurring it).
+ *   width?: string, closeOnBackdrop?: boolean, class?: string, veilClass?: string, cover?: 'full'|'dim', children?: any }} props
+ * `veilClass` styles the backdrop itself (e.g. a dialog that dims the field without blurring it). `cover` 'full' for a
+ * dialog that fills the screen with an opaque veil (what it covers is not drawn, ui/cover.js), else 'dim'.
  */
-export function Modal({ open, title, micro, tone = 'mint', onClose, actions, width, closeOnBackdrop = true, class: cls, veilClass, children }) {
+export function Modal({ open, title, micro, tone = 'mint', onClose, actions, width, closeOnBackdrop = true, class: cls, veilClass, cover = 'dim', children }) {
   const boxRef = useRef(null);
-  useDialogFocus(open, boxRef, onClose);
+  useDialogFocus(open, boxRef, onClose, { cover });
   if (!open) return null;
   return html`<div class=${cx('modal', veilClass)} role="presentation"
       onMouseDown=${(e) => { if (closeOnBackdrop && e.target === e.currentTarget && onClose) onClose(); }}>

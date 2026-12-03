@@ -9,8 +9,13 @@ even though these tiles are passable. Ordinary passable ground remains eligible;
 round's already-marked cells retain their existing restrictions. See META §1.1a and the PR #940 follow-up recording.
 
 投机骰子 (`skill_change_1`) and 追随者们 (`skill_change_2`) each offer one row of every other strategy chain:
-the ACTIVE or PASSIVE row the player would hold now. A chain still on NONE, the chain already held, a 变约 row
-(`auto_chess_effect_replace`) and 追随者们' own per-round choice are left out. See META §1.1a.
+the ACTIVE or PASSIVE row the player would hold now, except a row that can no longer take effect (an opening-only
+passive with no buffs, a preparation-start grant whose rounds have all passed, a bond grant whose bond is not
+playable). A chain still on NONE is left out, except a leading round gate whose next row is
+`skill_transform_char_up_tier` (昆图斯: the draft offers that active row from round 1). The chain already held is
+left out. A 变约 row (`auto_chess_effect_replace`) is left out unless its only other buffs are `skill_gain_bond_char`
+and that bond is playable (歌蕾蒂娅). 追随者们' own per-round choice is left out. Picking a card starts that effect's
+cost and stock fresh; an in-place upgrade keeps the record. See META §1.1a.
 
 ### 6.1 State machine (Match.js)
 
@@ -501,7 +506,7 @@ The view uses the same clamped pool balance as purchases, merges and sales; pers
 
 ### 规程迁移补充（2026-11-09）
 
-规程按官方表提供每阶六个正式自选位置，在策略选择后进入 CUSTOM_CHECK「选择自编」，每阶带入零至两名；未确认之前个人自选库存为空，明确空名单禁用该阶，未带入者不进本局商店。有核心盟约的干员仅在所有核心均置灰时不能带入；无核心盟约的干员仅在附加盟约全灰时不能带入。单人／仅一名真人不计时，多人按表内 30 秒；超时按正式槽位顺序默认选择，托管即时确认，最后选择者离开即时推进。机器人按上游确定性规则生成合法自选。规程的旧候补与批量选择保存在旧预设中，既不进入选择页，也不改变正式槽位；原四版本继续候补与 INFO_CHECK 批量应用规则。已确认的 diyBring 随恢复与回档保留，不重新选择。来源为上游 §37.114；本次取舍和本库验证见 [2026-11-12 迁移记录](../UPSTREAM-DEV-20261112.md)。
+规程按官方表提供每阶六个正式自选位置，在策略选择后进入 CUSTOM_CHECK「选择自编」，每阶带入零至两名；未确认之前个人自选库存为空，明确空名单禁用该阶，未带入者不进本局商店。有核心盟约的干员仅在所有核心均置灰时不能带入；无核心盟约的干员仅在附加盟约全灰时不能带入。单人／仅一名真人不计时，多人按表内 30 秒；真人默认空选，超时未确认则本局不带入自选。托管按正式槽位顺序代选并即时确认，最后选择者离开即时推进。机器人按上游确定性规则生成合法自选。规程的旧候补与批量选择保存在旧预设中，既不进入选择页，也不改变正式槽位；原四版本继续候补与 INFO_CHECK 批量应用规则。已确认的 diyBring 随恢复与回档保留，不重新选择。来源为上游 §37.114；本次取舍和本库验证见 [2026-11-12 迁移记录](../UPSTREAM-DEV-20261112.md)。
 ### Special communicator recruitment
 
 The profile's `recruitTierExempt` explicitly marks only Ironhide. A first-bond communicator used on that special carrier

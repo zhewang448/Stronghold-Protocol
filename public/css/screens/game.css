@@ -404,7 +404,7 @@
 @keyframes capfx-out { to { transform: translateY(-100%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .capfx { display: none; }
-  .gtop__cap .capsule > * { animation: none; visibility: visible; }}
+  .gtop__cap .capsule > * { animation: none; visibility: inherit; }} /* inherit, not visible: a covered screen stays hidden (ui/cover.js) */
 .bossbar { position: relative; flex: 1; min-width: 2.2rem; height: .2rem; background: rgba(0, 0, 0, .6); border: 1px solid rgba(255, 122, 51, .5); overflow: hidden; }
 .bossbar__fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #b8340d, var(--orange-hi)); box-shadow: 0 0 .1rem rgba(255, 110, 40, .8); transition: width 300ms var(--ease-out); }
 .bossbar__txt { position: absolute; inset: 0; display: grid; place-items: center; font-size: .14rem; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
@@ -637,10 +637,14 @@
 .pavatar__x .icon, .pavatar__door .icon { width: 60%; height: 60%; filter: drop-shadow(0 0 4px #000); }
 
 /* ---- effects ---------------------------------------------------------------------------------------------- */
-.gm__effects { position: absolute; right: .3rem; top: 2.4rem; }
+/* The strategy column (its commands are dragged or clicked) starts under the top bar's right column: 2.4rem under the
+   hand-made clock; under an official pack's countdown and the ready face on it, .3rem below their foot (--gm-cd-foot,
+   ui/prefab/hud.js countdownFoot; .3rem = the top bar's .2rem top padding + a .1rem gap). 可露希尔's TV reaches 3.15rem
+   and its ready face (z-index 3) lay over the command and the first icon. */
+.gm__effects { position: absolute; right: .3rem; top: max(2.4rem, calc(var(--gm-cd-foot, 0rem) + .3rem)); }
 /* 准备就绪 refused (the temp row holds pieces): its reason shows under the button and pushes the ready count down —
    the effects column follows, or the count runs into it on phones */
-.gm.has-readywhy .gm__effects { top: calc(2.4rem + max(.3rem, calc(16px * var(--sp-ui, 1)))); }
+.gm.has-readywhy .gm__effects { top: calc(max(2.4rem, calc(var(--gm-cd-foot, 0rem) + .3rem)) + max(.3rem, calc(16px * var(--sp-ui, 1)))); }
 .effects { display: flex; flex-direction: column; align-items: flex-end; gap: .08rem; }
 .effect {
   position: relative; width: .5rem; height: .5rem; display: grid; place-items: center;
@@ -848,8 +852,10 @@
 
 .chud { position: absolute; inset: 0; pointer-events: none; }
 .chud > * { pointer-events: auto; }
+/* Under the strategy column; it moves down as far as the column does under an official pack's countdown (--gm-cd-foot,
+   .gm__effects: 2.4rem → foot + .3rem), so the same four rows stay clear of it as under the hand-made clock. */
 .dpbox {
-  position: absolute; right: .3rem; top: 50%; transform: translateY(-50%);
+  position: absolute; right: .3rem; top: calc(50% + max(0rem, calc(var(--gm-cd-foot, 0rem) - 2.1rem))); transform: translateY(-50%);
   display: flex; flex-direction: column; align-items: center; gap: .02rem; padding: .1rem .12rem;
   background: rgba(8, 11, 10, .85); border: 1px solid var(--line-2); border-right: 3px solid var(--mint-500);
 }

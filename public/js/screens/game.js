@@ -126,6 +126,7 @@ import { RoundPopup, PhasePopup, phasePopupOf, roundsToBoss, preloadPopupArt } f
 import { usePrefabPack } from '../ui/prefab/view.js';
 import { avatarBadgePack, hasAvatarBadges } from '../ui/avatarBadges.js';
 import { RegRoundResult, RegHelpBattle, RegYourTurn, packBanners } from '../ui/prefab/banners.js';
+import { countdownFoot } from '../ui/prefab/hud.js';
 import { openGuide } from '../ui/guide.js';
 import { actions, onRefreshBusy } from '../ui/gameActions.js';
 import { PingIcon, activePings, pingTileAt, pingFieldTile, pingViewTile, pingRect } from '../ui/fieldPings.js';
@@ -343,6 +344,10 @@ function MatchScreen() {
   // The selected initial terminal shares the already loaded pack for its discs and avatar badges.
   const bondPack = playerSettings.uiTheme === 'ac_n_initial' ? badgeBase : themePf;
   const bondTheme = useMemo(() => bondThemeFromPack(bondPack), [bondPack]);
+  // the strategy column starts under the pack's countdown and the ready face on it (ui/prefab/hud.js countdownFoot), and
+  // the DP counter under it moves down as far: 可露希尔's TV covered the strategy commands; the hand-made clock keeps both
+  const cdFoot = useMemo(() => countdownFoot(themePf), [themePf]);
+  const cdFootStyle = cdFoot > 0 ? { '--gm-cd-foot': `${cdFoot}rem` } : null;
   // gameplay plugins (DESIGN §32.6): the HUD corner's MOD mark — re-rendered only when the room's content changes
   const modRoom = useStore((s) => (s.room?.content?.vanilla === false ? s.room : null), (a, b) => (a?.content ?? null) === (b?.content ?? null));
   // the room's spectator seats for the top bar's 观战席 capsule (ui/hud.js SpectatorPill; GitHub #120): room.state keeps coming
@@ -1618,11 +1623,9 @@ function MatchScreen() {
         setSel(wasSel ? null : { uid: e.uid });
         if (wasSel) setDetail((d) => (d?.kind === 'piece' && d.uid === e.uid ? null : d));
       }),
-      // a tap on the ground itself: a stage device on the tile (阻隔工事 / “双眼皮” / 射击台 / 源石流发生装置: GitHub #228, PR
-      // #229) explains itself first — the renderer's pick skips devices, so the tap lands here —, then a special terrain
-      // tile (GitHub issue #184 「建议加入对于特殊地形的单击信息提示」) — 活性源石 / 沼泽 / 排气格栅 / 深水区 / 红蓝门 /
-      // 传送, with the numbers of the stage behind the board. An ordinary tile (road / floor / wall) says nothing, so the
-      // press keeps its other meanings (deselect, close).
+      // Show the stage device on the tile first (GitHub #228). A prep cannon's primary click reports its body in
+      // stage coordinates (including a row-6 mount outside the deployment grid). Otherwise show special terrain
+      // from the displayed stage (GitHub #184). An ordinary tile says nothing, so the press keeps its other meanings.
       view.on('tileClick', (t) => {
         if (!t || !Number.isInteger(t.row) || !Number.isInteger(t.col)) return;
         const L = live.current;
@@ -1636,7 +1639,7 @@ function MatchScreen() {
           }
           return;
         }
-        const [row, col] = L.terrainTile(t.row, t.col);
+        const [row, col] = t.stageTile ? [t.row, t.col] : L.terrainTile(t.row, t.col);
         const device = L.deviceBattle
           ? deviceTipAt(L.terrainStage, row, col, { units: [...deviceUnitsRef.current.values()], snap: snapUnitsRef.current })
           : deviceInfo(L.terrainStage, row, col);
@@ -2243,7 +2246,7 @@ function MatchScreen() {
       ready=${phase === PHASE.PREP && !!priv?.ready} />` : null}
     ${showPrep && view && viewKind !== 'loading' && priv && !pen ? html`<${StandInTags} view=${view} priv=${priv} getChess=${gd.chess} backups=${gd.backups} diyData=${{ chess: data.get('chess'), backups: data.get('backups') }} />` : null}
 
-    <div class=${cx('gm__hud', hudIn && `is-${hudIn}`)} ref=${hudElRef}>
+    <div class=${cx('gm__hud', hudIn && `is-${hudIn}`)} ref=${hudElRef} style=${cdFootStyle}>
       <${TopBar} pub=${pub} priv=${priv} conn=${conn} hud=${hud} total=${total} drawer=${drawer} view=${view}
         onExit=${() => setExitOpen(true)} onDrawer=${(t) => setDrawer((d) => (d ? null : t))} onReady=${toggleReady}
         readyBusy=${readyBusy} readyCount=${readyCount} playerCount=${solo ? 1 : aliveCount}

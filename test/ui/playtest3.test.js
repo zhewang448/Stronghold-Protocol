@@ -197,6 +197,80 @@ describe("2: the own LP's pending loss is marked live while the battle runs", ()
     }
     m.dispose();
   });
+
+  test('server-run normal battles broadcast counted leaks while both human fields are still running', async () => {
+    const { makeMatch } = await import('../match/harness.js');
+    const { getVersionData } = await import('../../server/data.js');
+    const { battleProgress } = await import('../../server/sim/spec.js');
+    const data = getVersionData('act3autochess@V3_1');
+    const h = makeMatch({ mode: 'coop', modeId: 'mode_multi_hard', difficulty: 'HARD', data, humans: 2, bots: 0,
+      seed: 7, instant: false, clientCombat: false, captureFrames: false }).start();
+    const m = h.m;
+    try {
+      h.toPrep(1, { band: 'band_amiya' });
+      m.handle('p_0', { t: 'g.ready', ready: true });
+      m.handle('p_1', { t: 'g.ready', ready: true });
+      h.run(() => m.phase === PHASE.COMBAT);
+      const fields = ['p_0', 'p_1'].map((pid) => m.fields.find((f) => f.players.includes(pid)));
+      const seen = new Set();
+      for (let i = 0; i < 120 && fields.every((f) => f.live); i++) {
+        h.sched.advance(250);
+        const counts = fields.map((f) => battleProgress(f.battle).leaks);
+        if (!counts.every((n) => n > 0) || !fields.every((f) => f.live)) continue;
+        h.sched.advance(150);
+        const pub = h.lastBc('m.public');
+        for (let j = 0; j < fields.length; j++) {
+          const current = battleProgress(fields[j].battle).leaks;
+          assert.equal(pub.players.find((p) => p.playerId === fields[j].players[0]).pendingLp, Math.min(m.gd.lpCapPerRound, current));
+        }
+        seen.add(counts[0]);
+      }
+      assert.ok(seen.size >= 2, `multiple live updates: ${[...seen].join(', ')}`);
+    } finally {
+      m.dispose();
+    }
+  });
+
+  test('server-run broadcasts ignore uncounted leaks and changes beyond the LP cap', async () => {
+    const { makeMatch } = await import('../match/harness.js');
+    const h = makeMatch({ mode: 'coop', humans: 2, bots: 0, fake: true, instant: false, clientCombat: false, captureFrames: false }).start();
+    const m = h.m;
+    try {
+      h.toPrep(1);
+      m.handle('p_0', { t: 'g.ready', ready: true });
+      m.handle('p_1', { t: 'g.ready', ready: true });
+      h.run(() => m.phase === PHASE.COMBAT);
+      h.sched.advance(250);
+      const field = m.fields.find((f) => f.players.includes('p_0'));
+      const leaked = [];
+      field.battle._perPlayer = { p_0: { leaked } };
+      const other = m.fields.find((f) => f.players.includes('p_1'));
+      const otherLeaks = [];
+      other.battle._perPlayer = { p_1: { leaked: otherLeaks } };
+      const broadcasts = () => h.bc.filter((msg) => msg.t === 'm.public').length;
+      const pending = (pid) => h.lastBc('m.public').players.find((p) => p.playerId === pid).pendingLp;
+
+      const before = broadcasts();
+      leaked.push({ counted: false });
+      h.sched.advance(250);
+      assert.equal(broadcasts(), before, 'uncounted leaks do not dirty public state');
+      leaked.push({ counted: true });
+      otherLeaks.push({ counted: true }, { counted: true });
+      h.sched.advance(250);
+      assert.equal(pending('p_0'), 1);
+      assert.equal(pending('p_1'), 2);
+      leaked.push(...Array.from({ length: m.gd.lpCapPerRound }, () => ({ counted: true })));
+      h.sched.advance(250);
+      assert.equal(pending('p_0'), m.gd.lpCapPerRound);
+      assert.equal(pending('p_1'), 2);
+      const capped = broadcasts();
+      leaked.push({ counted: true });
+      h.sched.advance(250);
+      assert.equal(broadcasts(), capped, 'the capped loss has not changed');
+    } finally {
+      m.dispose();
+    }
+  });
 });
 
 // ---- 3: the temp overflow row --------------------------------------------------------------------------------------
@@ -275,8 +349,10 @@ describe('3: the temp overflow row (临时整备区)', () => {
     assert.match(game, /const readyWhy = phase === PHASE\.PREP && alive && !priv\?\.ready && \(hasPersonalChoice \|\| temp\.count > 0\);/);
     assert.match(game, /readyWhy && 'has-readywhy'/);
     const css = read('public/css/screens/game.css');
-    assert.match(css, /\.gm__effects \{ position: absolute; right: \.3rem; top: 2\.4rem; \}/);
-    assert.match(css, /\.gm\.has-readywhy \.gm__effects \{ top: calc\(2\.4rem \+ max\(\.3rem, 16px\)\); \}/);
+    // 2.4rem under the hand-made clock, under an official pack's countdown cluster otherwise (--gm-cd-foot: the community
+    // report on 可露希尔's countdown, test/ui/countdown-strategy.test.js); the reason line moves it from either top
+    assert.match(css, /\.gm__effects \{ position: absolute; right: \.3rem; top: max\(2\.4rem, calc\(var\(--gm-cd-foot, 0rem\) \+ \.3rem\)\); \}/);
+    assert.match(css, /\.gm\.has-readywhy \.gm__effects \{ top: calc\(max\(2\.4rem, calc\(var\(--gm-cd-foot, 0rem\) \+ \.3rem\)\) \+ max\(\.3rem, 16px\)\); \}/);
   });
 });
 

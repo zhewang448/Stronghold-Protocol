@@ -27,18 +27,18 @@ function run(opts = {}, env = {}) {
   }
 }
 
-const ALL = ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1', 'act3autochess@V3_1'];
+const ALL = ['act2autochess', 'act2autochess@V2_1', 'act1autochess', 'act1autochess@V1_1', 'act3autochess@V3_1', 'act3autochess@V3_1_1'];
 
 test('default and explicit all enable every version in registry order; the lobby preselects regulation', () => {
   assert.deepEqual(run().enabled, ALL);
-  assert.equal(run().default, 'act3autochess@V3_1');
+  assert.equal(run().default, 'act3autochess@V3_1_1');
   assert.equal(run().maxHosts, ALL.length - 1);
   assert.deepEqual(run().warnings, []);
   const r = run({ versions: { enabled: 'all' } });
   assert.deepEqual(r, run({}, { SP_VERSIONS: 'all' }));
   assert.deepEqual(r, run({ versions: { enabled: 'all' } }));
   assert.deepEqual(r.enabled, ALL);
-  assert.equal(r.default, 'act3autochess@V3_1');
+  assert.equal(r.default, 'act3autochess@V3_1_1');
   assert.equal(r.maxHosts, ALL.length - 1);
   assert.deepEqual(r.warnings, []);
 });
@@ -52,8 +52,8 @@ test('SP_VERSIONS=act2autochess, or that one id in the option, narrows to 第二
 test("SP_VERSIONS=all enables every version in registry order, one host each beyond the default", () => {
   const r = run({}, { SP_VERSIONS: 'all' });
   assert.deepEqual(r.enabled, ALL);
-  assert.equal(r.default, 'act3autochess@V3_1');
-  // without 规程 the unset default is 第二期下半 again
+  assert.equal(r.default, 'act3autochess@V3_1_1');
+  // without 第三期下半 the unset default is 第二期下半 again (LOBBY_DEFAULT_VERSION or else DEFAULT_VERSION)
   assert.equal(run({}, { SP_VERSIONS: 'act2autochess,act1autochess' }).default, 'act2autochess');
   assert.equal(r.maxHosts, ALL.length - 1);
   assert.deepEqual(r.warnings, []);
