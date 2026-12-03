@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createInterface } from 'node:readline';
 import { runningInstance } from '../server/instance.js';
 import { probePort, classifyAddresses, hostUrl, KIND_LABEL } from '../tools/doctor.mjs';
 import { checkAssets, checkData, checkDeps, checkVendor } from '../tools/setup.mjs';
@@ -31,6 +32,7 @@ export function parseDesktopArgs(args) {
       if (arg === '--versions') options.versions = value;
       else options.versionDefault = value;
     } else if (arg === '--tunnel') options.tunnel = true;
+    else if (arg === '--refresh-assets-index') options.refreshAssets = true;
     else if (arg === '--no-setup') options.setup = false;
     else if (arg !== '--no-open') throw new Error('Unknown desktop launcher option: ' + arg);
   }
@@ -104,7 +106,8 @@ export async function launchDesktop(options, { root = ROOT, spawnImpl = spawn, p
       if (options.versionDefault !== undefined) args.push('--version-default', options.versionDefault);
       if (options.tunnel) args.push('--tunnel');
       if (!options.setup) args.push('--no-setup');
-      const child = spawnImpl(process.execPath, args, { cwd: root, env: { ...process.env, NO_COLOR: '1', SP_ADMIN: '1', SP_REQUIRE_ADMIN: '1' },
+      if (options.refreshAssets) args.push('--refresh-assets-index');
+      const child = spawnImpl(process.execPath, args, { cwd: root, env: { ...process.env, NO_COLOR: '1', SP_ADMIN: '1', SP_REQUIRE_ADMIN: '1', SP_DESKTOP_PROGRESS: '1' },
         stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
       for (const stream of [child.stdout, child.stderr]) if (stream) {
         stream.setEncoding('utf8');
@@ -129,9 +132,22 @@ export async function launchDesktop(options, { root = ROOT, spawnImpl = spawn, p
 async function main() {
   const options = parseDesktopArgs(process.argv.slice(2));
   if (options.action === 'status') console.log(JSON.stringify(await desktopStatus({ port: options.port })));
-  else if (options.action === 'inspect') console.log(JSON.stringify({ deps: checkDeps(), vendor: checkVendor(), data: checkData(), assets: checkAssets() }));
+  else if (options.action === 'inspect') console.log(JSON.stringify({ deps: checkDeps(), vendor: checkVendor(), data: checkData(), assets: checkAssets({ inspectIndex: true }) }));
   else if (options.action === 'restart') console.log(JSON.stringify(await restartDesktop({ port: options.port })));
-  else process.exitCode = await launchDesktop(options);
+  else {
+    // Wait for the desktop to assign this process to its Windows job before spawning children.
+    if (process.env.SP_DESKTOP_LAUNCH_GATE === '1') {
+      const gate = createInterface({ input: process.stdin, terminal: false });
+      try {
+        const first = await gate[Symbol.asyncIterator]().next();
+        if (first.value !== 'start') return;
+      } finally {
+        gate.close();
+        process.stdin.destroy();
+      }
+    }
+    process.exitCode = await launchDesktop(options);
+  }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((error) => { console.error(redactLog(error.message)); process.exitCode = 1; });

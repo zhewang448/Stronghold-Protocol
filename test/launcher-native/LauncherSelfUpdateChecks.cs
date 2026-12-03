@@ -35,6 +35,31 @@ static class LauncherSelfUpdateChecks
             routes["https://api.github.com/repos/"+LauncherSelfUpdate.Repository+"/releases?per_page=30"]=JsonSerializer.SerializeToUtf8Bytes(new[]{new{tag_name=tag,draft=false,prerelease=false,assets}});
             using var http=new HttpClient(new Handler(routes));var updater=new LauncherSelfUpdate(http);
             var found=await updater.CheckAsync(new Version(1,1,0));Check(found?.Version=="9.9.9","self check compares launcher version without a game directory or Node");
+            var reset = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds());
+            using (var limited = new HttpClient(new StatusHandler(HttpStatusCode.Forbidden, reset)))
+            {
+                try
+                {
+                    await new LauncherSelfUpdate(limited).CheckAsync(new Version(1, 4, 1));
+                    throw new Exception("A rate-limited check cannot report that the launcher is up to date.");
+                }
+                catch (LauncherRateLimitException error)
+                {
+                    Check(error.RetryAt == reset, "rate-limited GitHub check exposes the retry time from the API");
+                }
+            }
+            using (var forbidden = new HttpClient(new StatusHandler(HttpStatusCode.Forbidden)))
+            {
+                try
+                {
+                    await new LauncherSelfUpdate(forbidden).CheckAsync(new Version(1, 4, 1));
+                    throw new Exception("Expected an ordinary HTTP error.");
+                }
+                catch (HttpRequestException error)
+                {
+                    Check(error.StatusCode == HttpStatusCode.Forbidden, "plain forbidden response remains a separate error");
+                }
+            }
             Check(await updater.CheckAsync(new Version(9,9,9)) is null,"equal launcher version is not repeatedly downloaded");
             var standaloneTag = "launcher-v9.9.9";
             var standalonePrefix = "https://github.com/" + LauncherSelfUpdate.Repository + "/releases/download/" + standaloneTag + "/";
@@ -78,6 +103,19 @@ static class LauncherSelfUpdateChecks
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
         {token.ThrowIfCancellationRequested();return Task.FromResult(routes.TryGetValue(request.RequestUri!.AbsoluteUri,out var bytes)?new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(bytes)}:new HttpResponseMessage(HttpStatusCode.NotFound));}
+    }
+    private sealed class StatusHandler(HttpStatusCode status, DateTimeOffset? reset = null) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            var response = new HttpResponseMessage(status);
+            if (reset is { } retry)
+            {
+                response.Headers.Add("X-RateLimit-Remaining", "0");
+                response.Headers.Add("X-RateLimit-Reset", retry.ToUnixTimeSeconds().ToString());
+            }
+            return Task.FromResult(response);
+        }
     }
 }
 #endif

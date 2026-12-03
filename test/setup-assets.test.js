@@ -53,6 +53,21 @@ for (const kind of ['directory', 'empty', 'missing', 'file']) {
   });
 }
 
+test('desktop asset check distinguishes missing indexed models from stale index entries', async (t) => {
+  const { setup, put } = await fixture(t, 'missing');
+  const first = '/assets/spine/enemy/enemy_9024_acsgnt/acsgnt';
+  const second = '/assets/spine/enemy/enemy_9025_aclts/aclts';
+  put('data/assets.json', JSON.stringify([first + '.atlas', first + '.skel', first + '.png', second + '.skel']));
+  put('.cache/ark-models/models_data.json', JSON.stringify({ data: {
+    '9025_aclts': { assetList: { '.atlas': 'a.atlas', '.skel': 'a.skel', '.png': 'a.png' } },
+  } }));
+  const status = setup.checkAssets({ inspectIndex: true });
+  assert.equal(status.missing, 4);
+  assert.equal(status.staleModelCount, 1);
+  for (const ext of ['.atlas', '.skel', '.png']) put('public' + first + ext, 'fixture');
+  assert.equal(setup.checkAssets({ inspectIndex: true }).staleModelCount, 0);
+});
+
 for (const [script, flags] of [['setup', ['--check', '--no-local', '--no-scenes']], ['doctor', ['--port', '0', '--host', '127.0.0.1']]]) {
   test(`${script} CLI warns when manifest files are directories`, async (t) => {
     const { root, put } = await fixture(t, 'directory');

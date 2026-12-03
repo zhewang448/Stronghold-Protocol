@@ -1,9 +1,14 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace StrongholdProtocolLauncher.Services;
 
 public sealed record InstanceProfile(string Id, string Name, string Root, int Port, string Mode)
 {
+    [JsonIgnore] public string? InstalledVersion { get; init; }
+    [JsonIgnore] public string DisplayTitle => InstanceNaming.VersionFromName(Name) is string version ? Name[..^(version.Length + 3)] : Name;
+    [JsonIgnore] public string DisplayDetails => (InstalledVersion ?? InstanceNaming.VersionFromName(Name)) is string version
+        ? $"{version}  ·  :{Port}" : $":{Port}";
     public override string ToString() => $"{Name} · {Port}";
 }
 public sealed record InstanceSettings(string? SelectedId, List<InstanceProfile> Instances);
@@ -20,7 +25,7 @@ public static class InstanceProfiles
         {
             var value = JsonSerializer.Deserialize<InstanceSettings>(File.ReadAllText(file ?? DefaultPath));
             var profiles = (value?.Instances ?? []).Where(IsValid).DistinctBy(p => p.Id)
-                .Select(p => p with { Name = InstanceNaming.NormalizeLegacyName(p.Name, p.Root) }).ToList();
+                .Select(InstanceNaming.RefreshProfile).ToList();
             return new(profiles.Any(p => p.Id == value?.SelectedId) ? value!.SelectedId : profiles.FirstOrDefault()?.Id, profiles);
         }
         catch { return new(null, []); }

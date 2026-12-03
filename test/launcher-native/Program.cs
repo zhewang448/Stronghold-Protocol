@@ -5,6 +5,14 @@ using System.Text;
 using System.Text.Json;
 using StrongholdProtocolLauncher.Services;
 
+#if DESKTOP_LAUNCH
+if (args is ["--launch-cancellation", var node] && OperatingSystem.IsWindows())
+{
+    await DesktopLaunchChecks.Run(node);
+    return;
+}
+#endif
+
 #if DOWNLOAD_PROXY
 if (args.Length == 1 && args[0] == "--system-proxy-live")
 {

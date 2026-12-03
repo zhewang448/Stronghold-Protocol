@@ -34,6 +34,7 @@
 //   --offline        same read-only checks as --check; --no-network is an alias
 //   --no-assets      skip art/audio and optional plugin official-table downloads
 //   --refresh-index  re-download needed official tables (otherwise existing tables are reused)
+//   --refresh-assets-index  refresh the CDN asset indexes when filling a missing asset set
 //   --asset-source=M direct (default) or mirror (opt-in; no public-IP lookup)
 //                    SP_ASSET_SOURCE sets the default; SP_GITHUB_PROXY sets the HTTPS prefix (https://gh-proxy.com/)
 //                    An empty SP_GITHUB_PROXY disables the proxy, including in mirror mode.
@@ -219,7 +220,7 @@ function manifestUrls(node, out = []) {
  * Downloaded art/audio complete? Compares data/assets.json with public/.
  * @returns {{ ok: boolean, present: boolean, manifest: boolean, total: number, missing: number, sample: string[], bytes: number }}
  */
-export function checkAssets() {
+export function checkAssets({ inspectIndex = false } = {}) {
   const pub = path.join(ROOT, 'public');
   const present = exists(path.join(pub, 'assets'));
   const m = readJson(path.join(ROOT, 'data', 'assets.json'));
@@ -231,7 +232,20 @@ export function checkAssets() {
     try { st = fs.statSync(path.join(pub, ...u.split('/').filter(Boolean).map(decodeURIComponent))); } catch { /* missing */ }
     if (!st || !st.isFile() || !st.size) missing.push(u);
   }
-  return { ok: present && missing.length === 0 && urls.length > 0, present, manifest: true, total: urls.length, missing: missing.length, sample: missing.slice(0, 5), bytes: Number(m.stats?.bytes) || 0 };
+  const status = { ok: present && missing.length === 0 && urls.length > 0, present, manifest: true, total: urls.length, missing: missing.length, sample: missing.slice(0, 5), bytes: Number(m.stats?.bytes) || 0 };
+  return inspectIndex ? { ...status, staleModelCount: missingCachedEnemyModels(missing) } : status;
+}
+
+function missingCachedEnemyModels(missing) {
+  const keys = new Set();
+  for (const url of missing) {
+    const match = /^\/assets\/spine\/enemy\/enemy_(\d+_[a-z0-9_]+)\//.exec(url);
+    if (match) keys.add(match[1]);
+  }
+  if (!keys.size) return 0;
+  const index = readJson(path.join(ROOT, '.cache', 'ark-models', 'models_data.json'))?.data;
+  if (!index || typeof index !== 'object' || Array.isArray(index)) return 0;
+  return [...keys].filter(key => ['.skel', '.atlas', '.png'].some(ext => !index[key]?.assetList?.[ext]?.length)).length;
 }
 
 /**
@@ -862,12 +876,13 @@ function ensureVenv(py, log) {
 // ---------------------------------------------------------------------------------------------------
 
 function parseArgs(argv) {
-  const o = { check: false, offline: false, refresh: false, assets: true, local: 'ask', scenes: 'ask', game: null, yes: false, quiet: false, help: false, source: process.env.SP_ASSET_SOURCE || 'direct' };
+  const o = { check: false, offline: false, refresh: false, refreshAssets: false, assets: true, local: 'ask', scenes: 'ask', game: null, yes: false, quiet: false, help: false, source: process.env.SP_ASSET_SOURCE || 'direct' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--check') o.check = true;
     else if (a === '--offline' || a === '--no-network') { o.offline = true; o.check = true; }
     else if (a === '--refresh-index') o.refresh = true;
+    else if (a === '--refresh-assets-index') o.refreshAssets = true;
     else if (a === '--no-assets') o.assets = false;
     else if (a === '--asset-source') o.source = argv[++i];
     else if (a.startsWith('--asset-source=')) o.source = a.slice('--asset-source='.length);
@@ -899,6 +914,7 @@ async function main() {
   if (opts.help) { console.log(helpText()); return 0; }
   if (!opts.check && opts.assets && restartForEnvProxy()) return 0;
   const log = (s = '') => console.log(s);
+  const stage = (name) => { if (process.env.SP_DESKTOP_PROGRESS === '1') log(`[launch-stage] ${name}`); };
   const say = (s) => { if (!opts.quiet) log(s); };
   const summary = [];
   const add = (state, label, detail = '') => summary.push({ state, label, detail });
@@ -918,6 +934,7 @@ async function main() {
   // 2. npm dependencies
   let deps = checkDeps();
   if (!deps.ok && !opts.check) {
+    stage('deps');
     log(`\n${c.cyan('▶')} 安装依赖（npm ci）…`);
     const npm = npmCommand();
     let r = run(npm.cmd, [...npm.pre, 'ci', '--no-audit', '--no-fund'], { shell: npm.shell });
@@ -933,6 +950,7 @@ async function main() {
   // 3. vendor
   let vendor = checkVendor();
   if (!vendor.ok && deps.ok && !opts.check) {
+    stage('deps');
     log(`\n${c.cyan('▶')} 复制前端库到 public/vendor …`);
     run(process.execPath, [path.join(ROOT, 'tools', 'vendor.mjs')]);
     vendor = checkVendor();
@@ -952,10 +970,13 @@ async function main() {
   let assets = checkAssets();
   if (!opts.assets) add(assets.ok ? 'ok' : 'skip', '美术/音频 public/assets', assets.ok ? `${assets.total} 个文件` : '已跳过（--no-assets）');
   else if (!assets.ok && deps.ok && !opts.check) {
+    stage('assets');
     const what = !assets.present ? `首次下载约 ${assets.bytes ? mb(assets.bytes) : ART_DOWNLOAD_FALLBACK}，可随时中断，重新运行会续传`
       : `补全缺失的 ${assets.missing} 个文件`;
     log(`\n${c.cyan('▶')} 下载美术与音频素材（${what}）…`);
-    const r = run(process.execPath, [path.join(ROOT, 'tools', 'fetch-assets.mjs'), `--asset-source=${opts.source}`]);
+    const args = [path.join(ROOT, 'tools', 'fetch-assets.mjs'), `--asset-source=${opts.source}`];
+    if (opts.refreshAssets) args.push('--refresh-index');
+    const r = run(process.execPath, args);
     assets = checkAssets();
     if (!r.ok && !assets.ok) log(c.warn('  素材下载未完成（网络问题？）。游戏仍可运行（使用占位图），稍后重新运行 setup 即可续传。'));
   }
@@ -966,6 +987,7 @@ async function main() {
   }
 
   // Startup/update launchers run this same setup before starting the game. No runtime downloader.
+  stage('local');
   await preparePluginOfficialTables(ROOT, { ...opts, log });
 
   // 6. local client (optional)

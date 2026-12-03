@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -12,6 +13,10 @@ namespace StrongholdProtocolLauncher.Services;
 public sealed record LauncherRelease(string Tag, string Version, string Asset, string Url, string SumsUrl, string SignatureUrl);
 public sealed record SelfUpdatePlan(int Format, string Target, string OriginalHash, int ParentPid, long ParentStart,
     string Tag, string Asset, string Version, string PayloadHash);
+public sealed class LauncherRateLimitException(DateTimeOffset? retryAt) : IOException("GitHub API rate limit exceeded.")
+{
+    public DateTimeOffset? RetryAt { get; } = retryAt;
+}
 
 /// <summary>Standalone updater. Release signatures use the same tag-bound Ed25519 protocol as the console.</summary>
 public sealed class LauncherSelfUpdate(HttpClient http)
@@ -40,6 +45,7 @@ public sealed class LauncherSelfUpdate(HttpClient http)
     private async Task<byte[]> GetAsync(string url, int maximum, CancellationToken token, IProgress<InstallProgress>? progress = null)
     {
         using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
+        if (new Uri(url).Host == "api.github.com" && RateLimit(response) is { } rateLimit) throw rateLimit;
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength > maximum) throw new IOException("Download exceeds size limit.");
         var final = response.RequestMessage?.RequestUri;
@@ -52,6 +58,27 @@ public sealed class LauncherSelfUpdate(HttpClient http)
             output.Write(buffer, 0, read); progress?.Report(new("download", output.Length, response.Content.Headers.ContentLength ?? 0));
         }
         return output.ToArray();
+    }
+
+    private static LauncherRateLimitException? RateLimit(HttpResponseMessage response)
+    {
+        var noQuota = response.Headers.TryGetValues("X-RateLimit-Remaining", out var remaining) && remaining.Contains("0");
+        var retryAfter = response.Headers.RetryAfter;
+        if (response.StatusCode != HttpStatusCode.TooManyRequests &&
+            !(response.StatusCode == HttpStatusCode.Forbidden &&
+                (noQuota || retryAfter is not null || response.ReasonPhrase?.Contains("rate limit", StringComparison.OrdinalIgnoreCase) == true)))
+            return null;
+
+        var now = DateTimeOffset.UtcNow;
+        var retryAt = retryAfter?.Delta is { } delay && delay > TimeSpan.Zero && delay < TimeSpan.FromDays(365)
+            ? now.Add(delay) : retryAfter?.Date;
+        if (noQuota && response.Headers.TryGetValues("X-RateLimit-Reset", out var reset) &&
+            long.TryParse(reset.FirstOrDefault(), out var seconds) && seconds is >= 0 and <= 253402300799)
+        {
+            var resetAt = DateTimeOffset.FromUnixTimeSeconds(seconds);
+            if (retryAt is null || resetAt > retryAt) retryAt = resetAt;
+        }
+        return new LauncherRateLimitException(retryAt > now ? retryAt : null);
     }
     public async Task<LauncherRelease?> CheckAsync(Version installed, CancellationToken token = default)
     {

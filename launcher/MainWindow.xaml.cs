@@ -27,7 +27,10 @@ public partial class MainWindow : Window
     private TextCatalog _text = new(null);
     private string? _root;
     private NodeRuntime? _node;
-    private Process? _wrapper;
+    private DesktopLaunch? _wrapper;
+    private readonly Dictionary<string, DesktopLaunch> _backgroundLaunches = [];
+    private bool _cancellingLaunch;
+    private int _launchRevision;
     private HostMode _mode = HostMode.Lan;
     private long _logPosition;
     private bool _ready;
@@ -45,6 +48,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializeDashboard();
         SourceInitialized += (_, _) => SetDarkTitleBar();
         _timer.Tick += Timer_Tick;
     }
@@ -95,6 +99,8 @@ public partial class MainWindow : Window
         RootPathText.ToolTip = _root;
         LogPathText.Text = _root is null ? string.Empty : HostLauncher.LogPath(_root, preferences.Port);
         LoadLog();
+        RefreshInstanceList();
+        PlayEntrance();
         await RefreshNodeAsync();
         await RefreshServiceAsync();
         RefreshChecks();
@@ -112,8 +118,7 @@ public partial class MainWindow : Window
     {
         Title = $"{t("卫戍协议：盟约")} - {t("服主启动器")}";
         ProductTitle.Text = t("卫戍协议：盟约");
-        ProductSubtitle.Text = "TACTICAL CO-OP NODE // HOST CONTROL";
-        BuildVersionText.Text = "LAUNCHER v" + (typeof(App).Assembly.GetName().Version?.ToString(3) ?? "1.0.0");
+        BuildVersionText.Text = "v" + (typeof(App).Assembly.GetName().Version?.ToString(3) ?? "1.0.0");
         SelfUpdateButton.Content = t("启动器更新");
         ApplyDownloadProxyText();
         SelfUpdateInstall.Content = t("下载并重启启动器");
@@ -124,7 +129,6 @@ public partial class MainWindow : Window
         RemoveInstanceButton.Content = t("移出列表");
         DeleteInstanceButton.Content = t("删除实例");
         DiscoverInstancesButton.Content = t("发现本机实例");
-        ImportHintText.Text = t("运行中实例通过本机监听端口识别，停服实例读取索引；无需遍历磁盘。发现后勾选导入。");
         ImportDiscoveredButton.Content = t("导入所选实例");
         CancelDiscoveryButton.Content = t("收起");
         InstallHint.Text = t("选择空目录，自动下载游戏、所选素材和所需运行环境。已有服务可继续运行。");
@@ -142,11 +146,21 @@ public partial class MainWindow : Window
         TunnelModeDetail.Text = t("临时公网地址 · cloudflared");
         PortLabel.Text = t("服务器端口");
         StartButton.Content = t("启动服务器");
+        CancelLaunchButton.Content = t("取消启动");
+        PrepareStepText.Text = t("准备环境");
+        AssetsStepText.Text = t("补全素材");
+        ServerStepText.Text = t("启动服务");
         StopButton.Content = t("停止服务器");
         CopyPrimaryButton.Content = t("复制地址");
         AddressHeading.Text = t("可分享地址");
-        OpenGameButton.Content = t("打开游戏");
         OpenConsoleButton.Content = t("管理控制台");
+        OverviewTab.Content = t("开服概览");
+        SettingsTab.Content = t("设置");
+        DiagnosticsTab.Content = t("诊断");
+        InstanceManagementHeading.Text = t("管理当前实例");
+        SuggestPortButton.Content = t("建议可用端口");
+        RefreshAssetIndexButton.Content = t("刷新素材索引并启动");
+        AssetReportButton.Content = t("打开素材报告");
         ChecksHeading.Text = t("启动前检查");
         ProjectCheckLabel.Text = t("项目文件");
         NodeCheckLabel.Text = t("Node.js 运行时");
@@ -155,8 +169,6 @@ public partial class MainWindow : Window
         TunnelCheckLabel.Text = t("公网隧道");
         InstallTunnelButton.Content = t("安装 cloudflared");
         InstallNodeButton.Content = t("安装 Node.js LTS");
-        FirstRunTitle.Text = t("首次启动");
-        FirstRunDetail.Text = t("启动时会检查依赖并准备缺少的素材。首次准备需要联网，具体时间取决于网络。停止服务器会断开玩家，启动器关闭后服务仍会继续运行。");
         LogHeading.Text = t("启动日志");
         DepsCheckLabel.Text = t("依赖与前端库");
         RestartButton.Content = t("重启服务");
@@ -164,12 +176,7 @@ public partial class MainWindow : Window
         CopyLogButton.Content = t("复制诊断");
         OpenLogButton.Content = t("日志目录");
         UpdateModeHint();
-        if (!_serverOnline && !_starting)
-        {
-            StatusTitle.Text = t("服务器已停止");
-            StatusDetail.Text = t("选择开服方式并启动服务器。");
-            StatusBadge.Text = "OFFLINE";
-        }
+        UpdateStatus();
     }
 
     private async Task RefreshNodeAsync()
@@ -234,8 +241,16 @@ public partial class MainWindow : Window
         }
 
         var assetsReady = _install?.AssetsOk == true;
-        AssetsCheckValue.Text = assetsReady ? t("已找到") : t("启动时自动准备");
+        var missingAssets = _install?.MissingAssets ?? 0;
+        var staleModels = _install?.StaleModelCount ?? 0;
+        AssetsCheckValue.Text = missingAssets > 0 ? t("缺少 {count} 个文件", ("count", missingAssets.ToString(CultureInfo.InvariantCulture)))
+            : assetsReady ? t("已找到") : t("启动时自动准备");
         AssetsCheckValue.Foreground = assetsReady ? Brush("#4ED8AF") : Brush("#9FD4FF");
+        AssetDiagnosisText.Text = staleModels > 0
+            ? t("本机模型索引缺少 {count} 个条目，刷新索引后重新补全。", ("count", staleModels.ToString(CultureInfo.InvariantCulture))) : "";
+        AssetDiagnosisText.Visibility = staleModels > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RefreshAssetIndexButton.Visibility = staleModels > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AssetReportButton.Visibility = AssetReportPath is { } report && File.Exists(report) ? Visibility.Visible : Visibility.Collapsed;
         DepsCheckValue.Text = _install?.DepsOk == true ? t("已就绪") : t("启动时自动准备");
         DepsCheckValue.Foreground = Brush(_install?.DepsOk == true ? "#4ED8AF" : "#9FD4FF");
         var tunnelReady = HostLauncher.HasCloudflared();
@@ -244,41 +259,53 @@ public partial class MainWindow : Window
         InstallTunnelButton.Visibility = _mode == HostMode.Tunnel && !tunnelReady ? Visibility.Visible : Visibility.Collapsed;
         InstallNodeButton.Visibility = _node?.IsSupported == true ? Visibility.Collapsed : Visibility.Visible;
 
-        var canStart = _proxyValid && rootValid && _node?.IsSupported == true && _portValid && !_portBusy && !_adminBusy && !_serverOnline && !_starting && !_operating
+        var profileConflict = HasPortConflict();
+        var canStart = _proxyValid && rootValid && _node?.IsSupported == true && _portValid && !_portBusy && !_adminBusy && !profileConflict && !_serverOnline && !_starting && !_operating
             && (_mode != HostMode.Tunnel || tunnelReady);
         StartButton.IsEnabled = (canStart || _serverOnline) && !_operating;
+        StartButton.Visibility = _starting && !_serverOnline ? Visibility.Collapsed : Visibility.Visible;
+        CancelLaunchButton.Visibility = _starting && !_serverOnline && (_wrapper?.CanCancel == true || App.PreviewDirectory is not null)
+            ? Visibility.Visible : Visibility.Collapsed;
+        CancelLaunchButton.IsEnabled = !_cancellingLaunch && (_wrapper?.PendingUpdate != true || _safeToCancel);
+        RefreshAssetIndexButton.IsEnabled = canStart;
+        SuggestPortButton.Visibility = !_serverOnline && !_starting && (_portBusy || _adminBusy || profileConflict)
+            ? Visibility.Visible : Visibility.Collapsed;
+        SuggestPortButton.IsEnabled = !_operating;
         StartButton.Content = _serverOnline ? t("打开游戏") : t("启动服务器");
-        OpenGameButton.Visibility = Visibility.Collapsed;
         PortBox.IsEnabled = !_serverOnline && !_starting && !_operating;
         LocalMode.IsEnabled = !_serverOnline && !_starting && !_operating;
         LanMode.IsEnabled = !_serverOnline && !_starting && !_operating;
         TunnelMode.IsEnabled = !_serverOnline && !_starting && !_operating;
         DownloadProxyPanel.IsEnabled = !_operating && !_starting && !_checkingSelfUpdate;
-        BrowseTopButton.IsEnabled = !_operating;
-        InstanceBox.IsEnabled = !_operating;
-        NewInstanceButton.IsEnabled = !_operating;
-        RemoveInstanceButton.IsEnabled = !_operating && _selectedId is not null;
+        BrowseTopButton.IsEnabled = !_operating && !_cancellingLaunch;
+        InstanceList.IsEnabled = InstanceBox.IsEnabled = !_operating && !_cancellingLaunch;
+        NewInstanceButton.IsEnabled = !_operating && !_cancellingLaunch;
+        RemoveInstanceButton.IsEnabled = !_operating && !_cancellingLaunch && _selectedId is not null;
         DeleteInstanceButton.IsEnabled = !_operating && !_serverOnline && !_starting && _selectedId is not null;
-        DiscoverInstancesButton.IsEnabled = !_operating;
-        InstallButton.IsEnabled = !_operating && _proxyValid;
+        DiscoverInstancesButton.IsEnabled = !_operating && !_cancellingLaunch;
+        ImportDiscoveredButton.IsEnabled = !_cancellingLaunch && DiscoveryList.Items.Count > 0;
+        InstallButton.IsEnabled = !_operating && !_cancellingLaunch && _proxyValid;
         InstallPathBox.IsEnabled = !_operating;
         InstallDynamicCheck.IsEnabled = !_operating;
         InstallFolderButton.IsEnabled = !_operating;
         StopButton.IsEnabled = !_operating && _service?.CanShutdown == true;
         RestartButton.IsEnabled = !_operating && _service?.CanRestart == true;
+        OpenConsoleButton.Visibility = _serverOnline ? Visibility.Visible : Visibility.Collapsed;
         OpenConsoleButton.IsEnabled = _service?.AdminUrl is not null;
         StopButton.Visibility = _serverOnline ? Visibility.Visible : Visibility.Collapsed;
         CopyPrimaryButton.Visibility = _serverOnline ? Visibility.Visible : Visibility.Collapsed;
         AddressSection.Visibility = _serverOnline ? Visibility.Visible : Visibility.Collapsed;
         UpdateModeHint();
+        UpdateLaunchProgress();
     }
 
     private async Task RefreshServiceAsync()
     {
-        if (_refreshing) return;
+        if (_refreshing || _cancellingLaunch) return;
         _refreshing = true;
         var requestedRoot = _root;
         var requestedPort = CurrentPort();
+        var revision = _launchRevision;
         try
         {
             var port = CurrentPort();
@@ -292,37 +319,49 @@ public partial class MainWindow : Window
 
             var root = _root!;
             var status = await HostLauncher.StatusAsync(root, _node, port.Value);
-            if (root != _root || port != CurrentPort()) return;
+            if (root != _root || port != CurrentPort() || revision != _launchRevision) return;
+            var wasStarting = _starting;
             _service = status;
             _serverOnline = status.State == "online";
             _portBusy = status.State == "busy";
             _starting = status.State == "starting" || status.Managed && !_serverOnline;
-            if (_wrapper is not null)
+            if (_wrapper is { } launch)
             {
                 try
                 {
-                    if (_wrapper.HasExited && !_serverOnline)
+                    if (_serverOnline || launch.Process.HasExited)
                     {
-                        _failed = _wrapper.ExitCode != 0;
-                        _starting = status.Managed;
-                        _wrapper.Dispose();
+                        _failed = !_serverOnline && launch.Process.ExitCode is not (0 or 130);
+                        launch.Dispose();
                         _wrapper = null;
                     }
+                    else if (status.State == "stopped") _starting = true;
                 }
-                catch { _wrapper = null; }
+                catch (InvalidOperationException) { launch.Dispose(); _wrapper = null; }
             }
             UpdateStatus();
+            if (wasStarting && !_starting && _node is { } node)
+            {
+                RefreshChecks();
+                HighlightShareAddress();
+                try
+                {
+                    var installation = await HostLauncher.InspectAsync(root, node);
+                    if (root == _root && port == CurrentPort() && revision == _launchRevision) _install = installation;
+                }
+                catch (Exception error) { AppendVisibleLog(error.Message); }
+            }
         }
         catch (Exception error)
         {
-            if (requestedRoot != _root || requestedPort != CurrentPort()) return;
+            if (requestedRoot != _root || requestedPort != CurrentPort() || revision != _launchRevision) return;
             _service = null;
             _serverOnline = false;
             _portBusy = CurrentPort() is int port && HostLauncher.PortHasListener(port);
             StatusTitle.Text = t("无法确认服务状态");
             StatusDetail.Text = t("请查看日志，或点击重新检查。");
-            StatusBadge.Text = "UNKNOWN";
             StatusDot.Fill = Brush("#F6A329");
+            StatusTitle.Foreground = StatusDot.Fill;
             if (!_visibleLog.Contains(error.Message)) AppendVisibleLog(error.Message);
         }
         finally
@@ -330,61 +369,66 @@ public partial class MainWindow : Window
             _refreshing = false;
             RefreshChecks();
             UpdateAddresses();
+            HighlightShareAddress();
         }
     }
 
     private void UpdateStatus()
     {
         if (_operating) return;
+        StatusDetail.Visibility = _root is null ? Visibility.Collapsed : Visibility.Visible;
+        StatusDot.Visibility = StatusDetail.Visibility;
+        StatusPill.Visibility = StatusDetail.Visibility;
+        if (_root is null)
+        {
+            StatusTitle.Text = "";
+            return;
+        }
         if (_serverOnline)
         {
             StatusTitle.Text = t("服务器运行中");
             StatusDetail.Text = _mode == HostMode.Tunnel && _service?.Addresses.All(address => !address.Url.Contains(".trycloudflare.com", StringComparison.Ordinal)) == true
                 ? t("本机服务已就绪，公网隧道尚未就绪，请查看日志。")
                 : t("服务可访问，可将地址发给玩家。");
-            StatusBadge.Text = "ONLINE";
             StatusDot.Fill = Brush("#4ED8AF");
-            StatusBadge.Foreground = Brush("#4ED8AF");
         }
         else if (_starting)
         {
-            StatusTitle.Text = t("正在启动服务器");
-            StatusDetail.Text = t("首次启动会准备依赖和素材，请稍候。");
-            StatusBadge.Text = "STARTING";
+            StatusTitle.Text = _cancellingLaunch ? t("正在取消启动") : t("正在启动服务器");
+            StatusDetail.Visibility = Visibility.Collapsed;
             StatusDot.Fill = Brush("#F6A329");
-            StatusBadge.Foreground = Brush("#F6A329");
         }
         else if (_portBusy)
         {
             StatusTitle.Text = t("端口已被占用");
             StatusDetail.Text = t("端口 {port} 已被其他程序占用；没有结束任何进程。", ("port", PortBox.Text));
-            StatusBadge.Text = "PORT BUSY";
             StatusDot.Fill = Brush("#F6A329");
-            StatusBadge.Foreground = Brush("#F6A329");
         }
         else if (_adminBusy)
         {
             StatusTitle.Text = t("管理端口 {port} 已被占用", ("port", ((CurrentPort() ?? 3000) + 100).ToString()));
             StatusDetail.Text = t("请更换游戏端口，管理端口使用游戏端口加 100。");
-            StatusBadge.Text = "ADMIN PORT BUSY";
             StatusDot.Fill = Brush("#F6A329");
-            StatusBadge.Foreground = Brush("#F6A329");
+        }
+        else if (HasPortConflict())
+        {
+            StatusTitle.Text = t("端口配置冲突");
+            StatusDetail.Text = t("游戏端口或管理端口与其他实例配置冲突，请更换端口。");
+            StatusDot.Fill = Brush("#F6A329");
         }
         else if (_failed)
         {
             StatusTitle.Text = t("启动失败");
-            StatusDetail.Text = t("请查看下方日志，修复后可重新启动。");
-            StatusBadge.Text = "FAILED";
+            StatusDetail.Text = t("打开「诊断」查看启动日志，修复后可重新启动。");
             StatusDot.Fill = Brush("#FF5454");
         }
         else
         {
             StatusTitle.Text = t("服务器已停止");
             StatusDetail.Text = t("选择开服方式并启动服务器。");
-            StatusBadge.Text = "OFFLINE";
-            StatusDot.Fill = Brush("#7C8982");
-            StatusBadge.Foreground = Brush("#8A948F");
+            StatusDot.Fill = Brush("#A2B3A9");
         }
+        StatusTitle.Foreground = StatusDot.Fill;
     }
 
     private void UpdateAddresses()
@@ -412,13 +456,14 @@ public partial class MainWindow : Window
     private async void Timer_Tick(object? sender, EventArgs e)
     {
         RefreshLogTail();
-        await RefreshServiceAsync();
+        await Task.WhenAll(RefreshServiceAsync(), RefreshInstanceNamesAsync());
     }
 
     private void LoadLog()
     {
         _visibleLog.Clear();
         _logPosition = 0;
+        ResetLaunchProgress();
         if (_root is null) return;
         var path = HostLauncher.LogPath(_root, CurrentPort() ?? 3000);
         LogPathText.Text = path;
@@ -461,6 +506,7 @@ public partial class MainWindow : Window
     private void AddLogLine(string raw)
     {
         var line = Ansi.Replace(raw, string.Empty);
+        if (ReadLaunchProgress(line)) return;
         _visibleLog.Add(line);
         if (_visibleLog.Count > 240) _visibleLog.RemoveRange(0, _visibleLog.Count - 200);
     }
@@ -470,11 +516,15 @@ public partial class MainWindow : Window
         LogBox.Text = string.Join(Environment.NewLine, _visibleLog);
         LogBox.ScrollToEnd();
         UpdateAddresses();
+        UpdateLaunchProgress();
     }
 
-    private async void StartButton_Click(object sender, RoutedEventArgs e)
+    private async void StartButton_Click(object sender, RoutedEventArgs e) => await StartSelectedAsync();
+
+    private async Task StartSelectedAsync(bool refreshAssetIndex = false)
     {
-        if (_serverOnline) { OpenGameButton_Click(sender, e); return; }
+        if (_starting || _operating || _cancellingLaunch) return;
+        if (_serverOnline) { if (CurrentPort() is int onlinePort) OpenUrl($"http://localhost:{onlinePort}"); return; }
         if (!InstallationLocator.IsProjectRoot(_root))
         {
             ShowMessage(t("项目目录无效，请选择包含 server/index.js 的项目根目录。"));
@@ -512,15 +562,17 @@ public partial class MainWindow : Window
         }
         SavePreferences();
         _failed = false;
+        _launchRevision++;
         _starting = true;
+        ResetLaunchProgress();
         UpdateStatus();
         RefreshChecks();
         try
         {
             _logPosition = File.Exists(HostLauncher.LogPath(_root!, port.Value)) ? new FileInfo(HostLauncher.LogPath(_root!, port.Value)).Length : 0;
             _wrapper?.Dispose();
-            _wrapper = HostLauncher.Start(_root!, _node, port.Value, _mode, CurrentDownloadProxy());
-            if (_wrapper is null) throw new InvalidOperationException("Could not start the launcher process.");
+            _wrapper = HostLauncher.Start(_root!, _node, port.Value, _mode, CurrentDownloadProxy(), refreshAssetIndex);
+            RefreshChecks();
             AppendVisibleLog($"[{DateTime.Now:HH:mm:ss}] {t("正在启动服务器")}");
             _timer.Start();
         }
@@ -537,6 +589,41 @@ public partial class MainWindow : Window
         RefreshLogTail();
     }
 
+    private async void CancelLaunchButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_starting || _serverOnline || _cancellingLaunch || !CancelLaunchButton.IsEnabled
+            || _wrapper is not { CanCancel: true } launch) return;
+        _cancellingLaunch = true;
+        _launchRevision++;
+        UpdateStatus();
+        RefreshChecks();
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            await launch.CancelAsync(timeout.Token);
+            _wrapper = null;
+            launch.Dispose();
+            _starting = _failed = false;
+            _service = null;
+            ResetLaunchProgress();
+            var message = t("启动已取消，可以重新启动。");
+            AppendVisibleLog($"[{DateTime.Now:HH:mm:ss}] {message}");
+            ShowDashboardFeedback(message);
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or OperationCanceledException or InvalidOperationException)
+        {
+            AppendVisibleLog(error.Message);
+            ShowDashboardFeedback(t("暂时无法确认启动已取消，请查看诊断。"));
+        }
+        finally
+        {
+            _cancellingLaunch = false;
+            RefreshChecks();
+            UpdateStatus();
+            await RefreshServiceAsync();
+        }
+    }
+
     private async void StopButton_Click(object sender, RoutedEventArgs e)
     {
         if (_node?.IsSupported != true || _root is null || CurrentPort() is not int port) return;
@@ -548,7 +635,6 @@ public partial class MainWindow : Window
         _operating = true;
         RefreshChecks();
         StatusTitle.Text = t("正在停止服务器");
-        StatusBadge.Text = "STOPPING";
         StatusDot.Fill = Brush("#F6A329");
         AppendVisibleLog($"[{DateTime.Now:HH:mm:ss}] {t("正在停止服务器")}");
         try
@@ -672,11 +758,6 @@ public partial class MainWindow : Window
         SavePreferences();
     }
 
-    private void OpenGameButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (CurrentPort() is int port) OpenUrl($"http://localhost:{port}");
-    }
-
     private void OpenConsoleButton_Click(object sender, RoutedEventArgs e)
     {
         if (_service?.AdminUrl is string url) OpenUrl(url);
@@ -693,7 +774,7 @@ public partial class MainWindow : Window
         var address = addresses.FirstOrDefault(item => !item.Url.Contains("localhost", StringComparison.OrdinalIgnoreCase))?.Url
             ?? addresses.FirstOrDefault()?.Url;
         if (address is null) return;
-        try { Clipboard.SetText(address); StatusDetail.Text = t("地址已复制到剪贴板。"); }
+        try { Clipboard.SetText(address); ShowDashboardFeedback(t("地址已复制到剪贴板。")); }
         catch { ShowMessage(t("无法访问剪贴板。")); }
     }
 
@@ -706,6 +787,7 @@ public partial class MainWindow : Window
     {
         if (App.PreviewDirectory is not null) return;
         if (_selfUpdateRestart) return;
+        if (_cancellingLaunch) { e.Cancel = true; return; }
         _selfUpdateCancellation?.Cancel();
         if (_installCancellation is not null)
         {
@@ -722,7 +804,7 @@ public partial class MainWindow : Window
     private async void RefreshButton_Click(object sender, RoutedEventArgs e)
     {
         RefreshButton.IsEnabled = false;
-        try { await RefreshNodeAsync(); await RefreshServiceAsync(); }
+        try { await RefreshNodeAsync(); await Task.WhenAll(RefreshServiceAsync(), RefreshInstanceNamesAsync()); }
         finally { RefreshButton.IsEnabled = true; }
     }
 
@@ -734,7 +816,6 @@ public partial class MainWindow : Window
         _operating = true;
         RefreshChecks();
         StatusTitle.Text = t("正在重启服务");
-        StatusBadge.Text = "RESTARTING";
         try
         {
             await HostLauncher.RestartAsync(_root, _node, port);
@@ -749,8 +830,8 @@ public partial class MainWindow : Window
     {
         try
         {
-            Clipboard.SetText($"Node: {_node?.Version ?? "missing"}; port: {CurrentPort()}; mode: {_mode}; state: {_service?.State}\n" + LogBox.Text);
-            StatusDetail.Text = t("诊断信息已复制。分享前请确认未包含个人信息。");
+            Clipboard.SetText(RedactDiagnostic($"Node: {_node?.Version ?? "missing"}; port: {CurrentPort()}; mode: {_mode}; state: {_service?.State}\n" + LogBox.Text));
+            ShowDashboardFeedback(t("诊断信息已复制。分享前请确认未包含个人信息。"));
         }
         catch { ShowMessage(t("无法访问剪贴板。")); }
     }
@@ -823,70 +904,113 @@ public partial class MainWindow : Window
         try
         {
             Directory.CreateDirectory(directory);
-            _root = InstallationLocator.FindRoot(Environment.CurrentDirectory, AppContext.BaseDirectory);
-            _text = new TextCatalog(_root);
+            var projectRoot = InstallationLocator.FindRoot(Environment.CurrentDirectory, AppContext.BaseDirectory);
+            _text = new TextCatalog(projectRoot);
             ApplyText();
             _node = await Task.Run(NodeRuntime.Find);
             _install = new InstallStatus(true, true, true, 0);
             NodeCheckValue.Text = _node?.Version ?? t("未找到");
-            RootPathText.Text = _root;
+            InstallPathBox.Text = @"C:\Games\StrongholdProtocol\server-01";
+            InstallPanel.Visibility = Visibility.Visible;
+            RefreshInstanceList();
+            RefreshChecks();
+            await CapturePreviewAsync(directory, "first-install-demo");
+            Width = 760; Height = 520;
+            await CapturePreviewAsync(directory, "first-install-compact-demo");
+            InstallPanel.Visibility = Visibility.Collapsed;
+            Width = 1120; Height = 790;
+
+            _root = projectRoot;
+            _mode = HostMode.Lan;
+            _profiles.Add(new("preview-one", "Stronghold Protocol · v0.4.1-extended.1", _root!, 19388, "lan"));
+            _profiles.Add(new InstanceProfile("preview-two", t("朋友联机（演示）"), _root!, 19389, "local") { InstalledVersion = "v0.4.0-extended.4" });
+            _selectedId = "preview-one";
+            RootPathText.Text = @"C:\Games\StrongholdProtocol\server-01";
             LogPathText.Text = "logs/host-launcher-19388.log";
             PortBox.Text = "19388";
+            RefreshInstanceList();
             RefreshChecks();
             UpdateStatus();
             await CapturePreviewAsync(directory, "offline");
-            _service = new DesktopStatus("online", true, "http://127.0.0.1:19488", true, true, true, 0,
-                [new("局域网（演示）", "http://192.0.2.1:19388"), new("本机", "http://localhost:19388")]);
-            _serverOnline = true;
-            _visibleLog.Add("[preview] 界面预览，以下运行状态与地址仅为演示，未启动服务器。");
-            _visibleLog.Add("[launcher] 环境检查完成：依赖、数据、素材已就绪。");
-            RenderLog();
+
+            _starting = true;
             UpdateStatus();
             RefreshChecks();
-            UpdateAddresses();
-            await CapturePreviewAsync(directory, "online-demo");
-            Width = 900; Height = 700;
-            await CapturePreviewAsync(directory, "compact-demo");
-            _serverOnline = false; _service = null; _portBusy = true;
-            RefreshChecks(); _portBusy = true; UpdateStatus();
-            PortCheckValue.Text = t("端口已被占用"); PortCheckValue.Foreground = Brush("#F6A329"); StartButton.IsEnabled = false;
-            await CapturePreviewAsync(directory, "port-busy-demo");
-            _profiles.Add(new("preview-one", "本机测试（演示）", _root!, 19388, "local"));
-            _profiles.Add(new("preview-two", "朋友联机（演示）", _root!, 19389, "lan"));
-            _selectedId = "preview-one";
-            RefreshInstanceList();
-            Width = 1080; Height = 820;
+            await CapturePreviewAsync(directory, "launch-waiting-demo");
+            if (Environment.GetEnvironmentVariable("SP_LAUNCHER_PREVIEW_MOTION") == "1")
+                await CaptureLaunchMotionAsync(directory);
+            AddLogLine("[launch-stage] assets");
+            AddLogLine("[files] 42/58 ok=40 skip=2 miss=0 err=0 28.4 MB 2.80 MB/s");
+            UpdateStatus();
             RefreshChecks();
+            await CapturePreviewAsync(directory, "launch-progress-demo");
+            _cancellingLaunch = true;
+            UpdateStatus();
+            RefreshChecks();
+            await CapturePreviewAsync(directory, "launch-cancelling-demo");
+            _cancellingLaunch = false;
+            _starting = false;
+
+            _service = new DesktopStatus("online", true, "http://127.0.0.1:19488", true, true, true, 0,
+                [new(t("局域网"), "http://192.0.2.1:19388"), new(t("仅本机"), "http://localhost:19388")]);
+            _serverOnline = true;
+            AppendVisibleLog("[preview] Synthetic server status and sample addresses.");
+            UpdateStatus();
+            RefreshChecks();
+            HighlightShareAddress();
+            await CapturePreviewAsync(directory, "online-demo");
             await CapturePreviewAsync(directory, "multi-instance-demo");
-            DiscoveryPanel.Visibility = Visibility.Visible;
-            DiscoveryStatusText.Text = t("通过监听端口与本机索引发现 {count} 个未导入目录。在线实例：{ports}。已停止且未登记的旧目录请手动导入。", ("count", "2"), ("ports", "3000 (v0.3.1)、3001 (v0.3.3)"));
-            DiscoveryList.ItemsSource = new[] { @"E:\Stronghold-Protocol", @"E:\Stronghold-Protocol-v0.3.3" };
-            await CapturePreviewAsync(directory, "discovery-demo");
-            DiscoveryPanel.Visibility = Visibility.Collapsed;
-            InstallPanel.Visibility = Visibility.Visible;
-            InstallPathBox.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StrongholdProtocol", "servers", InstanceNaming.DirectoryName(3));
-            InstallStatusText.Text = t("正在获取游戏版本");
-            await CapturePreviewAsync(directory, "first-install-demo");
-            Width = 900; Height = 700;
-            await CapturePreviewAsync(directory, "first-install-compact-demo");
-            InstallPanel.Visibility=Visibility.Collapsed;SelfUpdatePanel.Visibility=Visibility.Visible;
-            SelfUpdateStatus.Text=t("发现启动器新版本 {version}。独立更新此 EXE，服务器保持运行。",("version","9.9.9"));
-            SelfUpdateInstall.Visibility=Visibility.Visible;
-            await CapturePreviewAsync(directory,"self-update-compact-demo");
-            Width=1080;Height=820;await CapturePreviewAsync(directory,"self-update-demo");
+            Width = 760; Height = 520;
+            await CapturePreviewAsync(directory, "compact-demo");
+
+            _serverOnline = false; _service = null;
+            HighlightShareAddress();
+            RefreshChecks();
+            _portBusy = true;
+            SuggestPortButton.Visibility = Visibility.Visible;
+            StartButton.IsEnabled = false;
+            UpdateStatus();
+            await CapturePreviewAsync(directory, "port-busy-demo");
+
+            Width = 1120; Height = 790;
+            _install = new InstallStatus(true, true, false, 51, 17);
+            _failed = true;
+            RefreshChecks();
+            UpdateStatus();
+            DiagnosticsTab.IsChecked = true;
+            LogDrawer.IsExpanded = true;
+            AppendVisibleLog("[assets] missing 51 files; manifest kept");
+            await CapturePreviewAsync(directory, "diagnostics-demo");
+
+            OverviewTab.IsChecked = true;
+            SelfUpdatePanel.Visibility = Visibility.Visible;
+            SelfUpdateStatus.Text = t("GitHub 更新查询已达限额，可在 {time} 后重试。", ("time", "22:08"));
+            Width = 760; Height = 520;
+            await CapturePreviewAsync(directory, "self-update-compact-demo");
+            Width = 1120; Height = 790;
+            await CapturePreviewAsync(directory, "self-update-demo");
             SelfUpdatePanel.Visibility = Visibility.Collapsed;
+
+            if (Environment.GetEnvironmentVariable("SP_LAUNCHER_PREVIEW_MOTION") == "1")
+            {
+                _animatePreview = true;
+                await CaptureTabMotionAsync(directory);
+                _animatePreview = false;
+            }
+
+            SettingsTab.IsChecked = true;
             ProxyManual.IsChecked = true;
             ProxyAddressBox.Text = "http://127.0.0.1:7890";
             RefreshDownloadProxy();
             await CapturePreviewAsync(directory, "proxy-manual");
-            Width = 900; Height = 700;
+            Width = 620; Height = 460;
             ProxyAddressBox.Text = "invalid proxy";
             RefreshDownloadProxy();
             await CapturePreviewAsync(directory, "proxy-invalid-compact");
             ProxyDirect.IsChecked = true;
             RefreshDownloadProxy();
             await CapturePreviewAsync(directory, "proxy-direct-compact");
-            File.WriteAllText(Path.Combine(directory, "preview-result.txt"), "Rendered thirteen WPF layouts. Update/online/address/error/instance states are synthetic; no download or server was started.");
+            File.WriteAllText(Path.Combine(directory, "preview-result.txt"), "Synthetic instances, update state, progress and addresses. No downloads or servers were started.");
         }
         catch (Exception error)
         {
@@ -902,16 +1026,85 @@ public partial class MainWindow : Window
         await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
         await Task.Delay(150);
         UpdateLayout();
+        SavePreviewFrame(directory, name, RenderPreviewFrame());
+    }
+
+    private async Task CaptureTabMotionAsync(string directory)
+    {
+        OverviewTab.IsChecked = true;
+        await Task.Delay(320);
+        var frames = new List<BitmapSource> { RenderPreviewFrame() };
+        SettingsTab.IsChecked = true;
+        if (OutgoingPage.Source is null || OutgoingPage.Visibility != Visibility.Visible)
+            throw new InvalidOperationException("The outgoing page must stay visible while the new page enters.");
+        for (var frame = 1; frame <= 10; frame++)
+        {
+            await Task.Delay(25);
+            frames.Add(RenderPreviewFrame());
+        }
+        await Task.Delay(70);
+        if (OutgoingPage.Source is not null || SettingsContent.Visibility != Visibility.Visible)
+            throw new InvalidOperationException("The transition must release the outgoing page.");
+        if (TabIndicatorOffset.HasAnimatedProperties &&
+            Math.Abs(TabIndicatorOffset.X - SettingsTab.TranslatePoint(new Point(0, 0), TabRail).X) > 0.1)
+            throw new InvalidOperationException("The indicator must settle under the active tab.");
+        frames.Add(RenderPreviewFrame());
+        DiagnosticsTab.IsChecked = true;
+        OverviewTab.IsChecked = true;
+        DiagnosticsTab.IsChecked = true;
+        await Task.Delay(325);
+        if (OutgoingPage.Source is not null || DiagnosticsContent.Visibility != Visibility.Visible
+            || OverviewContent.Visibility == Visibility.Visible)
+            throw new InvalidOperationException("Rapid tab changes must settle on the latest selection.");
+        _animatePreview = false;
+        OverviewTab.IsChecked = true;
+        if (OutgoingPage.Source is not null || OverviewContent.Visibility != Visibility.Visible)
+            throw new InvalidOperationException("The static path must switch immediately.");
+        for (var frame = 0; frame < frames.Count; frame++)
+            SavePreviewFrame(directory, $"motion-{frame:D2}", frames[frame]);
+    }
+
+    private async Task CaptureLaunchMotionAsync(string directory)
+    {
+        _animatePreview = true;
+        UpdateLaunchSweep(restart: true);
+        await Task.Delay(160);
+        if (!_sweeping || LaunchActivity.Visibility != Visibility.Visible)
+            throw new InvalidOperationException("Unknown startup progress must show activity while waiting.");
+        var frames = new List<BitmapSource>();
+        for (var frame = 0; frame < 8; frame++)
+        {
+            frames.Add(RenderPreviewFrame());
+            await Task.Delay(100);
+        }
+        _cancellingLaunch = true;
+        UpdateStatus();
+        RefreshChecks();
+        if (_sweeping || CancelLaunchButton.IsEnabled)
+            throw new InvalidOperationException("Cancellation must stop the activity animation and disable duplicate input.");
+        UpdateLayout();
+        frames.Add(RenderPreviewFrame());
+        _cancellingLaunch = false;
+        _animatePreview = false;
+        UpdateStatus();
+        RefreshChecks();
+        for (var frame = 0; frame < frames.Count; frame++)
+            SavePreviewFrame(directory, $"startup-motion-{frame:D2}", frames[frame]);
+    }
+
+    private BitmapSource RenderPreviewFrame()
+    {
         var surface = (FrameworkElement)Content;
         var dpi = VisualTreeHelper.GetDpi(this);
-        var drawing = new DrawingVisual();
-        using (var context = drawing.RenderOpen())
-        {
-            context.DrawRectangle((Brush)FindResource("Bg0"), null, new Rect(0, 0, ActualWidth, ActualHeight));
-            context.DrawRectangle(new VisualBrush(surface), null, new Rect(26, 20, surface.ActualWidth, surface.ActualHeight));
-        }
-        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
-        bitmap.Render(drawing);
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(surface.ActualWidth * dpi.DpiScaleX),
+            (int)Math.Ceiling(surface.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        bitmap.Render(surface);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private static void SavePreviewFrame(string directory, string name, BitmapSource bitmap)
+    {
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var file = File.Create(Path.Combine(directory, name + ".png"));

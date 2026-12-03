@@ -10,6 +10,7 @@ public partial class MainWindow
 {
     private FileSystemWatcher? _instanceIndexWatcher;
     private bool _discoveringLive;
+    private bool _refreshingInstanceNames;
     private LiveInstance[] _liveInstances = [];
     private async Task RefreshIndexedInstancesAsync(bool showEmpty = false, bool includeLive = false)
     {
@@ -37,7 +38,12 @@ public partial class MainWindow
         DiscoveryStatusText.Text = t("通过监听端口与本机索引发现 {count} 个未导入目录。在线实例：{ports}。已停止且未登记的旧目录请手动导入。",
             ("count", unregistered.Length.ToString()), ("ports", _liveInstances.Length == 0 ? t("暂无") : string.Join("、", _liveInstances.Select(p => p.Port + " (v" + p.Version + ")"))));
         if (liveUnavailable) DiscoveryStatusText.Text += " " + t("端口识别暂不可用，仍可读取实例索引或手动导入。");
-        if (showEmpty || unregistered.Length > 0) DiscoveryPanel.Visibility = Visibility.Visible;
+        if (showEmpty || unregistered.Length > 0)
+        {
+            var opened = DiscoveryPanel.Visibility != Visibility.Visible;
+            DiscoveryPanel.Visibility = Visibility.Visible;
+            if (showEmpty && opened) Reveal(DiscoveryPanel, scrollTo: true);
+        }
     }
 
     private void WatchInstanceIndex()
@@ -151,16 +157,39 @@ public partial class MainWindow
         _selecting = true;
         try
         {
-            InstanceBox.ItemsSource = null;
-            InstanceBox.ItemsSource = _profiles.ToArray();
-            InstanceBox.SelectedItem = _profiles.FirstOrDefault(p => p.Id == _selectedId);
+            var items = _profiles.ToArray();
+            var selected = items.FirstOrDefault(p => p.Id == _selectedId);
+            InstanceBox.ItemsSource = InstanceList.ItemsSource = items;
+            InstanceBox.SelectedItem = InstanceList.SelectedItem = selected;
+            InstanceTitle.Text = selected?.DisplayTitle ?? t("还没有服务器实例");
+            InstanceTitle.ToolTip = selected?.Name;
+            InstanceDetails.Text = selected?.DisplayDetails ?? t("新建实例或导入已有的游戏目录。");
+            InstanceConfiguration.Visibility = InstanceActions.Visibility = selected is null ? Visibility.Collapsed : Visibility.Visible;
+            AdaptDashboard();
         }
         finally { _selecting = false; }
     }
 
+    private async Task RefreshInstanceNamesAsync()
+    {
+        if (_refreshingInstanceNames || _operating || _profiles.Count == 0 || InstanceBox.IsDropDownOpen) return;
+        _refreshingInstanceNames = true;
+        try
+        {
+            var previous = _profiles.ToArray();
+            var refreshed = await Task.Run(() => previous.Select(InstanceNaming.RefreshProfile).ToArray());
+            if (_operating || InstanceBox.IsDropDownOpen || !_profiles.SequenceEqual(previous) || refreshed.SequenceEqual(previous)) return;
+            _profiles.Clear();
+            _profiles.AddRange(refreshed);
+            RefreshInstanceList();
+        }
+        finally { _refreshingInstanceNames = false; }
+    }
+
     private async void InstanceBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_selecting || !_ready || _operating || InstanceBox.SelectedItem is not InstanceProfile profile) return;
+        if (_selecting || !_ready || _operating || _cancellingLaunch || (sender as System.Windows.Controls.Primitives.Selector)?.SelectedItem is not InstanceProfile profile
+            || profile.Id == _selectedId) return;
         try { await SelectInstanceAsync(profile); }
         catch (Exception error) { ShowMessage(error.Message); }
     }
@@ -169,6 +198,12 @@ public partial class MainWindow
     {
         SavePreferences();
         profile = _profiles.FirstOrDefault(p => p.Id == profile.Id) ?? profile;
+        var previousIndex = _profiles.FindIndex(p => p.Id == _selectedId);
+        var nextIndex = _profiles.FindIndex(p => p.Id == profile.Id);
+        if (_wrapper is not null && _selectedId is not null)
+            _backgroundLaunches[_selectedId] = _wrapper;
+        _backgroundLaunches.Remove(profile.Id, out _wrapper);
+        _launchRevision++;
         _ready = false;
         _selectedId = profile.Id;
         _root = profile.Root;
@@ -177,9 +212,8 @@ public partial class MainWindow
         _install = null;
         _node = null;
         _serverOnline = _starting = _failed = _portBusy = _adminBusy = false;
-        // Disposing a Process handle leaves that instance's background service running.
-        _wrapper?.Dispose();
-        _wrapper = null;
+        ResetLaunchProgress();
+        ResetDashboardFeedback();
         _visibleLog.Clear();
         _logPosition = 0;
         _text = new TextCatalog(_root);
@@ -194,6 +228,7 @@ public partial class MainWindow
         _ready = true;
         InstallPanel.Visibility = Visibility.Collapsed;
         RefreshInstanceList();
+        AnimateInstanceChange(nextIndex < previousIndex ? -1 : 1);
         SavePreferences();
         LoadLog();
         RefreshChecks();
@@ -206,7 +241,11 @@ public partial class MainWindow
         InstallPanel.Visibility = InstallPanel.Visibility == Visibility.Visible && _profiles.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         InstallPathBox.Text = DefaultInstallPath();
         InstallStatusText.Text = "";
-        InstallPathBox.Focus();
+        if (InstallPanel.Visibility == Visibility.Visible)
+        {
+            Reveal(InstallPanel, scrollTo: true);
+            InstallPathBox.Focus();
+        }
     }
 
     private void InstallFolderButton_Click(object sender, RoutedEventArgs e)
@@ -298,6 +337,9 @@ public partial class MainWindow
 
     private async Task ForgetInstanceAsync(InstanceProfile profile)
     {
+            if (_backgroundLaunches.Remove(profile.Id, out var background)) background.Dispose();
+            _wrapper?.Dispose();
+            _wrapper = null;
             _profiles.Remove(profile);
             _selectedId = null;
             if (_profiles.FirstOrDefault() is { } next) await SelectInstanceAsync(next);

@@ -9,7 +9,7 @@ public enum HostMode { Local, Lan, Tunnel }
 public sealed record HostAddress(string Label, string Url);
 public sealed record DesktopStatus(string State, bool Managed, string? AdminUrl, bool CanRestart, bool CanShutdown,
     bool RecoveryEnabled, int ActiveMatches, HostAddress[] Addresses);
-public sealed record InstallStatus(bool DataOk, bool DepsOk, bool AssetsOk, int MissingAssets);
+public sealed record InstallStatus(bool DataOk, bool DepsOk, bool AssetsOk, int MissingAssets, int StaleModelCount = 0);
 
 public static class HostLauncher
 {
@@ -25,12 +25,13 @@ public static class HostLauncher
         start.Environment["PATH"] = Path.GetDirectoryName(node.Executable) + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
         return start;
     }
-    public static Process? Start(string root, NodeRuntime node, int port, HostMode mode, DownloadProxySettings? proxy = null)
+    internal static DesktopLaunch Start(string root, NodeRuntime node, int port, HostMode mode, DownloadProxySettings? proxy = null, bool refreshAssetIndex = false)
     {
         var start = Command(root, node, "--port", port.ToString(), "--host", mode == HostMode.Local ? "127.0.0.1" : "::", "--no-open");
         if (mode == HostMode.Tunnel) start.ArgumentList.Add("--tunnel");
+        if (refreshAssetIndex) start.ArgumentList.Add("--refresh-assets-index");
         DownloadProxy.Apply(start, root, proxy ?? new());
-        return Process.Start(start);
+        return DesktopLaunch.Start(start);
     }
     private static async Task<string> RunAsync(ProcessStartInfo start, int timeoutSeconds = 15)
     {
@@ -59,9 +60,11 @@ public static class HostLauncher
         var json = await RunAsync(Command(root, node, "--inspect"), 60);
         using var result = JsonDocument.Parse(json);
         var data = result.RootElement;
+        var assets = data.GetProperty("assets");
         return new InstallStatus(data.GetProperty("data").GetProperty("ok").GetBoolean(),
             data.GetProperty("deps").GetProperty("ok").GetBoolean() && data.GetProperty("vendor").GetProperty("ok").GetBoolean(),
-            data.GetProperty("assets").GetProperty("ok").GetBoolean(), data.GetProperty("assets").GetProperty("missing").GetInt32());
+            assets.GetProperty("ok").GetBoolean(), assets.GetProperty("missing").GetInt32(),
+            assets.TryGetProperty("staleModelCount", out var stale) ? stale.GetInt32() : 0);
     }
     public static async Task<(int ExitCode, string Output)> StopAsync(string root, NodeRuntime node, int port)
     {

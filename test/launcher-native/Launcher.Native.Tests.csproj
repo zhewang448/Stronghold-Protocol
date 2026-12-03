@@ -11,8 +11,10 @@
     <DefineConstants Condition="Exists('$(LauncherRoot)/Services/InstanceNaming.cs')">$(DefineConstants);INSTANCE_NAMING</DefineConstants>
     <DefineConstants Condition="Exists('$(LauncherRoot)/Services/LauncherLocation.cs')">$(DefineConstants);LAUNCHER_LOCATION</DefineConstants>
     <DefineConstants Condition="Exists('$(LauncherRoot)/Services/LauncherSelfUpdate.cs')">$(DefineConstants);SELF_UPDATE</DefineConstants>
+    <DefineConstants Condition="Exists('$(LauncherRoot)/Services/DesktopLaunch.cs')">$(DefineConstants);DESKTOP_LAUNCH</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(LauncherRoot)/Services/DesktopLaunch.cs" Link="DesktopLaunch.cs" Condition="Exists('$(LauncherRoot)/Services/DesktopLaunch.cs')" />
     <Compile Include="$(LauncherRoot)/Services/DownloadProxy.cs" Link="DownloadProxy.cs" Condition="Exists('$(LauncherRoot)/Services/DownloadProxy.cs')" />
     <Compile Include="$(LauncherRoot)/Services/InstallationLocator.cs" Link="InstallationLocator.cs" />
     <Compile Include="$(LauncherRoot)/Services/LauncherPreferences.cs" Link="LauncherPreferences.cs" />

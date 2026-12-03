@@ -124,7 +124,8 @@ function printShare(port) {
 }
 
 export async function prepareLaunch(o, { root = ROOT, probe = probePort, running = runningInstance,
-  update = applyPendingUpdate, setup = () => spawnSync(process.execPath, [path.join(root, 'tools', 'setup.mjs'), '--quiet', ...o.setupArgs], { cwd: root, stdio: 'inherit', windowsHide: true }).status } = {}) {
+  update = applyPendingUpdate, beforeSetup = () => {},
+  setup = () => spawnSync(process.execPath, [path.join(root, 'tools', 'setup.mjs'), '--quiet', ...o.setupArgs], { cwd: root, stdio: 'inherit', windowsHide: true }).status } = {}) {
   const before = await probe(o.port, o.host);
   if (before.state !== 'free') {
     const instance = before.state === 'ours' ? await running(root, o.port) : null;
@@ -136,6 +137,7 @@ export async function prepareLaunch(o, { root = ROOT, probe = probePort, running
     if (status.state === 'recovery-required') return { state: 'failed', code: 1, error: '更新需要离线恢复，请关闭启动窗口及外部守护器后按恢复说明操作。' };
   } catch { /* no outstanding recovery */ }
   if (update(root).state === 'failed') return { state: 'failed', code: 1 };
+  beforeSetup();
   const code = o.setup ? await setup() : 0;
   return code === 0 ? { state: 'ready' } : { state: 'failed', code: code || 1 };
 }
@@ -160,8 +162,13 @@ export async function launch(argv = process.argv.slice(2)) {
 
   const lease = acquireLease(ROOT, `launch-${o.port}`);
   if (!lease.owned) { console.log('当前安装的启动流程正在运行，请查看原启动窗口。'); return 0; }
+  if (process.env.SP_DESKTOP_PROGRESS === '1') console.log('[launch-stage] prepare');
   let before;
-  try { before = await prepareLaunch(o); }
+  try {
+    before = await prepareLaunch(o, { beforeSetup: () => {
+      if (process.env.SP_DESKTOP_PROGRESS === '1') console.log('[launch-stage] setup');
+    } });
+  }
   catch (e) { lease.release(); throw e; }
   if (before.state === 'existing') {
     lease.release();
@@ -207,6 +214,7 @@ export async function launch(argv = process.argv.slice(2)) {
 
   const env = serverEnv(o);
   warnTestMode(o, env);
+  if (process.env.SP_DESKTOP_PROGRESS === '1') console.log('[launch-stage] server');
   const runtime = superviseServer({ root: ROOT, port: o.port, env, serverArgs: o.roomCode ? ['--room-code', o.roomCode] : [],
     onHealthy: ({ first }) => { if (!first) console.log('服务器已恢复，公网隧道保持连接。'); } });
   let tunnel;
