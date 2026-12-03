@@ -20,9 +20,11 @@ test('developer tools reuse previews, preserve explicit new tabs and recover clo
   browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true,
     args: ['--no-sandbox', '--no-first-run', '--mute-audio'] });
   assert.equal((await fetch(admin.url + '/api/devtools')).status, 403);
-  assert.equal((await fetch(admin.url + '/dev/game-mock.html')).status, 404);
+  const guestPreview = await fetch(admin.url + '/dev/game-mock.html', { redirect: 'manual' });
+  assert.equal(guestPreview.status, 302);
+  assert.equal(guestPreview.headers.get('location'), '/login');
   const catalogue = await fetch(admin.url + '/api/devtools', { headers: { 'X-Admin-Token': admin.token } }).then(r => r.json());
-  assert.equal(catalogue.pages.length, fs.readdirSync('public/dev').filter(f => f.endsWith('.html')).length);
+  assert.deepEqual(catalogue.pages.map(p => p.file), DEV_PAGES.map(([file]) => file));
   assert.ok(catalogue.pages.every(p => p.available));
   const page = await browser.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));

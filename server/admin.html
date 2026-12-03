@@ -19,14 +19,6 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.5 system-ui, "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); }
   body { caret-color: transparent; overflow-x: clip; }
-  main:not([hidden]) { view-transition-name: admin-page; }
-  :root::view-transition-group(root) { animation: none; }
-  :root::view-transition-old(root), :root::view-transition-new(root) { animation: none; }
-  ::view-transition-group(admin-page) { animation-duration: 300ms; }
-  ::view-transition-old(admin-page) { animation: admin-page-out 300ms ease-in-out both; }
-  ::view-transition-new(admin-page) { animation: admin-page-in 300ms ease-in-out both; }
-  @keyframes admin-page-out { to { transform: translateX(calc(-12% * var(--admin-direction, 1))); opacity: 0; } }
-  @keyframes admin-page-in { from { transform: translateX(calc(12% * var(--admin-direction, 1))); opacity: .35; } }
   @media (prefers-reduced-motion: no-preference) {
     html { scroll-behavior: smooth; }
   }
@@ -2506,7 +2498,7 @@ document.addEventListener('click', event => {
     if (details.open && details.isConnected) revealDetails([...details.children].find(el => el !== summary));
   });
 });
-let currentTab = 'rooms', requestedTab = currentTab, tabTransition;
+let currentTab = 'rooms', tabAnimation;
 function positionPageLine() {
   const tab = $('.admin-pages [aria-pressed="true"]');
   const line = $('.admin-page-line');
@@ -2514,28 +2506,26 @@ function positionPageLine() {
   line.style.transform = 'translateX(' + tab.offsetLeft + 'px)';
 }
 async function setTab(name) {
-  requestedTab = name;
-  const tabs = [...document.querySelectorAll('.admin-pages button[data-tab]')];
   const showDevTools = name === 'devtools';
-  const showPage = () => {
-    if (requestedTab !== name) return;
+  const pageId = showDevTools ? 'server' : name;
+  for (const tab of document.querySelectorAll('.admin-pages button[data-tab]')) {
+    tab.setAttribute('aria-pressed', String(tab.dataset.tab === name));
+  }
+  positionPageLine();
+  for (const id of ['rooms', 'records', 'events', 'settings', 'server']) $(`#${id}`).hidden = id !== pageId;
+  if (devMode !== showDevTools) { devMode = showDevTools; saveDevMode(); }
+  $('#devtools').hidden = !showDevTools;
+  for (const section of document.querySelectorAll('#server > section:not(#devtools)')) section.hidden = showDevTools;
+
+  // Keep the live controls clickable while the page animates and data loads.
+  if (currentTab !== name) {
     currentTab = name;
-    for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.tab === name));
-    positionPageLine();
-    for (const id of ['rooms', 'records', 'events', 'settings', 'server']) $(`#${id}`).hidden = id !== (showDevTools ? 'server' : name);
-    if (devMode !== showDevTools) { devMode = showDevTools; saveDevMode(); }
-    $('#devtools').hidden = !showDevTools;
-    for (const section of document.querySelectorAll('#server > section:not(#devtools)')) section.hidden = showDevTools;
-  };
-  tabTransition?.skipTransition();
-  if (name !== currentTab && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const index = id => tabs.findIndex(tab => tab.dataset.tab === id);
-    document.documentElement.style.setProperty('--admin-direction', index(name) > index(currentTab) ? '1' : '-1');
-    tabTransition = document.startViewTransition(showPage);
-    await tabTransition.updateCallbackDone;
-    if (requestedTab !== name) return;
-  } else {
-    showPage();
+    tabAnimation?.cancel();
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    tabAnimation = $(`#${pageId}`).animate?.([
+      { opacity: reduced ? 0.96 : 0.86, transform: reduced ? 'none' : 'translateY(4px)' },
+      { opacity: 1, transform: 'none' },
+    ], { duration: reduced ? 70 : 140, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
   }
   if (showDevTools) {
     if (!$('#devtools-list').hasChildNodes()) await drawDevTools();
