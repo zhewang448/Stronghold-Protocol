@@ -1064,7 +1064,7 @@
 /* phones in landscape: a shorter card (two rooms) and slimmer plates */
 @media (max-height: 560px) and (min-aspect-ratio: 4/3) {
   .hub-side, .hub-right { padding-top: .1rem; }
-  .hub-right { --hub-tool-gap: max(.06rem, 4px); --hub-tool-height: max(.52rem, calc(31px * var(--sp-ui, 1)), 30px); }
+  .hub-right { --hub-tool-gap: max(.06rem, 4px); --hub-tool-height: max(.52rem, 31px); }
   .hub-right .hub-tile { padding-block: 3px; }
   .hub-stage .hub-tile__label { font-size: max(calc(.18 * var(--t)), 11px); }
   .hub-stage .hub-tile__en, .hub-stage .hub-plate__tag { display: none; }
@@ -3358,7 +3358,7 @@ button.ally-card:disabled { filter: grayscale(.7) brightness(.7); cursor: var(--
   .hub-entries--reg { gap: 6px; }
   .reg-switch__opt { min-width: 0; padding: 0 12px; font-size: min(calc(.28 * var(--t)), calc(14px + var(--t-step))); }
   .reg-switch__mark { width: 16px; height: 13px; }
-  .reg-slab { width: auto; min-width: 3rem; min-height: max(.96rem, 44px); padding: 4px 12px 6px 46px; }
+  .reg-slab { width: auto; min-width: 3rem; min-height: max(.96rem, 32px, calc(44px * var(--sp-ui, 1))); padding: 4px 12px 6px 46px; }
   .reg-slab.is-primary { width: auto; min-width: 3.5rem; padding-left: 70px; }
   .reg-slab__name { font-size: min(calc(.42 * var(--t)), calc(17px + var(--t-step))); }
   .reg-slab__icon { left: 6px; width: 34px; height: 34px; }
@@ -3392,12 +3392,16 @@ button.ally-card:disabled { filter: grayscale(.7) brightness(.7); cursor: var(--
 }
 @media (max-width: 520px) {
   .hub-entries--reg, .reg-slabs { width: 100%; }
-  .reg-slabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reg-slabs {
+    --reg-slab-icon-inset: 4px;
+    --reg-slab-icon-size: max(.84rem, 32px, calc(33px * var(--sp-ui, 1)));
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .hub-entries--reg .reg-slab, .hub-entries--reg[data-script="alphabetic"] .reg-slab {
-    width: 100%; min-width: 0; padding-left: max(.95rem, 37px);
+    width: 100%; min-width: 0; padding-left: max(.95rem, calc(var(--reg-slab-icon-size) + var(--reg-slab-icon-inset)));
   }
   .reg-slab:only-child { grid-column: 2; }
-  .reg-slab.is-primary .reg-slab__icon { left: 4px; width: max(.84rem, 33px); height: max(.84rem, 33px); }
+  .reg-slab.is-primary .reg-slab__icon { left: var(--reg-slab-icon-inset); width: var(--reg-slab-icon-size); height: var(--reg-slab-icon-size); }
   .reg-slab__brand, .reg-slab__deco, .reg-slab__doc { display: none; }
 }
 

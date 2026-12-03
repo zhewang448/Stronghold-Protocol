@@ -573,7 +573,9 @@ export function SettingsModal({ open, onClose }) {
       <p class="set-hint">${t('在选中单位的详情中显示叙拉古、萨尔贡效果的剩余时间；萨尔贡显示层数与下一层到期时间。官方界面没有这些数字。')}</p>` },
     { id: 'combatMetrics', category: 'battle', render: () => html`<${Toggle} setting="settings.combatMetrics" label=${t('作战统计')} micro="COMBAT STATS" value=${s.combatMetrics} onChange=${(v) => updateSettings({ combatMetrics: v })} />
       <p class="set-hint">${t('打开后，对局左下角可以查看自己干员的伤害、治疗和 DPS / HPS。官方界面没有这个窗口。改变玩法的插件对局在 Worker 里演算，统计不到，按钮不显示。')}</p>` },
-    { id: 'watchDuringBattle', category: 'battle', aliases: ['作战时查看队友', '战斗中看队友'], render: () => html`<${Toggle} setting="settings.watchDuringBattle" label=${t('作战中查看队友')} micro="WATCH IN BATTLE" value=${s.watchDuringBattle}
+    { id: 'watchDuringBattle', category: 'battle',
+      aliases: [N_('作战时查看队友'), N_('战斗中看队友')].flatMap(alias => [alias, t(alias)]),
+      render: () => html`<${Toggle} setting="settings.watchDuringBattle" label=${t('作战中查看队友')} micro="WATCH IN BATTLE" value=${s.watchDuringBattle}
         onChange=${v => updateSettings({ watchDuringBattle: v })} />
       <p class="set-hint">${t('打开后，自己的作战还没结束时也能点队友前往查看，最终攻势和隐秘核心里也能看另一组。查看时本机要多演算一场战斗，较慢的设备可能卡顿。')}</p>` },
     { id: 'teamFlyoutHover', category: 'battle', render: () => html`<${Toggle} setting="settings.teamFlyoutHover" label=${t('悬停展开队友速查')} micro="TEAM PREVIEW ON HOVER"

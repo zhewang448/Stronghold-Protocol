@@ -279,7 +279,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
  *   `entry.harmony` (the server's bond views: the +1 调和 added to `count`): 在场 n（含调和 +1） and the 调和 row
  */
 export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onClose, onMember, place = null, over = false, beside = null, owner = null, ownerId, off = false, coreAbsent = false, modal = false, forecast = null, morphMode = 'official', onPrevious = null, onNext = null }) {
-  const { record: b, count, layers, tempLayers, total, thresholds: th, tier: reachedTier, stage: reachedStage } = bondDisplay(bondId, entry);
+  const { record: b, count, layers, tempLayers, total, thresholds: th, tier: reachedTier, stage: reachedStage, countCap } = bondDisplay(bondId, entry);
   if (!b) return null;
   // A greyed regulation core must not use `off`: that sentence is the opposite of "its operators cannot appear".
   // [ASSUMED] the card still shows 当前效果, 在场 and 成员; only the note changes. No official card settles the rest.
@@ -294,7 +294,6 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
   // 补位: the stand-in a row shows (a 自选 row — a member, or one through 变形同构体 with its record `rec` — is its operator already)
   const rawChess = (id) => data.lookup('chess', id);
   const siOf = (mb) => (mb.diy || mb.rec ? null : memberStandIn(priv, rawChess(mb.id), data.get('backups'), rawChess));
-  const cap = th[0] ?? '-';
   const stage = active && data.get('config')?.version?.family === 'regulation' ? reachedStage : 0;
   const countsHand = entry?.countsHand ?? b.countsHand;
   const hasNow = !modeOff && !!(b.effectDescRaw || b.effectDesc);
@@ -323,7 +322,7 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
       <div class="bpop__facts">
         ${modeOff ? null : html`<span class=${cx('bpop__population', !active && 'is-inactive')} style=${!active ? `--bpop-inactive-bg: ${uiBackground('bondDetail/bond_inactive_bg')}` : null}>
           <${Icon} name="users" /><span class="sr-only">${t('在场')}</span>
-          <span class="bpop__tally"><b class="num bpop__count">${count}</b><span class="num bpop__cap">/${cap}</span></span>
+          <span class="bpop__tally"><b class="num bpop__count">${count}</b>${countCap != null ? html`<span class="num bpop__cap">/${countCap}</span>` : null}</span>
           ${active ? html`<span class="bpop__check" aria-label=${t('已激活')}><${Icon} name="check" /></span>` : html`<span class="bpop__stage bpop__inactive">${t('尚未激活')}</span>`}
         </span>`}
         ${countsHand && !modeOff ? html`<small>${t('（含整备区）')}</small>` : null}
