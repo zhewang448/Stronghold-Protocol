@@ -16,7 +16,10 @@ main 已适配上游 `v0.4.1`，固定至 `3af8a386d`。迁移规则、测试和
 
 主线跟进第 95–96 轮，固定到 [`7adea300b`](https://github.com/sganggs/Stronghold-Protocol/commit/7adea300bf44592e796bce18736f56d3b1fdc8e3)。第三期下半为新玩家默认，已有选择继续优先。 [第 95–96 轮适配记录](history/0.4.0.md#本库跟进上游第-9596-轮)
 
-## 2. 当前版本
+本轮开发分支跟进第 97–101 轮至 [6322b3190](https://github.com/sganggs/Stronghold-Protocol/commit/6322b31900791b2843d03a09fa738a7ed57d78f8)。
+参见 [第 97–101 轮适配记录](history/0.4.0.md#本库跟进上游第-97101-轮)与 [逐场 golden 变更](../test/golden/README.md#本库第-97101-轮-golden-变化)。
+
+## 2. 最近发布版本
 
 当前版本为 `v0.4.2-extended.1`，基础游戏 0.4.2，Windows 启动器 1.4.2。
 

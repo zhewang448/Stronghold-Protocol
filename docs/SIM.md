@@ -625,8 +625,11 @@ characters, §1).
 
 克莱门莎 S2's kit stores its cabin in `unit.mem.clemntCabin`. Before boarding each tick, it removes passengers
 that died, became hidden / uncarryable or cannot path to the next cabin position, removes their carry buff and
-returns their current `weight` (including modifiers). The same tick's count and weight limits use that cleaned
-list and budget (DESIGN §28.27); this is local to the kit, not a change to general displacement.
+gives back the load each took at boarding (`load`, never the current `weight`). The same tick's count and weight
+limits use that cleaned list and budget (DESIGN §28.27). A 巨型单位 (`hitArea`) never boards; a rider holds 放逐 —
+`exile` (the unit derives `stun`; no 晕眩 icon) + `invulnerable` + `untargetable` + `unblockable` — and is moved
+onto the cabin only once it is behind it (history §37.435). This is local to the kit, not a change to general
+displacement.
 
 **Hit areas (`body.js`, user playtest #5 item 10).** A regular enemy is a point with a collider: in an operator-side
 grid range (an attack range, a skill's or trait's range grid, the skill-range trigger, an aura over a range, a strike
@@ -756,7 +759,8 @@ A `rangeExtend` on a `persist` never-expiring buff is **permanent**: it also wid
 a running skill's range too, unless that skill's range ignores 攻击距离 (`targeting.noRangeExtend`; PRTS 数值范围 "根据配置
 不同，任何范围都可以受/不受该属性影响" — 信仰搅拌机 S3 "此技能的攻击范围不受“攻击距离”属性影响").
 **Flags:** `stun freeze sleep silence disarm stealth stealthOff invulnerable unblockable levitate fear cold reveal bind noHeal
-healFree untargetable blockFly noMove noSp burstLock hidden attract float noDisplace isolated groundbind camou liftoff` (`float` = 近地悬浮 (an air
+healFree untargetable blockFly noMove noSp burstLock hidden attract float noDisplace isolated groundbind exile camou liftoff` (`exile` = 放逐's
+无法行动 (克莱门莎 S2's cabin: the unit derives `stun`, the renderer draws no 晕眩 icon), `float` = 近地悬浮 (an air
 unit, `Unit.isFlying`), `groundbind` = 缚地 (the status below: an enemy air unit counts as a ground unit), `liftoff` = an ally's 起飞 (蒂比's skills; gamedata_const ba.liftoff "不阻挡地面敌人且不会被地面敌人攻击，
 可以阻挡飞行敌人"): it blocks no ground enemy (`Battle._blockerFor`) and has 对地规避 — no ground enemy (not `isFlying`)
 selects it, so no selected damage or status of one lands on it (`targeting.js evadesGround`), while what selects nobody
@@ -1244,6 +1248,14 @@ and unhandled version-only keys must be empty. The earlier M0 inventory below is
 
 ### 7.2 Kits
 
+引星棘刺 with ALC-Y reads the resolved trait's `atk_up` when creating each alchemical unit. S1/S2 use that
+ATK for `hpRegen`. S2/S3 settle the unit's pulses as precomputed Arts damage from the operator (the ATK of the
+throw; her damage-dealt multipliers and RES ignore still apply). Each ALC-Y S3 cast retains its own landing
+points, including the 视界 deployment unit. A polygon extends 0.325 tiles beyond each edge, collinear points
+form a strip 0.65 tiles wide, and a single point covers the usual RING1 disc [ASSUMED]. [ASSUMED] The strip
+ends at its two outer landing points. The aura and the cast have separate
+lifetimes. [Deployment and aura rules](design/engine.md#regulation-引星棘刺-alc-y)
+
 ```js
 // server/sim/content/kits/ops/<chessId>-<codename>.js — one kit per file, listed in kits/index.js (kits/README.md)
 export default {
@@ -1593,6 +1605,10 @@ const bombard = (battle, unit, locks) => {
 ```
 (`blast` emits fx `'bombard'` at (x, y) and deals `proj_atk_scale_1` / `_2` × the cached ATK to every enemy within
 `dist_2`, once each; the full kit is `content/kits/ops/chess_char_6_01-lemuen.js`.)
+With DEA-X 胜算, the hit hook scales normal attacks, S1 shots, S2 snipes and each S3 shell hit after mitigation.
+It uses the distance from Lemuen to each enemy at impact. The module's `min_dist`, `max_dist` and `damage_scale`
+give a linear increase from ×1 at 1 tile to ×1.15 at 4.5 tiles, capped at both ends. The shell's own blast radius
+still selects its centre or outer ATK scale.
 
 ---
 

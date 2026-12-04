@@ -48,6 +48,16 @@ const CONTROL_HOTSPOT_SPECS = [
 export const CONTROL_HOTSPOTS = Object.freeze(CONTROL_HOTSPOT_SPECS);
 
 const DESIGN = Object.freeze([1920, 372]);
+/**
+ * Match the DOM regulation shop's 1.3 maximum, width fit and 42% height fit in its rem-based coordinate system.
+ * @param {{ rem: number, unit: number, width: number, height: number, left: number, top: number, available: number, viewportHeight: number }} geometry
+ */
+export function canvasShopScale({ rem, unit, width, height, left, top, available, viewportHeight }) {
+  const base = rem / (100 * unit);
+  const contentWidth = Math.max(1, width - left);
+  const contentHeight = Math.max(1, height - top);
+  return Math.max(.6 * base, Math.min(1.3 * base, Math.max(0, available) / contentWidth, .42 * viewportHeight / contentHeight));
+}
 
 /** Accessible labels for the prefab hotspots; the freeze label is refreshed from the model. */
 const CONTROL_LABELS = Object.freeze({
@@ -534,7 +544,7 @@ export async function createShopHost(opts = {}) {
     particlesEnabled: !!options.particles,
     statusEnabled: options.status !== false,
     particleComponents: null,
-    options: shopSceneOptions(options),
+    options: { ...shopSceneOptions(options), externalBackdrop: options.externalBackdrop || [] },
   });
   let priv = opts.priv || {};
   let view = { state: 'unfold', ...(opts.view || {}) };
@@ -699,6 +709,38 @@ export async function createShopHost(opts = {}) {
    * `barRef.current.contains(card)`. N is the 0-based display index; the model slotId is N + 1.
    */
   const cardEls = new Map();
+  const gameShop = container.classList.contains('shop-webgl--game');
+  const baseDpr = options.dpr != null ? Number(options.dpr) : Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
+  let fitKey = '';
+
+  function fitGameShop() {
+    if (!gameShop) return;
+    const visible = [...hotspots.children].filter((el) => !el.hidden);
+    if (!visible.length) return;
+    const left = Math.min(...visible.map((el) => parseFloat(el.style.left)));
+    const top = Math.min(...visible.map((el) => parseFloat(el.style.top)));
+    const width = parseFloat(canvas.style.width);
+    const height = parseFloat(canvas.style.height);
+    const corner = document.querySelector('.gm__corner');
+    const hud = container.parentElement;
+    if (!corner || !hud) return;
+    const rootStyle = getComputedStyle(document.documentElement);
+    const rem = parseFloat(rootStyle.fontSize);
+    const viewportHeight = globalThis.innerHeight;
+    const right = hud.getBoundingClientRect().left + container.offsetLeft + container.clientWidth;
+    const available = right - corner.getBoundingClientRect().right - .12 * rem;
+    const key = [width, height, Math.round(left * 10), Math.round(top * 10), rem, available, viewportHeight, baseDpr].join(':');
+    if (key === fitKey) return;
+    fitKey = key;
+    const scale = canvasShopScale({ rem, unit: scene.unitCss, width, height, left, top, available, viewportHeight });
+    stage.style.setProperty('--shop-stage-scale', String(scale));
+    const renderDpr = Math.min(3, (baseDpr || 1) * Math.max(1, scale));
+    if (Math.abs(scene.dpr - renderDpr) > .01) {
+      scene.resize(Math.max(1, Math.round(container.clientWidth || DESIGN[0])), renderDpr);
+    }
+    // CSS transforms change the hitboxes without changing ResizeObserver's layout size.
+    hud.dispatchEvent(new Event('shop-layout'));
+  }
 
   function createCardEl(index) {
     const el = document.createElement('button');
@@ -875,6 +917,7 @@ export async function createShopHost(opts = {}) {
     }
     stage.style.width = canvas.style.width;
     stage.style.height = canvas.style.height;
+    fitGameShop();
   }
 
   function tickButtons(now) {
@@ -956,8 +999,8 @@ export async function createShopHost(opts = {}) {
   function resize() {
     if (dead) return;
     const width = Math.max(1, Math.round(container.clientWidth || DESIGN[0]));
-    const dpr = options.dpr != null ? Number(options.dpr) : Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
-    scene.resize(width, dpr || 1);
+    scene.resize(width, baseDpr || 1);
+    fitKey = '';
     needsPaint = true;
   }
 
@@ -1059,6 +1102,11 @@ export async function createShopHost(opts = {}) {
 
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => resize()) : null;
   if (observer) observer.observe(container);
+  const refit = () => { fitKey = ''; needsPaint = true; };
+  const corner = gameShop ? document.querySelector('.gm__corner') : null;
+  const cornerObserver = corner && typeof ResizeObserver === 'function' ? new ResizeObserver(refit) : null;
+  if (cornerObserver) cornerObserver.observe(corner);
+  if (gameShop) globalThis.addEventListener('resize', refit);
 
   // A mount that throws after the PIXI app, the card renderer and the observer exist must not leave them behind:
   // a leaked WebGL context per failed round would eventually cost every later mount. Tear down exactly like
@@ -1089,6 +1137,8 @@ export async function createShopHost(opts = {}) {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (observer) observer.disconnect();
+    if (cornerObserver) cornerObserver.disconnect();
+    if (gameShop) globalThis.removeEventListener('resize', refit);
     canvas.removeEventListener('webglcontextlost', onContextLost);
     try { spine.destroy(); } catch (err) { errors.push(String((err && err.message) || err)); }
     try { scene.renderer.destroy(); } catch (err) { errors.push(String((err && err.message) || err)); }

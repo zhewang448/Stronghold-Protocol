@@ -149,3 +149,24 @@ The six corpora live under `<versionSlug>/`; root JSON files remain the default.
 | 第三期下半 | `matches` | 新版本的波次、敌人、阵容、盟约、策略和装备 | `coop2-ABYSS-10-boosted`, `coop2-HARD-4`, `coop2-NORMAL-1-coverage-standins`, `coop2-NORMAL-1-unowned-roster`, `coop2-NORMAL-14-standins`, `coop2-NORMAL-3`, `coop2-NORMAL-5-coverage-diy`, `coop2-NORMAL-70-diy`, `coop2-NORMAL-8-serverrun`, `coop3-ABYSS-5`, `coop4-ABYSS-7`, `coop4-FUNNY-6`, `solo-FUNNY-1`, `solo-FUNNY-2` |
 | 第三期下半 | `standins` | 新版本的波次、敌人、阵容、盟约、策略和装备 | `standin-01`, `standin-02`, `standin-03`, `standin-04`, `standin-05`, `standin-06`, `standin-07`, `standin-08`, `standin-09`, `standin-10`, `standin-11`, `standin-12` |
 | 第三期下半 | `diy` | 新版本的波次、敌人、阵容、盟约、策略和装备 | `diy-001`, `diy-002`, `diy-003`, `diy-004`, `diy-005`, `diy-006`, `diy-007`, `diy-008`, `diy-009`, `diy-010`, `diy-011`, `diy-012`, `diy-013`, `diy-014`, `diy-015`, `diy-016`, `diy-017`, `diy-018`, `diy-019`, `diy-020`, `diy-021`, `diy-022`, `diy-023`, `diy-024`, `diy-025`, `diy-026`, `diy-027`, `diy-028`, `diy-029`, `diy-030`, `diy-031`, `diy-032`, `diy-033`, `diy-034`, `diy-035`, `diy-036`, `diy-037`, `diy-038`, `diy-039`, `diy-040`, `diy-041`, `diy-042`, `diy-043`, `diy-044`, `diy-045`, `diy-046`, `diy-047`, `diy-048`, `diy-049`, `diy-050`, `diy-051`, `diy-052`, `diy-053`, `diy-054`, `diy-055`, `diy-056`, `diy-057`, `diy-058`, `diy-059`, `diy-060`, `diy-061`, `diy-062`, `diy-063`, `diy-064`, `diy-065`, `diy-066`, `diy-067`, `diy-068`, `diy-069`, `diy-070`, `diy-071`, `diy-072`, `diy-073`, `diy-074`, `diy-075`, `diy-076`, `diy-077`, `diy-078`, `diy-079`, `diy-080`, `diy-081`, `diy-082`, `diy-083`, `diy-084` |
+
+## 本库第 97–101 轮 golden 变化
+
+按 fork 的阵容、房规与两期规程重建数据复算四个受影响版本，共 1087 场。第二期上半和下半各变化 2 场，第三期上半变化 54 场，下半变化 53 场。
+
+| 版本 | 场景族 | 原因 | 场景 |
+|---|---|---|---|
+| 第二期上半 | roster | 固定阵容中的技能、模组、失重、位移与相关结算 | `roster-021`, `roster-023` |
+| 第三期上半 | bonds | 固定盟约阵容受参战干员和战斗结算更新影响 | `bond-victoriaShip-low` |
+| 第三期上半 | diy | 自选干员的技能及放逐结算 | `diy-045` |
+| 第三期上半 | fields | 规程领袖自缚、矩兽阻挡格、亡语子体与阵容技能 | `boss-boss_1-pair`, `boss-boss_3-pair`, `hidden-boss_8-pair`, `hidden-boss_9-pair`, `boss-boss_11-pair`, `boss-boss_11-solo`, `boss-boss_13-solo`, `hidden-boss_14-pair`, `hidden-boss_16-pair`, `boss-boss_17-pair`, `boss-boss_17-solo` |
+| 第三期上半 | matches | 固定种子整局中的规程策略、机器人阵容与战斗结算 | `solo-FUNNY-1`, `solo-FUNNY-2`, `coop2-NORMAL-3`, `coop4-ABYSS-7`, `coop2-ABYSS-10-boosted`, `coop2-NORMAL-14-standins`, `coop2-NORMAL-1-coverage-standins`, `coop2-NORMAL-5-coverage-diy`, `coop2-NORMAL-1-unowned-roster` |
+| 第三期上半 | roster | 固定阵容中的技能、模组、失重、位移与相关结算 | `roster-001`, `roster-002`, `roster-003`, `roster-004`, `roster-005`, `roster-006`, `roster-011`, `roster-016`, `roster-019`, `roster-020`, `roster-021`, `roster-022`, `roster-023`, `roster-026`, `roster-027`, `roster-028`, `roster-030`, `roster-033`, `roster-034`, `roster-037`, `roster-039`, `roster-040`, `roster-041`, `roster-043`, `roster-048`, `roster-051`, `roster-057`, `roster-058`, `roster-059`, `roster-061` |
+| 第三期上半 | standins | 补位阵容中的技能、模组与战斗结算 | `standin-10`, `standin-11` |
+| 第三期下半 | bonds | 固定盟约阵容受参战干员和战斗结算更新影响 | `bond-victoriaShip-low` |
+| 第三期下半 | diy | 自选干员的技能及放逐结算 | `diy-022`, `diy-039`, `diy-045` |
+| 第三期下半 | fields | 规程领袖自缚、矩兽阻挡格、亡语子体与阵容技能 | `boss-boss_3-pair`, `hidden-boss_8-pair`, `hidden-boss_9-pair`, `boss-boss_11-pair`, `boss-boss_11-solo`, `hidden-boss_14-pair`, `hidden-boss_16-pair`, `boss-boss_17-pair`, `boss-boss_17-solo` |
+| 第三期下半 | matches | 固定种子整局中的规程策略、机器人阵容与战斗结算 | `solo-FUNNY-1`, `solo-FUNNY-2`, `coop2-NORMAL-3`, `coop3-ABYSS-5`, `coop4-ABYSS-7`, `coop2-ABYSS-10-boosted`, `coop2-NORMAL-14-standins`, `coop2-NORMAL-1-coverage-standins`, `coop2-NORMAL-1-unowned-roster` |
+| 第三期下半 | roster | 固定阵容中的技能、模组、失重、位移与相关结算 | `roster-001`, `roster-002`, `roster-003`, `roster-004`, `roster-010`, `roster-016`, `roster-018`, `roster-019`, `roster-020`, `roster-021`, `roster-024`, `roster-026`, `roster-027`, `roster-028`, `roster-030`, `roster-033`, `roster-034`, `roster-036`, `roster-039`, `roster-041`, `roster-044`, `roster-046`, `roster-048`, `roster-050`, `roster-051`, `roster-052`, `roster-054`, `roster-057`, `roster-058` |
+| 第三期下半 | standins | 补位阵容中的技能、模组与战斗结算 | `standin-10`, `standin-11` |
+| 第二期下半 | diy | 自选干员的技能及放逐结算 | `diy-135`, `diy-136` |

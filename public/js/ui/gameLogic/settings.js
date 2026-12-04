@@ -65,7 +65,7 @@ export const TEXT_SIZES = Object.freeze(['sm', 'md', 'lg', 'xl']);
  *  numbered cells and the plate named 干员调配 (screens/lobby.js), and 干员调配 opens on its list by default. Off by
  *  default: the official look. Only an explicit true turns it on.
  */
-export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'cn', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, officialBattleHud: true, shopPortraitFocus: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: true, watchDuringBattle: true, teamFlyoutHover: false, chatBubbles: true, deploymentZoom: false, prepDeployFold: false, fpsLimit: 0, showFps: true, preload: false, preloadOptional: false, preloadDynamic: false, preloadVoiceLang: Object.freeze(['cn', 'jp']), quality: 'high', officialFx: 'auto', otherSkins: true, deploySnap: true, dynamicIllustrations: 'auto', upstreamReleaseNotes: true, extensionReleaseNotes: true, textSize: 'sm', uiTheme: '', themeVoice: false, themeMotion: true, cursorTheme: 'system', cursorSize: DEFAULT_CURSOR_SIZE, keys: DEFAULT_HOTKEYS, shopMarkSkill: true, shopMarkStandIn: true, shopMarkProgress: true, shopFoldRewardHint: false, classicUi: false, homeAccent: 'version' });
+export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'cn', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, officialBattleHud: true, shopPortraitFocus: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: true, watchDuringBattle: true, teamFlyoutHover: false, chatBubbles: true, deploymentZoom: false, prepDeployFold: false, fpsLimit: 0, showFps: true, preload: false, preloadOptional: false, preloadDynamic: false, preloadVoiceLang: Object.freeze(['cn', 'jp']), quality: 'high', officialFx: 'auto', otherSkins: true, deploySnap: true, dynamicIllustrations: 'auto', upstreamReleaseNotes: true, extensionReleaseNotes: true, textSize: 'sm', uiTheme: '', themeVoice: false, themeMotion: true, themeOwnUi: true, cursorTheme: 'system', cursorSize: DEFAULT_CURSOR_SIZE, keys: DEFAULT_HOTKEYS, shopMarkSkill: true, shopMarkStandIn: true, shopMarkProgress: true, shopFoldRewardHint: false, classicUi: false, homeAccent: 'version' });
 const QUALITIES = ['high', 'medium', 'low'];
 /** The values of 设置「官方特效」 (render/vfx/tier.js OFFICIAL_FX). Display order in the dialog is low / medium / high. */
 export const OFFICIAL_FX_MODES = Object.freeze(['auto', 'off', 'lite', 'full']);
@@ -85,7 +85,7 @@ function ammoEnergyCountOf(r) {
  * Sanitize persisted settings. Retired keys `ammoCount` and `mysticEnergy` are read here and never returned.
  * @param {any} raw
  * @returns {{ bgm: number, sfx: number, voice: number, voiceLang: 'cn'|'jp'|'en'|'kr', voiceNative: boolean, voiceOverrides: Record<string, string>, muted: boolean, damageNumbers: boolean, officialDamageNumbers: boolean, ammoEnergyCount: boolean, fullscreenWakeLock: boolean, bondTimers: boolean, combatMetrics: boolean, watchDuringBattle: boolean, teamFlyoutHover: boolean, prepDeployFold: boolean, quality: 'high'|'medium'|'low', officialFx: 'auto'|'off'|'lite'|'full', otherSkins: boolean, upstreamReleaseNotes: boolean, extensionReleaseNotes: boolean,
- *   textSize: 'sm'|'md'|'lg'|'xl', uiTheme: string, themeVoice: boolean, themeMotion: boolean,
+ *   textSize: 'sm'|'md'|'lg'|'xl', uiTheme: string, themeVoice: boolean, themeMotion: boolean, themeOwnUi: boolean,
  *   cursorTheme: 'system'|'arknights', cursorSize: number|'auto', classicUi: boolean, homeAccent: string, keys: Record<'buy'|'refresh'|'freeze'|'levelUp'|'retreat'|'sell'|'ready', string> }}
  */
 export function sanitizeSettings(raw) {
@@ -130,6 +130,8 @@ export function sanitizeSettings(raw) {
     uiTheme: normalizeUiTheme(r.uiTheme),
     themeVoice: r.themeVoice === true,
     themeMotion: r.themeMotion !== false,
+    // 自制界面跟随主题 (§37.455): derived colours and own_* pictures inside a match. Off keeps explicit tokens only.
+    themeOwnUi: r.themeOwnUi !== false,
     cursorTheme: r.cursorTheme === 'system' || r.cursorTheme === 'arknights' ? r.cursorTheme
       : r.arknightsCursor === true ? 'arknights' : DEFAULT_SETTINGS.cursorTheme,
     cursorSize: normalizeCursorSize(r.cursorSize),

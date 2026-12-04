@@ -20,16 +20,18 @@ export function useHudMeasure(ref, measure, deps) {
     const update = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
     const observer = new ResizeObserver(update);
     const hud = el.closest('.gm__hud');
-    for (const node of new Set([el, hud, el.parentElement, ...(hud?.querySelectorAll('.gm__corner, .shopbar, .shopbar-tab, .team, .team__list, .team__row, .team__btn, .gtop, .gm__bonds') || [])])) {
+    for (const node of new Set([el, hud, el.parentElement, ...(hud?.querySelectorAll('.gm__corner, .shopbar, .shopbar-tab, .shop-webgl--game, .team, .team__list, .team__row, .team__btn, .gtop, .gm__bonds') || [])])) {
       if (node) observer.observe(node);
     }
     measure();
+    hud?.addEventListener('shop-layout', update);
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
     viewport?.addEventListener('resize', update);
     viewport?.addEventListener('scroll', update);
     return () => {
-      cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('resize', update);
+      cancelAnimationFrame(frame); observer.disconnect(); hud?.removeEventListener('shop-layout', update);
+      window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
       viewport?.removeEventListener('resize', update); viewport?.removeEventListener('scroll', update);
     };
@@ -64,7 +66,7 @@ export function useAvatarMessageDock(ref, playerId, messageKey) {
   }, [playerId, messageKey]);
 }
 
-const BLOCKERS = '.gtop__left, .gtop__center, .gtop__right, .readywrap, .team__row, .bslot, .bonds-toggle, .effect, .shopbar__row, .shopbar__tools, .shopbar-tab, .gm__corner, .chud, .gm__watching';
+const BLOCKERS = '.gtop__left, .gtop__center, .gtop__right, .readywrap, .team__row, .bslot, .bonds-toggle, .effect, .shopbar__row, .shopbar__tools, .shopbar-tab, .shop-webgl--game :is(.shop-webgl__slot, .shop-webgl__hit):not([hidden]), .gm__corner, .chud, .gm__watching';
 
 export function usePingDock(ref, view, rect, prep, deps) {
   const expandedSlot = useRef(null);

@@ -1,4 +1,3 @@
-import { StrategyProgress } from './strategyProgress.js';
 // 本局信息 dialog under the top bar (opened by the left 🔍, official btn_check_player / autochess_hud_player_info_dialog,
 // research 09 §2.1) with two tabs:
 //   本局信息 — own strategy, stage, disabled bonds with banned-member counts and the banned operator list (default) —
@@ -14,7 +13,9 @@ import { groupEnemies, factionTypes, briefingBondTip } from './gameLogic.js';
 import { matchInfoModel, DiyBannedLine, BannedOperatorGroups } from './matchInfo.js';
 import { factionIconUrl } from './assetUrls.js';
 import { data } from '../data.js';
-import { t, tParts, N_ } from '../../../shared/i18n.js';
+import { t, tName, tParts, N_ } from '../../../shared/i18n.js';
+import { StrategyProgress } from './strategyProgress.js';
+import { effectDesc } from './effectsList.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 const TAG = { boss: N_('领袖'), bounty: N_('悬赏'), escort: N_('护卫') };
@@ -61,17 +62,19 @@ function EnemiesTab({ pub, priv, onEnemy }) {
   </div>`;
 }
 
-function InfoTab({ pub, priv, onChess, onBond, bandId = null, bandOwner = null, effects = null }) {
+function InfoTab({ pub, priv, onChess, onBond, bandId = null, bandOwner = null, effects = null, viewingOther = false }) {
   const model = matchInfoModel(pub, {
     bonds: data.list('bonds'), chess: (id) => data.lookup('chess', id), mode: data.get('config')?.modes?.[pub?.modeId],
     // the own 自选 pieces this match leaves out of the shop (m.private.diyBanned) — not while scouting a teammate
-    priv: bandOwner ? null : priv, diyData: { chess: data.get('chess'), backups: data.get('backups') },
+    priv: viewingOther ? null : priv, diyData: { chess: data.get('chess'), backups: data.get('backups') },
   });
   const { bonds, banned, perBond, stateOf } = model;
   const disabled = new Set(bonds.filter((b) => stateOf(b.bondId)).map((b) => b.bondId));
-  // while scouting a teammate's prep board the drawer shows THEIR 策略 in place of one's own (user playtest #2 item 2)
-  const band = (bandId || priv?.bandId) ? data.lookup('bands', bandId || priv.bandId) : null;
-  const bandEffect = band && effects?.find(e => e.iconKind === 'band' && e.id === (band.effectId || band.bandId));
+  // While watching a teammate's prep board or combat, the drawer shows their strategy and captured progress.
+  const command = effects?.find(e => e.command === true);
+  const strategyId = command?.descRef?.bandId || bandId || (!viewingOther ? priv?.bandId : null);
+  const band = strategyId ? data.lookup('bands', strategyId) : null;
+  const bandEffect = command || (band && effects?.find(e => e.iconKind === 'band' && e.id === (band.effectId || band.bandId)));
   const stage = pub?.stageId ? data.lookup('stages', pub.stageId) : null;
   // only greyed bonds, most banned members first: a lit bond is never listed (perBond holds greyed bonds only; until
   // §37.396 a lit 规程 add-on whose members were banned through their cores came in with a red ring and a count)
@@ -80,8 +83,8 @@ function InfoTab({ pub, priv, onChess, onBond, bandId = null, bandOwner = null, 
   return html`<div class="edrawer__body">
     ${band ? html`<div class="iband">
       <${BandIcon} bandId=${band.bandId} size="md" />
-      <div><span class="sw-sec__name"><i>[</i> STRATEGY // ${bandOwner ? t('{bandOwner} 的策略', { bandOwner }) : t('我的策略')} <i>]</i></span><b>${band.name} <small class="t-lo">${band.effectName}</small></b>
-        <${RichText} text=${band.descRaw || band.desc} class="iband__desc" /><${StrategyProgress} effect=${bandEffect} /></div>
+      <div><span class="sw-sec__name"><i>[</i> STRATEGY // ${bandOwner ? t('{bandOwner} 的策略', { bandOwner }) : t('我的策略')} <i>]</i></span><b>${band.name} <small class="t-lo">${command ? tName(command.name) : band.effectName}</small></b>
+        <${RichText} text=${command ? effectDesc(command) : band.descRaw || band.desc} class="iband__desc" /><${StrategyProgress} effect=${bandEffect} /></div>
     </div>` : null}
     ${stage ? html`<p class="istage"><${Icon} name="rook" />${t('战场：')}<b>${stage.name || stage.id}</b></p>` : null}
     <h4 class="ihead"><span class="sw-sec__name"><i>[</i> ${t('本局禁用干员情况')} <i>]</i></span> <small class="num">${banned.length}</small></h4>
@@ -103,16 +106,16 @@ function InfoTab({ pub, priv, onChess, onBond, bandId = null, bandOwner = null, 
 
 /**
  * @param {{ tab:'enemies'|'info', onTab:(t:string)=>void, pub:any, priv:any, onClose:Function, onEnemy:(key:string, count:number)=>void, onChess:(id:string)=>void, onBond:(id:string)=>void,
- *   bandId?: string|null, bandOwner?: string|null, effects?: any[]|null }} props
+ *   bandId?: string|null, bandOwner?: string|null, viewingOther?: boolean, effects?: any[]|null }} props
  *   bandId / bandOwner: while watching a teammate's prep board or battle, the watched player's 策略 (m.public players[].bandId)
  *   replaces one's own in the 本局信息 tab (game.js scoutBandId; user playtest #2 item 2)
  */
-export function EnemyDrawer({ tab, onTab, pub, priv, onClose, onEnemy, onChess, onBond, bandId = null, bandOwner = null, effects = bandOwner ? null : priv?.effects }) {
+export function EnemyDrawer({ tab, onTab, pub, priv, onClose, onEnemy, onChess, onBond, bandId = null, bandOwner = null, viewingOther = false, effects = viewingOther ? null : priv?.effects }) {
   return html`<div class="edrawer brackets" role="dialog" aria-label=${tab === 'info' ? t('本局信息') : t('敌方情报')}>
     <div class="edrawer__top">
       <${Tabs} size="sm" value=${tab} onChange=${onTab} items=${[{ id: 'info', label: t('本局信息') }, { id: 'enemies', label: t('敌方情报') }]} />
       <button type="button" class="edrawer__close tapx" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>
     </div>
-    ${tab === 'info' ? html`<${InfoTab} pub=${pub} priv=${priv} onChess=${onChess} onBond=${onBond} bandId=${bandId} bandOwner=${bandOwner} effects=${effects} />` : html`<${EnemiesTab} pub=${pub} priv=${priv} onEnemy=${onEnemy} />`}
+    ${tab === 'info' ? html`<${InfoTab} pub=${pub} priv=${priv} onChess=${onChess} onBond=${onBond} bandId=${bandId} bandOwner=${bandOwner} viewingOther=${viewingOther} effects=${effects} />` : html`<${EnemiesTab} pub=${pub} priv=${priv} onEnemy=${onEnemy} />`}
   </div>`;
 }

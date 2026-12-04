@@ -666,6 +666,10 @@ export function SettingsModal({ open, onClose }) {
     { id: 'themeMotion', category: 'appearance', render: () => html`<${Toggle} setting="settings.themeMotion" label=${t('主题动画')} micro="THEME MOTION" value=${s.themeMotion} onChange=${(v) => updateSettings({ themeMotion: v })} />` },
     { id: 'themeVoice', category: 'appearance', render: () => html`<${Toggle} setting="settings.themeVoice" label=${t('对局主题语音')} micro="THEME VOICE" value=${s.themeVoice} onChange=${(v) => updateSettings({ themeVoice: v })} />
       <p class="set-hint" data-testid="theme-motion-hint">${t('规程里乌萨斯齐心团、可露希尔主题界面的循环动画（倒计时与按钮的闪光等）。关闭后只显示静态画面，适合配置较低的设备；系统开启“减少动态效果”时也不播放。')}</p>` },
+    { id: 'themeOwnUi', category: 'appearance', render: () => html`
+      <${Toggle} setting="settings.themeOwnUi" label=${t('自制界面跟随主题')} micro="THEME OWN UI" value=${s.themeOwnUi} onChange=${(v) => updateSettings({ themeOwnUi: v })} />
+      <p class="set-hint" data-testid="theme-own-ui-hint">${t('对局里我们自己做的界面（设置等弹窗、左侧玩家列表、右侧效果栏、左下角按钮）使用主题的配色和边框')}</p>
+    ` },
     { id: 'classicUi', category: 'appearance', render: () => html`
       <${Toggle} setting="settings.classicUi" label=${t('经典界面')} micro="CLASSIC UI" value=${s.classicUi} testId="classic-ui"
         onChange=${(v) => updateSettings({ classicUi: v })} />

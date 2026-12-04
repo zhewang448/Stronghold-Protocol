@@ -96,7 +96,9 @@ export function BandOffNote({ names = [] }) {
 }
 
 /**
- * Bands selectable in a mode (modeTypeList contains the mode's type), sorted by sortId.
+ * Bands selectable in a mode (modeTypeList contains the mode's type; 规程 also turns bands off per mode, `inactiveModeIds`:
+ * 30 strategies are not offered in 极速模拟 — the server refuses them, server/match/gamedata.js bandAllowed; GitHub #1048),
+ * sorted by sortId.
  * @param {any[]} bands
  * @param {string|null} modeType 'SINGLE'|'MULTI'
  * @param {string|null} [modeId] specific mode exclusions (regulation 极速模拟)
@@ -319,7 +321,7 @@ export function BandDraftScreen({ held = null } = {}) {
   const solo = roomSolo || mode?.type === 'SINGLE' || String(pub?.modeId || '').includes('single');
   const allowDuplicates = pub.allowDuplicateBands === true;
   const bands = useMemo(() => [randomBandCard(allowDuplicates), ...allowedBands(gd.list('bands'), mode?.type || (solo ? 'SINGLE' : 'MULTI'), pub?.modeId)],
-    [gd.ready, mode?.type, pub?.modeId, solo, allowDuplicates, data.locale()]);
+    [gd.ready, mode?.type, pub?.modeId, solo, allowDuplicates, data.locale(), data.contentId()]);
   const players = sortedPlayers(pub);
   const draft = normalizeDraft(pub?.draft, players, myId, pub?.poolGroups);
   const grouped = draft.groups.length > 1;

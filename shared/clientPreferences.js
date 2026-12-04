@@ -40,6 +40,7 @@ export const CLIENT_PREFERENCE_FIELDS = Object.freeze([
   { key: 'settings.uiTheme', label: '界面主题', default: '', type: 'themeId', options: ['', 'ac_n_initial', 'ac_n_iron', 'ac_s_closur'], group: settings },
   bool('settings.themeVoice', '对局主题语音', false, settings),
   bool('settings.themeMotion', '主题动画', true, settings),
+  bool('settings.themeOwnUi', '自制界面跟随主题', true, settings),
   choice('settings.cursorTheme', '骷髅手指光标', 'system', ['system', 'arknights'], settings),
   choice('settings.cursorSize', '鼠标大小', DEFAULT_CURSOR_SIZE, [DEFAULT_CURSOR_SIZE, ...CURSOR_SIZES], settings),
   bool('settings.watchDuringBattle', '作战中查看队友', true, settings),

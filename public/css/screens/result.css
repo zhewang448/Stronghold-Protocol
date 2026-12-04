@@ -4,15 +4,15 @@
    ========================================================================================== */
 
 .result__bg { position: absolute; inset: 0; z-index: 0; background: var(--result-bg, none) center / cover no-repeat; opacity: .55; filter: saturate(.9); }
-.result__bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 11, 10, .72), rgba(8, 11, 10, .5) 40%, rgba(8, 11, 10, .88) 62%); }
+.result__bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 11, 10, .72), rgba(8, 11, 10, .50) 40%, rgba(8, 11, 10, .88) 62%); background: linear-gradient(90deg, color-mix(in srgb, var(--bg-ink) 72%, transparent), color-mix(in srgb, var(--bg-ink) 50%, transparent) 40%, color-mix(in srgb, var(--bg-ink) 88%, transparent) 62%); }
 .result__grid { position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(rgba(78, 216, 175, .04) 1px, transparent 1px) 0 0 / .6rem .6rem, linear-gradient(90deg, rgba(78, 216, 175, .04) 1px, transparent 1px) 0 0 / .6rem .6rem;
+  background: linear-gradient(rgba(78, 216, 175, .04) 1px, transparent 1px) 0 0 / .6rem .6rem, linear-gradient(90deg, rgba(78, 216, 175, .04) 1px, transparent 1px) 0 0 / .6rem .6rem; background: linear-gradient(color-mix(in srgb, var(--mint-500) 4%, transparent) 1px, transparent 1px) 0 0 / .6rem .6rem, linear-gradient(90deg, color-mix(in srgb, var(--mint-500) 4%, transparent) 1px, transparent 1px) 0 0 / .6rem .6rem;
   -webkit-mask-image: radial-gradient(70% 70% at 25% 50%, #000, transparent); mask-image: radial-gradient(70% 70% at 25% 50%, #000, transparent); }
 .result__main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; grid-template-columns: 5.6rem 1fr; gap: .5rem; padding: .36rem .5rem .3rem .6rem; }
 .result__hero { display: flex; flex-direction: column; align-items: flex-start; gap: .16rem; padding-top: .3rem; min-height: 0; }
 .result__summary { display: flex; flex-direction: column; align-items: flex-start; gap: .16rem; min-height: 0; width: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .result__logoimg { height: 1.1rem; width: auto; opacity: .92; }
-.result__headline { font-size: calc(.96 * var(--settle-text)); font-weight: 900; letter-spacing: .12em; line-height: 1.05; color: var(--mint-400); text-shadow: 0 0 .4rem rgba(23, 249, 183, .45); animation: head-in 600ms var(--ease-out); }
+.result__headline { font-size: calc(.96 * var(--settle-text)); font-weight: 900; letter-spacing: .12em; line-height: 1.05; color: var(--mint-400); text-shadow: 0 0 .4rem rgba(23, 249, 183, .45); text-shadow: 0 0 .4rem color-mix(in srgb, var(--mint-glow) 45%, transparent); animation: head-in 600ms var(--ease-out); }
 .result.is-lose .result__headline { color: var(--red-premium); text-shadow: 0 0 .4rem rgba(255, 60, 60, .4); }
 @keyframes head-in { from { opacity: 0; letter-spacing: .5em; } }
 .result__sub { font-size: calc(.2 * var(--settle-text)); color: var(--text-lo); letter-spacing: .1em; }
@@ -41,7 +41,7 @@
 }
 .rcard:nth-child(3) { animation-delay: 80ms; } .rcard:nth-child(4) { animation-delay: 160ms; } .rcard:nth-child(5) { animation-delay: 240ms; }
 @keyframes card-in { from { opacity: 0; transform: translateX(.3rem); } }
-.rcard.is-self { border-left-color: var(--mint-500); background: linear-gradient(90deg, rgba(78, 216, 175, .08), rgba(11, 15, 13, .9) 40%); }
+.rcard.is-self { border-left-color: var(--mint-500); background: linear-gradient(90deg, rgba(78, 216, 175, .08), rgba(11, 15, 13, .9) 40%); background: linear-gradient(90deg, color-mix(in srgb, var(--mint-500) 8%, transparent), rgba(11, 15, 13, .9) 40%); }
 .rcard.is-dead { opacity: .8; }
 .rcard__head { display: grid; grid-template-columns: auto minmax(1.5rem, 2.1rem) minmax(0, 1fr) auto 2.3rem; gap: .18rem; align-items: center; }
 .rcard__head .pavatar { --pa: .6rem; }
@@ -167,7 +167,7 @@
 .smap__label .smap__sub { text-anchor: start; fill: rgba(220, 230, 226, .45); font-size: 14px; }
 
 .sself__band { position: absolute; left: .6rem; top: 2.25rem; width: 1.5rem; height: 1.5rem; display: grid; place-items: center;
-  background: radial-gradient(circle at 50% 40%, rgba(70, 230, 190, .38), rgba(10, 40, 34, .6) 70%); border: 2px solid rgba(89, 244, 202, .45);
+  background: radial-gradient(circle at 50% 40%, rgba(70, 230, 190, .38), rgba(10, 40, 34, .6) 70%); border: 2px solid rgba(89, 244, 202, .45); border: 2px solid color-mix(in srgb, var(--mint-400) 45%, transparent);
   box-shadow: 0 0 .24rem rgba(40, 220, 180, .25), inset 0 0 .2rem rgba(0, 0, 0, .6); animation: sself-pop 420ms var(--ease-out) 200ms both; }
 .sself__band .bandicon { width: 1.12rem; height: 1.12rem; }
 .sself__band .bandicon img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 .06rem rgba(60, 240, 190, .7)); }
@@ -321,9 +321,10 @@
 /* ---- 同盟 ---- */
 .steam { position: absolute; inset: 0; animation: mpop-fade 300ms both; }
 .steam__bg { position: absolute; left: -10rem; right: -10rem; top: -6rem; bottom: -6rem; pointer-events: none;
+  background:repeating-linear-gradient(0deg, rgba(0, 0, 0, .3) 0 1px, transparent 1px 4px), radial-gradient(42% 60% at 50% 46%, rgba(40, 120, 100, .14), transparent 70%), linear-gradient(rgba(78, 216, 175, .035) 1px, transparent 1px) 0 0 / .6rem .6rem, linear-gradient(90deg, rgba(78, 216, 175, .035) 1px, transparent 1px) 0 0 / .6rem .6rem, #060808;
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .3) 0 1px, transparent 1px 4px),
     radial-gradient(42% 60% at 50% 46%, rgba(40, 120, 100, .14), transparent 70%),
-    linear-gradient(rgba(78, 216, 175, .035) 1px, transparent 1px) 0 0 / .6rem .6rem, linear-gradient(90deg, rgba(78, 216, 175, .035) 1px, transparent 1px) 0 0 / .6rem .6rem, #060808; }
+    linear-gradient(color-mix(in srgb, var(--mint-500) 3.5%, transparent) 1px, transparent 1px) 0 0 / .6rem .6rem, linear-gradient(90deg, color-mix(in srgb, var(--mint-500) 3.5%, transparent) 1px, transparent 1px) 0 0 / .6rem .6rem, #060808; }
 .steam__bg::after { content: ''; position: absolute; left: calc(50% - 3.6rem); top: calc(50% - 4.3rem); width: 7.2rem; height: 7.2rem; border-radius: 50%; border: 2px solid rgba(160, 200, 190, .07); }
 .steam .slogo { left: .45rem; top: .2rem; }
 .steam .slogo__img, .steam .slogo__mark { height: .56rem; }

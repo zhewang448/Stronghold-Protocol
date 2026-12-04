@@ -435,6 +435,15 @@ export function Countdown({ deadline, seconds, total, warnAt = 10, label = 'COUN
 
 const modalStack = []; // open modals, topmost last: only the topmost handles keyboard focus / Escape
 
+const NOT_TYPED = ['button', 'checkbox', 'radio', 'range', 'color', 'file', 'submit', 'reset', 'image', 'hidden'];
+/**
+ * A control that takes typed text — focusing it on a touch screen opens the on-screen keyboard; a read-only one (an
+ * export's text) does not. @param {Element|null} el
+ */
+export const textEntry = (el) => !!el && /** @type {any} */ (el).readOnly !== true
+  && (/** @type {any} */ (el).isContentEditable === true || el.tagName === 'TEXTAREA'
+    || (el.tagName === 'INPUT' && !NOT_TYPED.includes(String(el.getAttribute('type') || 'text').toLowerCase())));
+
 /**
  * Shared dialog focus lifecycle: trap Tab in the topmost dialog and restore its opener on close.
  * @param {boolean} open @param {{ current: any }} boxRef @param {Function} [onClose]
@@ -458,7 +467,14 @@ export function useDialogFocus(open, boxRef, onClose, { cover = 'dim' } = {}) {
       && getComputedStyle(el).visibility !== 'hidden';
     const tabbable = () => [...box.querySelectorAll('button, [href], input, select, textarea, [tabindex], summary')]
       .filter((el) => el.tabIndex >= 0 && available(el));
-    const focusFirst = () => (tabbable()[0] || box).focus();
+    // a text field never takes the focus by itself: on a phone or tablet that opens the on-screen keyboard over a dialog the
+    // player came to read (the owner, 2026-12-03: 「移动端设备进设置会直接弹出输入法往搜索框输入」 — 设置's search box was
+    // its first control). The dialog itself takes it then; Tab still reaches the field, and `data-autofocus` marks a field
+    // that should take it (TextField `modalFocus`: a dialog whose purpose is typing).
+    const focusFirst = () => {
+      const el = tabbable()[0];
+      (el && !textEntry(el) ? el : box).focus();
+    };
     const onKey = (e) => {
       if (!topmost() || e.defaultPrevented || e.isComposing) return;
       if (e.key === 'Escape' && closeRef.current) {

@@ -1781,7 +1781,9 @@ function definedFields(over) {
  */
 const ENEMY_STAT_FIELDS = {
   maxHp: 'maxHp', atk: 'atk', def: 'def', magicResistance: 'res', moveSpeed: 'moveSpeed',
-  baseAttackTime: 'bat', attackSpeed: 'aspd', blockCnt: 'blockCnt', massLevel: 'massLevel',
+  // blockVolume = 占用阻挡数, the block slots the enemy takes, like blockCnt; level overrides use it (卫戍协议's 矩兽:
+  // blockVolume 2, PRTS 更新记录 2026-11-06 「占用阻挡数变为2」, its kit's Overload.block_volume 1 — dropped until round 100)
+  baseAttackTime: 'bat', attackSpeed: 'aspd', blockCnt: 'blockCnt', blockVolume: 'blockCnt', massLevel: 'massLevel',
   hpRecoveryPerSec: 'hpRecoveryPerSec', tauntLevel: 'tauntLevel', epDamageResistance: 'elementDmgRes',
   epResistance: 'elementRes', damageHitratePhysical: 'hitRatePhys', damageHitrateMagical: 'hitRateArts',
   rangeRadius: 'rangeRadius', lifePointReduce: 'lpr',
@@ -2127,7 +2129,7 @@ function buildEnemies(ctx) {
       moveSpeed: cleanNum(mv(at.moveSpeed, 1)), bat: cleanNum(mv(at.baseAttackTime, 1)), aspd: cleanNum(mv(at.attackSpeed, 100)),
       rangeRadius: effectiveRangeRadius(applyWay, rawRangeRadius),
       rawRangeRadius,
-      blockCnt: at.blockCnt?.m_defined ? at.blockCnt.m_value : 1,
+      blockCnt: at.blockVolume?.m_defined && at.blockVolume.m_value > 0 ? at.blockVolume.m_value : at.blockCnt?.m_defined ? at.blockCnt.m_value : 1,
       massLevel: mv(at.massLevel, 0), lpr: mv(data.lifePointReduce, 1),
       hpRecoveryPerSec: cleanNum(mv(at.hpRecoveryPerSec, 0)),
       elementRes: cleanNum(mv(at.epResistance, 0)), elementDmgRes: cleanNum(mv(at.epDamageResistance, 0)),
@@ -3459,6 +3461,16 @@ function dailyMission(c) {
  * Build data/config.json: modes (rounds, timers, shop, enemy scaling), economy, bans, timers,
  * titles, tips, broadcasts, trophies and other global tunables.
  */
+/**
+ * The official default strategy of an automatic assignment, 「华法琳」: band_bldsk in 盟约; 规程 has no band_bldsk, her
+ * strategy there is band_takecare — the band with her icon (icon_bldsk). Else the first band (GitHub #1048: 规程's config
+ * named the missing band_bldsk). @param {Record<string, any>} bands buildBands(...)
+ */
+function timeoutBandOf(bands) {
+  if (bands.band_bldsk) return 'band_bldsk';
+  return Object.keys(bands).find((id) => bands[id]?.iconId === 'icon_bldsk') || Object.keys(bands)[0] || null;
+}
+
 function buildConfig(ctx, waves, stages, bands, chess, items) {
   const { act, ac } = ctx;
   // a mode's active bonds, the ones the season loads: 规程's 入门协议 (mode_training_2) lists 拉特兰 lateranoShip, which
@@ -3621,7 +3633,8 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       shopOdds: { model: 'copyWeighted', note: 'each slot draws 1 copy uniformly from remaining pool copies of unbanned visible chess with tier <= shop level; items: same tier shares, then uniform within tier [ASSUMED]' },
       borrowCount: act.constData.borrowCount,
       fallbackBondId: act.constData.fallbackBondId,
-      defaultBandId: 'band_bldsk', defaultStartLp: bands.band_bldsk?.totalHp ?? 28,
+      // the default strategy (华法琳, timeoutBandOf) and its LP: 规程 has no band_bldsk (GitHub #1048, §37.443)
+      defaultBandId: timeoutBandOf(bands), defaultStartLp: bands[timeoutBandOf(bands)]?.totalHp ?? 28,
     },
     lpCapPerRound: act.constData.costPlayerHpLimit ?? 10,
     bossOvertimeAfter: 150, bossOvertimeDrainPerSec: 1,
@@ -3658,7 +3671,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       rule: PROFILE.config.rules?.bondDraw === 'regulation'
         ? 'solo chooses one of two shuffled core groups; multi uses bans.core (标准 0, 险境/绝境/终极 5); operators with cores are banned iff all their cores are off; coreless operators iff all add-ons are off; add-on counts from recordings (终极 / 规程等级20 5 of 16, 规程等级1 / 极速 2 of 10), the other modes [ASSUMED] alike'
         : 'banned iff every bond of a visible non-DIY chess is in (drawn set D ∪ mode.inactiveBondIds); core = isCore bonds, addon = other bonds with weight > 0; uniform draw' },
-    bandDraft: { skipsPerPlayer: 1, order: 'random', duplicatesAllowed: true, timeoutBandId: 'band_bldsk' },
+    bandDraft: { skipsPerPlayer: 1, order: 'random', duplicatesAllowed: true, timeoutBandId: timeoutBandOf(bands) },
     titles: Object.values(act.playerTitleDataDict || {}).map((t) => ({ id: t.id, picId: t.picId, name: t.txt, ...(titleRules[t.id] || {}) })),
     titleRule: 'each player gets at most one title; each title is used at most once per match; assign by the category where the player ranks best relative to teammates [ASSUMED]',
     tips: (Array.isArray(ac.gameTipsList) ? ac.gameTipsList : Object.values(ac.gameTipsList || {})).map((t) => ({ tip: String(t.tip).trim(), weight: t.weight })),

@@ -814,6 +814,10 @@ describe('keyboard & settings', () => {
     assert.equal(sanitizeSettings({ bgm: 0.5 }).themeMotion, true, 'a profile saved before the switch keeps the animations');
     assert.equal(sanitizeSettings({ themeMotion: false }).themeMotion, false);
     assert.equal(sanitizeSettings({ themeMotion: 0 }).themeMotion, true);
+    assert.equal(DEFAULT_SETTINGS.themeOwnUi, true);
+    assert.equal(sanitizeSettings({ bgm: 0.5 }).themeOwnUi, true, 'a profile saved before the switch keeps our own interface on the theme');
+    assert.equal(sanitizeSettings({ themeOwnUi: false }).themeOwnUi, false);
+    assert.equal(sanitizeSettings({ themeOwnUi: 0 }).themeOwnUi, true);
     // 显示其他玩家的皮肤 (docs/SKINS.md): on by default, and off only when the profile says so
     assert.equal(DEFAULT_SETTINGS.otherSkins, true);
     assert.equal(sanitizeSettings({ bgm: 0.5 }).otherSkins, true, 'a profile saved before the switch draws other players\' skins');

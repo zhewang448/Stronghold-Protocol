@@ -270,8 +270,9 @@ Each domain file `server/sim/content/{tokens,bonds,garrisons,items,bands,enemies
   忍冬's 追凶 adds arts damage on the first qualifying instance too; the per-enemy window starts on that instance,
   and repeated hits do not extend it. The addition keeps its own tag and re-entrancy guard (§30.3).
   克莱门莎 S2 removes dead, hidden, self-bound / teleport-immune and unreachable passengers before checking new
-  boarding in the same tick. Each released passenger returns its current weight to the cabin's remaining budget
-  and frees its slot (§28.27); neither corpses nor failed carries reserve capacity.
+  boarding in the same tick. Each released passenger gives back the load it took at boarding and frees its slot
+  (§28.27); neither corpses nor failed carries reserve capacity. Per the PRTS 备注 (history §37.435): no 巨型单位
+  boards, riders are 放逐 (无法行动 + 无敌 + 不可阻挡) and only a rider behind the cabin is moved onto it.
 - bonds: 23 (battle + meta), exact per-layer formulas from research 02.
 - garrisons: 43 effect keys (IN_BATTLE via hooks; SERVER_* via meta registry).
   远牙's granted `garrison_108_a/b` additionally gains on both directions of `dollSwap`, sharing its deployment
@@ -305,6 +306,10 @@ attachment blink instead of sliding it.
 蕾缪安's wanted tiles extend both attacks and the existing content skill-trigger range (§28.4). New detection
 requires selectability; an attached timer needs continuous detection range, and each on-field source owns its timers
 and marks. Leaving clears that source's state without clearing another still-deployed source's marks.
+With DEA-X 胜算 at stage 3, detection includes operators of the Laterano faction. At full potential an elite or leader
+becomes Wanted after 4 s. Laterano hits then deal ×1.25 damage and the module holder's own hits deal ×1.35. Below
+data rank 4 (潜能 1–4), these values are 6 s, ×1.22 and ×1.32. With multiple sources each hit uses the strongest
+applicable multiplier, with the personal bonus belonging to its source.
 
 凯尔希·思衡托 S2 uses its mixed attack/heal target condition for automatic activation: either an injured, healable ally
 or a selectable enemy in its expanded running range; operation cooldown and other controls still apply (§28.10).
@@ -474,6 +479,14 @@ punisher replacement has no artificial one-second delay. A leak does not count a
 suppress these death talents. Sources, exact ids and retained placement assumptions:
 [Regulation death-summon investigation](../research/sarkaz-death-spawns-20261113.md).
 
+### Regulation death-spawn accounting
+
+Sarkaz, sand-beast, rock-spider and giant rock-spider death spawns use their spawned enemy record for `counted`.
+During normal rounds each counted leak costs 1 LP if it survives 联防 or nobody intercepts it. Leader rounds use
+the enemy's `lpr`. The giant rock spider's recurring SummonToken skill creates uncounted children. The wave counter
+uses the original spawn schedule, and 联防 bills surviving leaks brought in from the normal field.
+See [§37.444](../history/0.4.0.md#37444-规程亡语子体计入漏怪pr-1035).
+
 ### Regulation companion abilities
 
 The companions the round-83 audit left on their stats follow their PRTS pages and buff templates
@@ -488,6 +501,17 @@ handbook line 「只能被阻挡数大于等于2的单位阻挡」; the pinned r
 names 乌萨斯平民 and 斗士塔露拉 has no such unit in this mode), 神勇的帕拉杜利斯 (the initial mode's mark and charge; the 入戏
 branch needs a field state 规程 has not) and 诡核 / 异光体集养者 (one split below half HP). The kits mark their
 assumptions.
+
+### Regulation 引星棘刺 ALC-Y
+
+In 第三期下半, 引星棘刺's “边界感” module scales the ATK cached by each alchemical throw to 115%.
+On deployment, 视界 places a special unit on the farthest tile straight ahead in his current attack range.
+While he is on the field, 视界 grants allies +10 ASPD and enemies −10. The effect doubles once on the
+landing tile and its eight neighbours or on a straight road of at least five tiles. An active S3 includes
+the special unit in its boundary until that cast expires, even if 引星棘刺 leaves.
+A caster facing out of the field lands the unit on his own tile (tested in-game). [ASSUMED] After an early
+redeployment, a special unit retained by the previous cast counts for 视界 until that cast expires.
+[PRTS skill and module notes](https://m.prts.wiki/w/引星棘刺)
 
 ### Regulation Nymph fear garrison
 

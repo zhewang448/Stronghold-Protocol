@@ -177,6 +177,10 @@ stays. `[ASSUMED]` exact server weights are unavailable. `commandDraft` exposes 
 queued draft; `g.commandChoice {choiceId,idx}` takes a card. Ready waits for these choices, while bots and the prep
 deadline resolve them deterministically.
 
+规程有意为极速模拟过滤掉该模式未提供的策略。自动分配优先使用该模式允许的配置项，默认策略为华法琳。
+经营计数只读取当前指令的已有状态。侧栏、悬浮说明和「本局信息」显示同一份计数，单人战场观战读取该玩家在准备阶段保存的进度。
+多人共用战场时没有单一策略归属。参见 [第 97–101 轮适配记录](history/0.4.0.md#本库跟进上游第-97101-轮)。
+
 ### 1.2 机变 (SP draft)
 
 房主可在开局前启用「允许重复选择策略」（`room.setAllowDuplicateBands { on }`，默认关闭）。

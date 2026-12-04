@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { GEO } from '../../shared/constants.js';
 import { shopSignature, cardModelFromSlot, shopModelFromPrivate, refreshSeqFor } from '../../public/js/ui/shop/adapter/model.js';
 import { shopCardFlags, shopCardFlagsWithHand, shopControlReasons } from '../../public/js/ui/shop/ShopCanvas.js';
-import { controlGuardFor } from '../../public/js/ui/shop/host.js';
+import { canvasShopScale, controlGuardFor } from '../../public/js/ui/shop/host.js';
 import { AutoChessBattleShopMainView, ctrlKey } from '../../public/js/ui/shop/mainView.js';
 import { shopBlockReason } from '../../public/js/ui/gameLogic.js';
 import { canRefreshOf } from '../../public/js/ui/shop/ctrl.js';
@@ -329,6 +329,16 @@ test('the ctrl view data carries the caller\'s refresh block from the model', ()
   const ctrl = readFileSync(new URL('../../public/js/ui/shop/ctrl.js', import.meta.url), 'utf8');
   assert.match(ctrl, /const canRefresh = canRefreshOf\(data\);/);
   assert.match(ctrl, /this\.enableToggle\.set_selected\(canRefresh, true\)/);
+});
+
+test('canvas shop matches the rem-scaled DOM fit and respects width and height limits', () => {
+  const desk = { rem: 66.667, unit: 1280 / 1920, width: 1280, height: 248, left: 432.7, top: 50, available: 1023, viewportHeight: 720 };
+  assert.ok(Math.abs(canvasShopScale(desk) - 1023 / (1280 - 432.7)) < .001, '100% fits beside the corner');
+  assert.ok(Math.abs(canvasShopScale({ ...desk, rem: 50 }) - .975) < .001, '75% follows the smaller rem');
+  const phone = { rem: 40, unit: 640 / 1920, width: 640, height: 124, left: 216.3, top: 25, available: 550, viewportHeight: 360 };
+  assert.ok(Math.abs(canvasShopScale(phone) - 550 / (640 - 216.3)) < .001, 'phone width constrains the design size');
+  assert.ok(Math.abs(canvasShopScale({ ...phone, rem: 30 }) - 1.17) < .001, 'phone root font floor is respected');
+  assert.ok(canvasShopScale({ ...desk, viewportHeight: 400 }) <= .42 * 400 / (desk.height - desk.top));
 });
 
 test('both shops use the fork’s deployment zoom and temporary fold state', () => {

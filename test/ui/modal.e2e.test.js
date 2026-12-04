@@ -20,6 +20,10 @@ describe('Modal keyboard focus', { skip: !ENABLED && 'set SP_E2E=1 and have Chro
     try { await browser?.close(); } finally { clearTimeout(timer); await srv?.close(); }
   });
   const active = (page) => page.evaluate(() => document.activeElement.id);
+  // the outer fixture's first control is a text field: a dialog never hands the first focus to one (on a touch screen it
+  // opened the keyboard, §37.441), the dialog box itself takes it; Tab goes on from there
+  const boxFocused = (page) => page.waitForFunction(() => document.activeElement?.classList.contains('modal__box')
+    && !!document.activeElement.querySelector('#first'));
   const tab = async (page, reverse = false) => {
     if (reverse) await page.keyboard.down('Shift');
     await page.keyboard.press('Tab');
@@ -63,7 +67,7 @@ describe('Modal keyboard focus', { skip: !ENABLED && 'set SP_E2E=1 and have Chro
     try {
       await fixture(page);
       await page.click('#open');
-      await page.waitForFunction(() => document.activeElement.id === 'first');
+      await boxFocused(page);
       await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true })));
       assert.ok(await page.$('.modal'), 'IME Escape does not close the dialog');
       await tab(page, true);
@@ -82,14 +86,14 @@ describe('Modal keyboard focus', { skip: !ENABLED && 'set SP_E2E=1 and have Chro
       await page.waitForFunction(() => document.querySelectorAll('.modal').length === 1);
       assert.equal(await active(page), 'inner-open');
       await page.focus('#open');
-      assert.equal(await active(page), 'first', 'focus escaping to the background returns to the active dialog');
+      await boxFocused(page); // focus escaping to the background returns to the active dialog (the box: its first control types)
       await page.keyboard.press('Escape');
       await page.waitForSelector('.modal', { hidden: true });
       assert.equal(await active(page), 'open');
       await tab(page);
       assert.equal(await active(page), 'empty-open', 'closed dialogs no longer trap focus');
       await page.click('#open');
-      await page.waitForFunction(() => document.activeElement.id === 'first');
+      await boxFocused(page);
       await tab(page, true);
       assert.equal(await active(page), 'last', 'reopening does not leave stale listeners');
     } finally { await page.close(); }
@@ -100,7 +104,7 @@ describe('Modal keyboard focus', { skip: !ENABLED && 'set SP_E2E=1 and have Chro
     try {
       await fixture(page);
       await page.click('#open');
-      await page.waitForFunction(() => document.activeElement.id === 'first');
+      await boxFocused(page);
       for (const nested of [false, true]) {
         if (nested) {
           await page.click('#inner-open');
@@ -165,8 +169,8 @@ describe('Modal keyboard focus', { skip: !ENABLED && 'set SP_E2E=1 and have Chro
       await page.waitForFunction(() => document.querySelector('.modal__box')?.contains(document.activeElement));
       const assertInside = async () => assert.equal(await page.evaluate(() => [...document.querySelectorAll('.modal__box')].at(-1).contains(document.activeElement)), true);
       for (const reverse of [false, true]) for (let i = 0; i < 25; i++) { await tab(page, reverse); await assertInside(); }
-      await page.click('.set-shortcuts-open');
-      await page.waitForSelector('.settings-shortcuts-modal');
+      await page.click('[data-settings-tab="controls"]');
+      await page.waitForSelector('.set-key[data-action="retreat"]', { visible: true });
       await page.focus('.set-key[data-action="retreat"]');
       await page.keyboard.press('Enter');
       await page.waitForSelector('.set-key.is-waiting');
@@ -180,9 +184,6 @@ describe('Modal keyboard focus', { skip: !ENABLED && 'set SP_E2E=1 and have Chro
       await page.keyboard.press('Escape');
       await page.waitForSelector('.set-key.is-waiting', { hidden: true });
       assert.ok(await page.$('.modal'), 'capture consumes the first Esc');
-      await page.keyboard.press('Escape');
-      await page.waitForSelector('.settings-shortcuts-modal', { hidden: true });
-      assert.ok(await page.$('.settings-modal'), 'closing shortcuts keeps settings');
       await page.keyboard.press('Escape');
       await page.waitForSelector('.modal', { hidden: true });
       assert.equal(await page.evaluate(() => document.activeElement.matches('.title-settings')), true);
