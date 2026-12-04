@@ -571,6 +571,7 @@
    stays opaque across the whole row, so unit sprites, HP bars and level tags never show through the names and life (the
    owner, 2026-12-04: 「最终攻势那个也修一下」). The preparation keeps the fading plate: nothing stands under it there. */
 .gm--combat .team__info, .gm--settle .team__info {
+  flex: 1 1 auto;
   background: linear-gradient(90deg, rgba(8, 11, 10, .9), rgba(8, 11, 10, .8));
   background: linear-gradient(90deg, color-mix(in srgb, var(--bg-ink) 90%, transparent), color-mix(in srgb, var(--bg-ink) 80%, transparent));
 }
@@ -655,7 +656,7 @@
    hand-made clock; under an official pack's countdown and the ready face on it, .3rem below their foot (--gm-cd-foot,
    ui/prefab/hud.js countdownFoot; .3rem = the top bar's .2rem top padding + a .1rem gap). 可露希尔's TV reaches 3.15rem
    and its ready face (z-index 3) lay over the command and the first icon. */
-.gm__effects { position: absolute; right: .3rem; top: max(2.4rem, calc(var(--gm-cd-foot, 0rem) + .3rem)); }
+.gm__effects { position: absolute; right: .3rem; top: max(2.4rem, calc(var(--gm-cd-foot, 0rem) + .3rem)); display: flex; flex-direction: column; align-items: flex-end; gap: .12rem; }
 /* 准备就绪 refused (the temp row holds pieces): its reason shows under the button and pushes the ready count down —
    the effects column follows, or the count runs into it on phones */
 .gm.has-readywhy .gm__effects { top: calc(max(2.4rem, calc(var(--gm-cd-foot, 0rem) + .3rem)) + max(.3rem, calc(16px * var(--sp-ui, 1)))); }

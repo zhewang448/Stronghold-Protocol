@@ -196,6 +196,10 @@ test('teammate lookup: twenty-seat component fixture follows roster scrolling an
     await c.page.waitForFunction(() => document.querySelector('.team__fly-window')?.getAttribute('aria-hidden') === 'false');
     await c.page.mouse.move(1270, 710);
     assert.ok(await c.exists('.team__fly-window'));
+    await c.page.mouse.click(1270, 710);
+    await c.page.waitForFunction(() => !document.querySelector('.team__fly-window'));
+    await c.click('.team__row[data-player-id="p_1"] .team__btn');
+    await c.page.waitForFunction(() => document.querySelector('.team__fly-window')?.getAttribute('aria-hidden') === 'false');
     await c.page.evaluate(() => { const fixture = globalThis.__TEAM_LOOKUP__; fixture.watching = 'n:p_1'; fixture.viewKey = 'other'; fixture.draw(); });
     await c.page.waitForFunction(() => !document.querySelector('.team__fly-window'));
     await c.page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);

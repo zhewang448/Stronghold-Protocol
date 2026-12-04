@@ -132,7 +132,7 @@ export function matchView(m) {
     battles: battleView(m), waiting: matchWaiting(m),
     timerScale: m.timerScale, prep: m.prepOverride ?? getPrep(), prepInherited: m.prepOverride == null,
     enemyPlan: planView(m, BEFORE_COMBAT.has(m.phase)),
-    fields: m.fields.filter((f) => f.cc && !f.done).map((f) => ({ id: f.fieldId, kind: f.kind, players: f.players.map((pid) => m.players.get(pid)?.name || pid) })),
+    fields: m.fields.filter((f) => f.cc && !f.done).map((f) => ({ id: f.fieldId, battleId: f.battleId, kind: f.kind, players: f.players.map((pid) => m.players.get(pid)?.name || pid) })),
     poolGroups: (m.poolGroups || []).map(({ id, playerIds }) => ({ id, playerIds })),
     players: m.order.map((ps) => ({
       id: ps.playerId, seat: ps.seat, name: ps.name, bot: ps.isBot, connected: ps.connected && !ps.left, alive: ps.alive, ready: ps.ready,
@@ -172,12 +172,26 @@ function roomPresence(room, match, lobby) {
   }) };
 }
 
+const hostedRoomViews = new WeakMap();
+
 /** GET /api/rooms */
 export function roomsView(lobby) {
   if ([...lobby.rooms.values()].some(r => r.match?.hosted)) {
     return Promise.all([...lobby.rooms.values()].map(async room => {
       const view = roomsView({ registry: lobby.registry, rooms: new Map([[room.code, { ...room, match: room.match?.hosted ? null : room.match }]]) })[0];
-      if (room.match?.hosted) { view.match = roomPresence(room, await room.match.admin('view'), lobby); view.blockers = []; }
+      const match = room.match;
+      if (match?.hosted) {
+        let pending = hostedRoomViews.get(match);
+        if (!pending) {
+          pending = match.admin('view').catch(() => null).finally(() => hostedRoomViews.delete(match));
+          hostedRoomViews.set(match, pending);
+        }
+        const snapshot = await pending;
+        view.blockers = [];
+        if (room.match !== match) view.lastMatch = room.match ? null : room.adminLastMatch || null;
+        else if (snapshot && !snapshot.error) view.match = roomPresence(room, snapshot, lobby);
+        else view.matchUnavailable = true;
+      }
       return view;
     }));
   }
@@ -198,13 +212,19 @@ export function roomsView(lobby) {
 async function actionState(room, playerId) {
   const match = room?.match;
   if (!match) return null;
-  const view = match.hosted ? await match.admin('view') : matchView(match);
-  if (!view || view.error) return null;
-  const player = (view.players || []).find((entry) => entry.id === playerId);
-  return { matchId: view.matchId, round: view.round, phase: view.phase,
-    player: player ? { name: player.name, lp: player.lp, funds: player.funds, level: player.level,
-      freeRefreshes: player.freeRefreshes, autoplay: player.autoplay, bonds: player.bonds,
-      pieces: player.pieces, effects: player.effects, bounties: player.bounties } : null };
+  if (!match.hosted) return actionAuditView(match, playerId);
+  const view = await match.admin('actionAudit', playerId);
+  return view?.error ? null : view;
+}
+
+/** Audit a single action without building the full room snapshot for every player twice. */
+export function actionAuditView(match, playerId) {
+  const ps = match.players.get(playerId);
+  const detail = ps ? playerDetail(match, ps) : null;
+  return { matchId: matchId(match), round: match.round, phase: match.phase,
+    player: ps ? { name: ps.name, lp: ps.lp, funds: ps.funds, level: ps.shop.level,
+      freeRefreshes: ps.shop.freeRefreshes || 0, autoplay: !!ps.autoplay, bonds: detail.bonds,
+      pieces: detail.pieces, effects: detail.effects, bounties: detail.bounties } : null };
 }
 
 function actionChanges(before, after) {
@@ -416,17 +436,19 @@ function bondOk(m, id) {
  * own leaks). Boss: win empties the shared pool, lose sets the team LP to 0; either ends every boss field.
  */
 function forceField(m, v, win) {
-  const f = m.fields.find((x) => x.fieldId === String(obj(v).field));
+  const { field, battleId } = obj(v);
+  const f = m.fields.find((x) => x.fieldId === String(field) && (battleId == null || x.battleId === battleId));
   if (!f) return { error: '战场不存在（可能已经结束）' };
   if (!f.cc) return { error: '只支持客户端战斗模式' };
   if (f.done) return { error: '这场已经结束' };
   if (f.kind === 'boss' || f.kind === 'hidden') {
-    if (!m.bossPool) return { error: '没有领袖战' };
+    if (!m.bossPool || (m.phase !== PHASE.FINAL_ASSAULT && m.phase !== PHASE.HIDDEN_CORE)) return { error: '没有领袖战' };
+    if (m._finalEnding) return { error: '领袖战正在结算' };
     for (const field of m.fields) field.replayForced = true;
     if (win) m.bossPool.hp = 0;
     else { m.teamLp = 0; m._syncTeamLp(); }
     m.markPublic();
-    m._checkFinalEnd();
+    m._endFinal(win ? 'cleared' : 'forced', { waitForClient: false });
     return OK;
   }
   const res = syntheticResult(f.players);

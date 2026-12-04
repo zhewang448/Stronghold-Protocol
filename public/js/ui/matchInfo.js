@@ -113,7 +113,7 @@ function BondBannedAside(bond, model, banned) {
       const c = data.lookup('chess', id);
       const bonds = (Array.isArray(c?.bonds) ? c.bonds : []).filter((b) => nameOf.has(b));
       return html`<div key=${id} class="brief-bantip__op" data-chess=${id}>
-        <${UnitThumb} kind="chess" id=${id} size="xs" showTier=${false} />
+        <${UnitThumb} kind="chess" id=${id} size="xs" showTier=${false} dim=${true} />
         <div class="brief-bantip__txt"><b>${c?.name || id}</b>
           <span>${bonds.map((b, i) => html`${i ? ' · ' : ''}<span class=${cx(b === bond.bondId && 'is-this')}>${nameOf.get(b)}</span>`)}</span></div>
       </div>`;
@@ -384,14 +384,13 @@ export function MatchInfo({ model, onPick = null, disabled = false, busy = false
 }
 
 /**
- * The read-only match-info dialog (the strategy draft's 本局信息): MatchInfo in a Modal that 关闭, a tap outside or Esc
- * closes. `enemies` is the shared briefing enemy block; `status` (e.g. the draft's turn and countdown) sits left of 关闭.
+ * The strategy draft's 本局信息 closes via the top-right ×, a tap outside, or Escape.
+ * The footer can show the draft turn and countdown.
  * @param {{ open: boolean, onClose: Function, model: MatchInfoModel|null, enemies?: any, status?: any, onBond?: (id:string)=>void }} props
  */
 export function MatchInfoDialog({ open, onClose, model, enemies = null, status = null, onBond }) {
-  return html`<${Modal} open=${open && !!model} onClose=${onClose} title=${t('本局信息')} micro="MATCH INFO" class="minfo-dlg"
-    actions=${html`${status ? html`<div class="minfo-dlg__status" data-testid="match-info-status">${status}</div>` : null}
-      <${Button} variant="secondary" icon="close" data-autofocus data-testid="match-info-close" onClick=${onClose}>${t('关闭')}<//>`}>
+  return html`<${Modal} open=${open && !!model} onClose=${onClose} closeX closeTestId="match-info-close" title=${t('本局信息')} micro="MATCH INFO" class="minfo-dlg"
+    actions=${status ? html`<div class="minfo-dlg__status" data-testid="match-info-status">${status}</div>` : null}>
     ${open && model ? html`<div class=${cx('minfo-dlg__content', enemies && 'has-enemies')}>
       ${enemies ? html`<section class="minfo-dlg__enemies">${enemies}</section>` : null}
       <section class="minfo-dlg__bonds"><${MatchInfo} model=${model} onBond=${onBond} /></section>
@@ -401,7 +400,7 @@ export function MatchInfoDialog({ open, onClose, model, enemies = null, status =
 
 /** The existing bond card above match information, with nested Escape/focus handling (#915).
  * Preparation callers omit onMember: the member grid stays informational until the battle detail panel is available.
- * @param {{ bondId: string|null, onClose: Function, entry?: any, priv?: any, banned?: string[], off?: boolean,
+ * @param {{ bondId: string|null, onClose: Function, entry?: any, priv?: any, banned?: string[], off?: boolean, dimUnowned?: boolean,
  *   owner?: string|null, ownerId?: string|null, morphMode?: string, onMember?: (id:string, items?:string[]|null, standInFor?:string|null, diy?:any)=>void }} props
  */
 export function MatchBondDialog({ bondId, onClose, ...props }) {

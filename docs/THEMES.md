@@ -237,6 +237,14 @@ have no official counterpart. The choices below are ours and get tuned from scre
 A third-party pack has no row in that table. Its `colors` still recolour the match UI, and it sets the six slots
 itself when it wants the art. The same elements are used in a 盟约 match and a 规程 match.
 
+The Closur frame draws its close mark at `[16, 13]` from the top-right corner. Custom packs can supply the same
+geometry through `images.own_dialog.close` with an explicit `slice`. The two coordinates are integer sprite pixels
+from 0 to 4096. The theme writes the position for the transparent match dialog button. An invalid position reports
+`bad-close` and the frame image remains usable.
+
+The shared bond board sprites inherit the interface tint in match dialogs and strips. Packs with their own ring
+sprites already carry their palette.
+
 ## Official packs
 
 设置 → 界面主题 lists a card for each installed group `themes/ac_n_initial`, `themes/ac_n_iron`,

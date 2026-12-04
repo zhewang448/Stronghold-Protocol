@@ -224,7 +224,8 @@ export function TierChip({ tier, golden = false, size = 'md', class: cls, overla
  * @param {{ name?: string, icon?: string, count?: number, layers?: number, tier?: number, maxTier?: number,
  *   active?: boolean, disabled?: boolean, layersDisabled?: boolean, size?: 'sm'|'md'|'lg', showName?: boolean,
  *   onClick?: Function, class?: string, title?: string, cross?: boolean, tag?: any,
- *   theme?: ReturnType<typeof import('./bondTheme.js').bondThemeFromPack> }} props
+ *   theme?: ReturnType<typeof import('./bondTheme.js').bondThemeFromPack>, stage?: number|null, boardSprite?: boolean,
+ *   splitBoardSprite?: boolean }} props
  *   cross: the red ✕ corner (default: when disabled); tag: a corner mark drawn in its place, on the disc's box (the
  *   briefing's official 阵容不完整 corner, ui/matchInfo.js BondLackTag)
  */
@@ -243,7 +244,9 @@ export function BondDisc({
   const spriteCount = Math.min(4, n);
   const spriteMembers = Math.min(spriteCount, Math.max(0, stage ?? 0));
   const spriteKey = lit ? (splitBoardSprite ? `${spriteCount}_${spriteCount}` : '1_1') : disabled || !spriteMembers ? '1_0' : `${spriteCount}_${spriteMembers}`;
-  const boardFrame = boardSprite ? uiUrl(data.get('assets'), `bondBoardIcon/${spriteKey}`) : null;
+  const frameUrl = boardSprite ? uiUrl(data.get('assets'), `bondBoardIcon/${spriteKey}`) : null;
+  const [badFrame, setBadFrame] = useState(null);
+  const boardFrame = badFrame === frameUrl ? null : frameUrl;
   const rim = useBondRim(frameKey ? uiUrl(data.get('assets'), frameKey) : null);
   const themeStyle = theme ? {
     '--bond-root-size': String(theme.rootWidth), '--bond-icon-ratio': String(theme.iconRatio),
@@ -267,6 +270,7 @@ export function BondDisc({
         onClick && 'is-clickable', theme && 'bond--official', rim && 'has-native-rim', boardFrame && 'is-sprite', cls)}
       data-theme=${theme?.id || undefined} style=${boardFrame ? { '--bond-frame': `url("${boardFrame}")`, '--bond-frame-size': lit ? 'calc(var(--disc) * .815 / .52)' : 'calc(var(--disc) * .688 / .52)' } : themeStyle} onClick=${onClick} title=${title || name}>
     <span class="bond__disc">
+      ${boardFrame ? html`<img src=${boardFrame} alt="" hidden onError=${() => setBadFrame(boardFrame)} />` : null}
       ${theme ? html`<span class="bond__theme-layer bond__theme-back" aria-hidden="true"></span>` : null}
       <svg class="bond__ring" viewBox="-50 -50 100 100" aria-hidden="true">
         ${Array.from({ length: n }, (_, i) => html`<circle key=${i} r=${R}
@@ -516,19 +520,22 @@ export function useDialogFocus(open, boxRef, onClose, { cover = 'dim' } = {}) {
 /**
  * Modal dialog (declarative). Esc / backdrop click call onClose.
  * @param {{ open: boolean, title?: any, micro?: string, tone?: string, onClose?: Function, actions?: any,
- *   width?: string, closeOnBackdrop?: boolean, class?: string, veilClass?: string, cover?: 'full'|'dim', children?: any }} props
+ *   width?: string, closeOnBackdrop?: boolean, closeX?: boolean, closeTestId?: string, class?: string, veilClass?: string,
+ *   cover?: 'full'|'dim', children?: any }} props
  * `veilClass` styles the backdrop itself (e.g. a dialog that dims the field without blurring it). `cover` 'full' for a
  * dialog that fills the screen with an opaque veil (what it covers is not drawn, ui/cover.js), else 'dim'.
  */
-export function Modal({ open, title, micro, tone = 'mint', onClose, actions, width, closeOnBackdrop = true, class: cls, veilClass, cover = 'dim', children }) {
+export function Modal({ open, title, micro, tone = 'mint', onClose, actions, width, closeOnBackdrop = true, closeX = false, closeTestId, class: cls, veilClass, cover = 'dim', children }) {
   const boxRef = useRef(null);
   useDialogFocus(open, boxRef, onClose, { cover });
   if (!open) return null;
   return html`<div class=${cx('modal', veilClass)} role="presentation"
       onMouseDown=${(e) => { if (closeOnBackdrop && e.target === e.currentTarget && onClose) onClose(); }}>
-    <div ref=${boxRef} class=${cx('modal__box', 'brackets', `modal__box--${tone}`, cls)} role="dialog" aria-modal="true" tabindex="-1"
+    <div ref=${boxRef} class=${cx('modal__box', 'brackets', `modal__box--${tone}`, closeX && onClose && 'has-x', cls)} role="dialog" aria-modal="true" tabindex="-1"
          style=${width ? `width:${width}` : undefined}>
       <div class="modal__stripe" aria-hidden="true"></div>
+      ${onClose ? html`<button type="button" class="modal__x" aria-label=${t('关闭')} title=${t('关闭')} data-testid=${closeTestId}
+        data-autofocus=${closeX ? '' : undefined} onClick=${() => onClose()}><${Icon} name="close" /></button>` : null}
       ${title || micro ? html`<header class="modal__head">
         ${micro ? html`<${MicroLabel}>${micro}<//>` : null}
         ${title ? html`<h2 class="modal__title">${title}</h2>` : null}

@@ -665,7 +665,8 @@ function battleStatus(match) {
 function roomOverview(rooms) {
   return `<section class="room"><h2>房间概览 · ${rooms.length}</h2><p class="meta">选择房间查看操作或数据。</p><div class="xscroll summary-scroll" tabindex="0" role="region" aria-label="房间列表"><table class="room-summary"><thead><tr><th>房间</th><th>模式 / 难度</th><th>阶段 / 回合</th><th class="table-num">剩余时间</th><th>玩家 · LP · 在线状态</th></tr></thead><tbody>${rooms.map(r => {
     const m = r.match;
-    return `<tr class="${selectedRoom === r.code ? 'is-selected' : ''}"><td><button data-open-room="${esc(r.code)}" aria-expanded="${selectedRoom === r.code}">${disclosureArrow}${esc(r.code)}</button></td><td>${r.mode === 'solo' ? '独立模拟' : '同盟'} · ${esc(r.difficulty)} · ${esc(gameVersion(m?.version || r.version))}<br><span class="meta">${esc(rulesText(r.rules))}</span></td><td><span class="table-state ${m ? 'good' : 'meta'}">${m ? `${esc(m.phaseName)} · 第 ${m.round} 回合` : '等待开局'}</span></td><td class="table-num">${m ? m.left != null ? `${m.left} 秒` : m.paused ? '已暂停' : '不限时' : '—'}</td><td>${(m?.players || r.seats).map(p => `<span class="player-label">${esc(p.name)}${p.bot ? ' (AI)' : ''} · ${p.lp != null ? `LP ${p.lp} · ` : ''}${p.connected || p.bot ? '在线' : '离线'}${playerAccessLabel(p)}</span>`).join('')}</td></tr>`;
+    const phase = m ? `${esc(m.phaseName)} · 第 ${m.round} 回合` : r.matchUnavailable ? '对局状态暂不可用' : '等待开局';
+    return `<tr class="${selectedRoom === r.code ? 'is-selected' : ''}"><td><button data-open-room="${esc(r.code)}" aria-expanded="${selectedRoom === r.code}">${disclosureArrow}${esc(r.code)}</button></td><td>${r.mode === 'solo' ? '独立模拟' : '同盟'} · ${esc(r.difficulty)} · ${esc(gameVersion(m?.version || r.version))}<br><span class="meta">${esc(rulesText(r.rules))}</span></td><td><span class="table-state ${m ? 'good' : 'meta'}">${phase}</span></td><td class="table-num">${m ? m.left != null ? `${m.left} 秒` : m.paused ? '已暂停' : '不限时' : '—'}</td><td>${(m?.players || r.seats).map(p => `<span class="player-label">${esc(p.name)}${p.bot ? ' (AI)' : ''} · ${p.lp != null ? `LP ${p.lp} · ` : ''}${p.connected || p.bot ? '在线' : '离线'}${playerAccessLabel(p)}</span>`).join('')}</td></tr>`;
   }).join('')}</tbody></table></div></section>`;
 }
 function roomNodeKey(node) {
@@ -1012,7 +1013,9 @@ function roomPrep(r) {
 function roomCard(r) {
   const m = r.match;
   const seats = r.seats.map((s) => `<span class="player-label">${esc(s.name)}${s.bot ? '(AI)' : ''}${s.connected ? '' : '(离线)'}${playerAccessLabel(s)}</span>`).join('');
-  let body = `<p class="meta">${seats || '空房间'} · 未开局</p>${waitingRoom(r)}`;
+  let body = r.matchUnavailable
+    ? `<p class="meta">${seats || '空房间'}</p><p role="status">暂时无法读取对局状态，控制台将自动重试。</p>`
+    : `<p class="meta">${seats || '空房间'} · 未开局</p>${waitingRoom(r)}`;
   if (m) {
     const rounds = m.rewindRounds;
     const canRewind = rounds.length > 0 && !m.ended;
@@ -1038,10 +1041,10 @@ function roomCard(r) {
       </div>
       ${roomPrep(r)}
       ${m.fields.length ? `<div class="row" style="margin-top:8px">${m.fields.map((f) => `<span class="tag">${esc({ normal: '作战', unite: '联防', boss: '领袖', hidden: '隐秘核心' }[f.kind] || f.kind)} · ${f.players.map(esc).join('、')}</span>
-        <button data-click="battleWin" data-field="${esc(f.id)}" data-room="${r.code}" data-label="判胜" data-confirm="直接判这场胜？">判胜</button>
+        <button data-click="battleWin" data-field="${esc(f.id)}" data-battle-id="${esc(f.battleId || '')}" data-room="${r.code}" data-label="判胜" data-confirm="直接判这场胜？">判胜</button>
         ${f.kind === 'normal'
-          ? `<input class="small" type="number" min="1" placeholder="漏怪数" aria-label="判负：漏怪数（回车）" data-act="battleLose" data-field="${esc(f.id)}" data-room="${r.code}" data-label="判负" data-clear>`
-          : `<button class="danger" data-click="battleLose" data-field="${esc(f.id)}" data-room="${r.code}" data-label="判负" data-confirm="直接判这场负？${f.kind === 'unite' ? '漏怪的玩家按自己的漏怪数扣血。' : '同盟生命归零，对局结束。'}">判负</button>`}`).join('')}
+          ? `<input class="small" type="number" min="1" placeholder="漏怪数" aria-label="判负：漏怪数（回车）" data-act="battleLose" data-field="${esc(f.id)}" data-battle-id="${esc(f.battleId || '')}" data-room="${r.code}" data-label="判负" data-clear>`
+          : `<button class="danger" data-click="battleLose" data-field="${esc(f.id)}" data-battle-id="${esc(f.battleId || '')}" data-room="${r.code}" data-label="判负" data-confirm="直接判这场负？${f.kind === 'unite' ? '漏怪的玩家按自己的漏怪数扣血。' : '同盟生命归零，对局结束。'}">判负</button>`}`).join('')}
         <span class="meta">普通战场判负：输入漏怪数后回车，按漏怪数扣血（每回合最多 10）</span></div>` : ''}
       <div class="xscroll"><table>
         <thead><tr><th scope="col">玩家</th><th scope="col">LP</th><th scope="col">金币</th><th scope="col">商店等级</th><th scope="col">免费刷新</th><th scope="col">作战区/手牌</th><th scope="col">状态</th><th scope="col">发放</th></tr></thead>
@@ -2271,15 +2274,19 @@ window.addEventListener('pointerup', () => { roomPointer = false; });
 window.addEventListener('pointercancel', () => { roomPointer = false; });
 window.addEventListener('blur', () => { roomPointer = false; });
 let lastRoomRefreshAt = null;
+let roomRefreshPending = false;
 async function refresh(force = false) {
-  if (servicePending) return;
+  if (servicePending || roomRefreshPending) return;
   if (roomPointer) { if (!$('#rooms').hidden) $('#status').textContent = `房间更新暂停（正在操作${lastRoomRefreshAt ? '；上次 ' + lastRoomRefreshAt : ''}）`; return; }
   // never re-render under the user's cursor: typing into a field would lose its value
   const typing = document.activeElement?.matches('input, select, textarea');
   if (typing && !document.activeElement.closest('[data-chat-panel], #site-announcement')) { if (!$('#rooms').hidden) $('#status').textContent = `房间更新暂停（正在编辑${lastRoomRefreshAt ? '；上次 ' + lastRoomRefreshAt : ''}）`; return; }
   if ($('#rooms').hidden && !force) return;
   let data;
-  try { data = await api('/api/rooms'); } catch { if (!servicePending) $('#status').textContent = '无法连接服务器'; return; }
+  roomRefreshPending = true;
+  try { data = await api('/api/rooms'); }
+  catch { if (!servicePending) $('#status').textContent = '无法连接服务器'; return; }
+  finally { roomRefreshPending = false; }
   if (servicePending) return;
   if (data.error) { $('#status').textContent = data.error; return; }
   if (roomPointer || document.activeElement?.matches('input, select, textarea')) { for (const r of data.rooms) chatPanel(r); return; }
@@ -2564,7 +2571,7 @@ function valueOf(el, v) {
   if (el.dataset.click === 'chatMute') return v === 'true';
   if (el.dataset.pickClear) return { round: Number(el.dataset.pickClear), id: '' };
   if (el.dataset.bond) return { bond: el.dataset.bond, n: v };
-  if (el.dataset.field) return { field: el.dataset.field, n: v };
+  if (el.dataset.field) return { field: el.dataset.field, battleId: el.dataset.battleId || undefined, n: v };
   return v;
 }
 document.addEventListener('keydown', (e) => {

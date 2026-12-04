@@ -7,7 +7,7 @@
 > **[打开项目展示页 · 本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/)**
 > 用真实界面图解，快速了解本库相对上游的小优化与扩展功能。
 
-本库 0.4.2 以正式上游 v0.4.1 为基线，跟进开发线第 95–101 轮，保留多人分组、独立库存、作战试算及主机管理扩展。
+本库 0.4.2 以正式上游 v0.4.1 为基线，跟进第 95–101 轮及上游 v0.4.2 发版前的界面改动，保留多人分组、独立库存、作战试算及主机管理扩展。
 
 在浏览器里招募干员、布置阵容，与朋友合作迎敌。本库是《明日方舟》「卫戍协议：盟约」的非商业同人扩展分支，支持独立模拟与默认 **1–4 人同盟模拟**，当前源码可选最多二十人，空位可由 AI 队友补齐。
 
@@ -17,7 +17,7 @@ A non-commercial fan remake of the Arknights mode *Stronghold Protocol: Alliance
 
 [本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/) · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [特色图鉴](docs/FORK-FEATURES.md) · [本库特色详解](#本库特色详解) · [和朋友一起玩](#和朋友一起玩) · [更新记录](docs/LOCAL-CHANGELOG.md) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
 
-> 最近发布的扩展版为 **`v0.4.2-extended.1`**，新增第三期下半和 Windows 启动器 1.4.2。已公开的下载以 [GitHub Releases](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) 为准。 [发布说明](docs/RELEASE-V0.4.2-EXTENDED.1.md)
+> 最近发布的扩展版为 **`v0.4.2-extended.2`**，跟进上游第 97–101 轮与发版前改动，修复联防投票、队友速查和首领战判胜。 [下载](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [发布说明](docs/RELEASE-V0.4.2-EXTENDED.2.md)
 >
 > 非官方、非商业同人项目，与《明日方舟》官方无隶属或授权关系。游戏素材与数据的权利归原权利人；代码、素材及截图的许可边界见 [NOTICE.md](NOTICE.md)。
 
@@ -69,7 +69,7 @@ Windows 服主从 Release 下载 `StrongholdProtocolLauncher-*-win-x64.zip`，�
 | 附件 | 适合的情况 |
 | --- | --- |
 | `*-lite.zip` | 游戏代码与运行依赖。搭配三组基础素材分包组装新实例 |
-| `*-update.zip`、`*-update-index.json` | 本版支持从 `v0.4.1-extended.1` 直接升级到 `v0.4.2-extended.1`。更早版本可由支持增量链的控制台查找可用路径 |
+| `*-update.zip`、`*-update-index.json` | 本版支持从 `v0.4.2-extended.1` 直接升级到 `v0.4.2-extended.2`。更早版本可由支持增量链的控制台查找可用路径 |
 | `*-common-art.zip`、`*-local-art.zip`、`*-fx-art.zip` | 签名素材分包，由支持分包的更新器和启动器按需下载 |
 | `*-dynamic-art.zip` | 可选动态动画包，默认不下载；可随时补装，取消选择不会删除已有素材 |
 | `*-art-index.json` | 启动器和更新器据此校验素材并匹配分包 |

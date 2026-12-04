@@ -41,7 +41,7 @@ describe('规程 official prefab HUD (headless Chrome)', { skip: !ENABLED && 'se
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
-    await page.evaluateOnNewDocument((s) => { localStorage.setItem('sp.pref.settings', JSON.stringify(s)); }, { uiTheme: theme, themeMotion: motion });
+    await page.evaluateOnNewDocument((s) => { localStorage.setItem('sp.pref.settings', JSON.stringify(s)); }, { uiTheme: theme, themeMotion: motion, themeOwnUi: true });
     await page.goto(`${base}/dev/game-mock.html?shot=1&render=fallback&phase=PREP${version ? `&version=${version}` : ''}`, { waitUntil: 'networkidle0', timeout: 60000 });
     await page.waitForSelector('.gtop', { timeout: 30000 });
     return { page, context, problems };
@@ -89,22 +89,24 @@ describe('规程 official prefab HUD (headless Chrome)', { skip: !ENABLED && 'se
     }
   });
 
-  test('可露希尔: the round start is the pack\'s banner, it plays and leaves inside 回合开始; the bond discs wear the pack\'s rings', { timeout: 120000 }, async () => {
+  test('可露希尔: the round banner plays, and the shared bond sprites are tinted by the theme', { timeout: 120000 }, async () => {
     const { page, context, problems } = await open({ version: 'regulation' });
     try {
       await page.waitForSelector('.gtop__band--pf .pf__n', { timeout: 20000 });
-      await page.waitForSelector('.gm__bonds--pf .bond.is-active.has-native-rim .bond__theme-rim');
-      const layers = await page.$eval('.gm__bonds--pf .bond.is-active.has-native-rim', el => {
-        const back = el.querySelector('.bond__theme-back');
-        const rim = el.querySelector('.bond__theme-rim');
+      await page.waitForSelector('.gm__bonds .bstrip--upstream .bond.is-active.is-sprite');
+      const layers = await page.$eval('.gm__bonds .bstrip--upstream .bond.is-active.is-sprite', el => {
+        const ring = getComputedStyle(el.querySelector('.bond__disc'), '::before');
+        const core = getComputedStyle(el.querySelector('.bond__core'), '::before');
         return {
-          back: getComputedStyle(back).backgroundImage,
-          mask: getComputedStyle(rim).maskImage,
+          ring: ring.backgroundImage,
+          tint: ring.filter,
+          coreTint: core.filter,
           fallback: getComputedStyle(el.querySelector('.bond__ring')).visibility,
         };
       });
-      assert.match(layers.back, /bg_active/);
-      assert.match(layers.mask, /data:image\/png/);
+      assert.doesNotMatch(layers.ring, /^none$|bg_active/);
+      assert.match(layers.tint, /hue-rotate/);
+      assert.equal(layers.coreTint, layers.tint);
       assert.equal(layers.fallback, 'hidden');
       await page.evaluate(async () => {
         const M = globalThis.__MOCK__;

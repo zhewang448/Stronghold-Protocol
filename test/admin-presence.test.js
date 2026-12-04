@@ -61,7 +61,26 @@ test('console presence keeps lobby-only and missing-seat harness views readable'
   assert.equal(view[0].seats[0].connected, false);
   assert.equal(view[0].match, null);
   assert.equal(view[1].match.players[0].connected, true);
-  assert.deepEqual(view[2].match, { error: 'stopped' });
+  assert.equal(view[2].match, null);
+  assert.equal(view[2].matchUnavailable, true);
+});
+
+test('concurrent room reads share an in-flight hosted snapshot and recover after a timeout', async () => {
+  let reply;
+  let calls = 0;
+  const match = { hosted: true, admin: () => {
+    calls++;
+    return new Promise(resolve => { reply = resolve; });
+  } };
+  const lobby = { rooms: new Map([['TEST', { code: 'TEST', seats: [], match }]]) };
+  const first = roomsView(lobby), second = roomsView(lobby);
+  assert.equal(calls, 1);
+  reply({ error: 'INTERNAL' });
+  for (const read of [first, second]) assert.equal((await read)[0].matchUnavailable, true);
+  const recovered = roomsView(lobby);
+  assert.equal(calls, 2);
+  reply({ players: [], phase: 'FINAL_ASSAULT' });
+  assert.equal((await recovered)[0].match.phase, 'FINAL_ASSAULT');
 });
 
 for (const hosted of [false, true]) {

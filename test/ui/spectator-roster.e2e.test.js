@@ -96,14 +96,14 @@ describe('the 观战席 capsule of the match top bar', { skip: !ENABLED && 'set 
     await page.close();
   });
 
-  test('a player who is not the host sees the roster but no ✕; 关闭 closes it', async () => {
+  test('a guest can close the roster from the top right and cannot remove viewers', async () => {
     const { page, problems } = await open('phase=COMBAT&variant=spectators,notHost');
     assert.equal((await pill(page)).text, '2');
     await page.click('[data-testid="spectators"]');
     await page.waitForSelector('[data-testid="spectator-roster"]', { timeout: 5000 });
     assert.deepEqual((await roster(page)).map((r) => r.remove), [false, false], 'only the host removes');
     assert.match(await page.evaluate(() => document.querySelector('.modal')?.textContent ?? ''), /创建者可以把观战者移出/);
-    await page.evaluate(() => [...document.querySelectorAll('.modal button')].find((b) => /关闭/.test(b.textContent))?.click());
+    await page.click('.modal .modal__x[aria-label="关闭"]');
     await sleep(250);
     assert.equal(await roster(page), null);
     assert.deepEqual(await requests(page), []);

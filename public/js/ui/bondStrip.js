@@ -219,7 +219,7 @@ export function visibleStripBonds(bonds) {
  *   owner?: string|null, forecast?: any, theme?: ReturnType<typeof import('./bondTheme.js').bondThemeFromPack> }} props
  *   owner: the watched teammate's name (null = your own bonds)
  */
-export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null, owner = null, forecast = null, theme = null }) {
+export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null, owner = null, forecast = null, theme = null, upstreamStyle = false }) {
   const sorted = visibleStripBonds(bonds);
   if (!sorted.length) {
     return html`<div class=${cx('bstrip', 'bstrip--empty', owner && 'is-other')} data-owner=${owner || null}>
@@ -227,7 +227,8 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
   }
   const m = data.get('assets');
   const shown = sorted;
-  const strip = html`<div tabindex="0" class=${cx('bstrip', layersDisabled && 'is-frozen', owner && 'is-other')} role="list"
+  const regulation = data.get('config')?.version?.family === 'regulation';
+  const strip = html`<div tabindex="0" class=${cx('bstrip', upstreamStyle && 'bstrip--upstream', layersDisabled && 'is-frozen', owner && 'is-other')} role="list"
       aria-label=${owner ? t('{owner} 的盟约', { owner }) : t('我的盟约')} data-owner=${owner || null}>
     ${owner ? html`<${OwnerTag} owner=${owner} />` : null}
     ${shown.map((b) => {
@@ -238,7 +239,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
         return html`<div key=${b.bondId} role="listitem" data-bond=${b.bondId} data-off="1"
             class=${cx('bslot', 'is-off', openId === b.bondId && 'is-open')}>
           <${BondDisc} name=${name} icon=${bondIconUrl(m, b.bondId)} tier=${0} maxTier=${Math.max(1, th.length)} active=${false}
-            disabled=${true} size="sm" showName=${true} theme=${theme} layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
+            disabled=${true} size="sm" showName=${true} theme=${theme} boardSprite=${upstreamStyle} layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
             title=${t('{tip} · {n} 名成员', { tip: briefingBondTip(name, 'off'), n: b.count ?? 0 })} />
           <span class="bslot__count bslot__off">${t('本局禁用')}</span>
         </div>`;
@@ -247,11 +248,12 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
       return html`<div key=${b.bondId} role="listitem" data-bond=${b.bondId} data-harmony=${b.harmony > 0 ? b.harmony : null}
           class=${cx('bslot', b.active && 'is-active', tempLayers > 0 && 'has-temp-layers', openId === b.bondId && 'is-open')}>
         <${BondDisc} name=${rec?.name || b.bondId} icon=${bondIconUrl(m, b.bondId)} layers=${rec?.noStack ? undefined : total}
-          tier=${tier} stage=${stage} maxTier=${Math.max(1, th.length)} active=${!!b.active} size="sm" showName=${true} theme=${theme}
+          tier=${tier} stage=${upstreamStyle ? count : stage} maxTier=${Math.max(1, upstreamStyle ? th[0] ?? 1 : th.length)}
+          active=${!!b.active} size="sm" showName=${true} theme=${theme} boardSprite=${upstreamStyle} splitBoardSprite=${!regulation}
           layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
           title=${`${rec?.name || b.bondId} ${b.count ?? 0}/${countCap ?? th[th.length - 1] ?? '-'}${b.harmony > 0 ? t('（含调和 +{harmony}）', { harmony: b.harmony }) : ''}`} />
-        <span class=${cx('bslot__count', 'num', next == null && 'is-max')}>${b.count ?? 0}<small>/${countCap ?? th[th.length - 1] ?? '-'}</small></span>
-        ${theme ? null : html`<${BondStage} tier=${b.active ? stage : 0} />`}
+        ${upstreamStyle ? null : html`<span class=${cx('bslot__count', 'num', next == null && 'is-max')}>${b.count ?? 0}<small>/${countCap ?? th[th.length - 1] ?? '-'}</small></span>`}
+        ${theme || (upstreamStyle && !regulation) ? null : html`<${BondStage} tier=${b.active ? stage : 0} />`}
         ${!layersDisabled && !owner && forecast?.bonds?.[b.bondId]?.n > 0 ? html`<span class="bslot__forecast num">+${forecast.bonds[b.bondId].n}</span>` : null}
       </div>`;
     })}
@@ -264,7 +266,9 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
  * Bond detail popup.
  * @param {{ bondId: string, entry?: any, priv?: any, banned?: string[], onClose: Function,
  *   onMember?: (chessId:string, items?:string[]|null, standInFor?:string|null, diy?:any)=>void,
- *   place?: 'left'|'beside'|'besideR'|'right'|null, over?: boolean, beside?: 'left'|'right'|null, owner?: string|null, ownerId?: string|null, off?: boolean, morphMode?: string, modal?: boolean }} props —
+ *   place?: 'left'|'beside'|'besideR'|'right'|null, over?: boolean, beside?: 'left'|'right'|null, owner?: string|null,
+ *   ownerId?: string|null, off?: boolean, morphMode?: string, modal?: boolean, dimUnowned?: boolean }} props
+ *   `dimUnowned`: dim unowned portraits during a match. Briefings and strategy draft dim only banned portraits.
  *   `place`: where it opens (gameLogic bondPopupPlace; `beside: 'left'` = the older spelling of 'beside'); `over`: above the
  *   detail card; `owner`: the watched teammate's name (`entry` / `priv` are then theirs: ui/watchBonds.js); `onMember`
  *   gets a 变形同构体 row's item ids too (its card shows the pair and the granted chip), null for a plain member, and a
@@ -278,7 +282,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
  *   An add-on stays on `off`.
  *   `entry.harmony` (the server's bond views: the +1 调和 added to `count`): 在场 n（含调和 +1） and the 调和 row
  */
-export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onClose, onMember, place = null, over = false, beside = null, owner = null, ownerId, off = false, coreAbsent = false, modal = false, forecast = null, morphMode = 'official', onPrevious = null, onNext = null }) {
+export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onClose, onMember, place = null, over = false, beside = null, owner = null, ownerId, off = false, coreAbsent = false, modal = false, dimUnowned = true, forecast = null, morphMode = 'official', onPrevious = null, onNext = null }) {
   const { record: b, count, layers, tempLayers, total, thresholds: th, tier: reachedTier, stage: reachedStage, countCap } = bondDisplay(bondId, entry);
   if (!b) return null;
   // A greyed regulation core must not use `off`: that sentence is the opposite of "its operators cannot appear".
@@ -367,11 +371,11 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
               onClick=${onMember ? () => (si ? onMember(mb.id, items, si.standInFor) : mb.pick ? onMember(mb.id, items, null, mb.pick) : onMember(mb.id, items)) : undefined}
               data-granted=${mb.granted ? '1' : null} data-standin=${si ? si.charId : null} data-diy=${mb.diy ? mb.rec?.charId || '1' : null}
               title=${`${name}${si ? t('（{note}）', { note: standInForText(mb.name) }) : ''}${mb.granted ? t('（变形同构体：视为本盟约成员）') : ''}${mb.banned ? t('（本局禁用）') : mb.onBoard ? t('（在场）') : mb.owned ? t('（整备区）') : ''}`}>
-            <${SquareOperatorThumb} id=${mb.id} ownerId=${ownerId ?? priv?.playerId} dim=${!mb.owned || mb.banned} rec=${si || mb.rec || getChess(mb.id)} title=${name} />
+            <${SquareOperatorThumb} id=${mb.id} ownerId=${ownerId ?? priv?.playerId} dim=${mb.banned || (dimUnowned && !mb.owned)} rec=${si || mb.rec || getChess(mb.id)} title=${name} />
             <span class="bpop__mname">${name}</span>
             ${hasStock ? html`<span class=${cx('bpop__stock', remaining === 0 && 'is-empty', remaining > 0 && remaining <= 2 && 'is-low')} data-stock-id=${mb.id} data-stock=${remaining === null ? 'unlimited' : remaining} title=${mb.diy ? t('自选个人卡池') : undefined}
                 aria-label=${remaining === null ? t('卡池不限量') : t('卡池剩余 {n} 张', { n: remaining })}>${remaining === null ? '∞' : t('剩余{n}张', { n: remaining })}</span>` : null}
-            ${mb.banned ? html`<span class="bpop__ban"><${Icon} name="close" /></span>` : null}
+            ${mb.banned ? html`<span class="bpop__ban" aria-hidden="true"><${Icon} name="close" /></span>` : null}
             ${mb.granted ? html`<span class="bpop__iso" aria-hidden="true">${t('同构')}</span>` : null}
             ${mb.diy ? html`<span class="bpop__iso bpop__diy" data-diy="1" aria-hidden="true">${t('自选')}</span>` : null}
           <//>`;

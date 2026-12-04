@@ -81,7 +81,15 @@ describe('match layout at normal desktop sizes', { skip: process.env.SP_E2E !== 
       await page.evaluate(() => globalThis.__MOCK__.mutate(s => { s.priv.ready = true; })); await page.waitForSelector(loadout, { hidden: true });
       await page.evaluate(() => { globalThis.__MOCK__.setPhase('UNITE'); globalThis.__MOCK__.mutate(s => { s.pub.unite = { ...s.pub.unite, round: 1, roundsMax: 3, skipVote: { id: 'layout-vote', eligible: ['p1', 'p3'], voters: [], needed: 2, passed: false, open: true } }; }); });
       const vote = '[data-testid=unite-skip-vote]';
-      await page.waitForSelector('.gtop__right ' + vote); await page.waitForSelector('.pbanner--overlay', { hidden: true, timeout: 15000 });
+      await page.waitForSelector('.gm__effects ' + vote); await page.waitForSelector('.pbanner--overlay', { hidden: true, timeout: 15000 });
+      await page.setViewport({ width: 640, height: 360 });
+      await page.evaluate(async () => {
+        const { updateSettings } = await import('/js/ui/settings.js');
+        updateSettings({ textSize: 'xl' });
+        globalThis.__MOCK__.mutate(s => { s.priv.effects = [{ id: 'layout-progress', name: '策略', iconKind: 'band', progressType: 'promotion', progress: { current: 1, total: 1 } }]; });
+      });
+      await page.waitForSelector('.effect__progress');
+      assert.equal(await page.$eval('.effect__progress', el => el.getBoundingClientRect().top >= document.querySelector('.unite-vote').getBoundingClientRect().bottom), true);
       assert.equal(await reachable(vote), true); await page.click(vote);
       assert.deepEqual(await page.evaluate(() => globalThis.layoutRequests), [{ type: 'g.uniteSkipVote', fields: { voteId: 'layout-vote' } }]);
       await page.evaluate(() => globalThis.__MOCK__.mutate(s => { s.pub.unite.skipVote.voters = ['p1']; }));

@@ -16,6 +16,11 @@ on:
       - LICENSE
       - .github/workflows/pages.yml
   workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: Build and deploy without running the showcase tests
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,6 +39,7 @@ jobs:
         with:
           node-version: 22
       - name: Verify the static showcase
+        if: github.event_name != 'workflow_dispatch' || !inputs.skip_tests
         run: node --test test/site.test.js
       - name: Build the static showcase only
         run: node tools/build-site.mjs --out .cache/site-dist

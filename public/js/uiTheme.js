@@ -190,12 +190,12 @@ export function createThemeLibrary(opts = {}) {
       made.set(path, url);
       return url;
     };
-    /** @type {Record<string, { url: string, slice: number[] | null }>} */
+    /** @type {Record<string, { url: string, slice: number[] | null, close?: number[] }>} */
     const images = {};
     for (const [slot, img] of Object.entries(rec.images || {})) {
       const url = urlFor(img.path);
       if (!url) continue;
-      images[slot] = { url, slice: img.slice || null };
+      images[slot] = { url, slice: img.slice || null, ...(Array.isArray(img.close) ? { close: img.close } : {}) };
     }
     /** @type {Record<string, { url: string, slice: number[] | null }>} */
     const banners = {};
@@ -1091,13 +1091,14 @@ export function writeOwnUiStyle(doc, { colors = null, tokens = null, enabled = f
 
 /** Properties and dataset tokens this module painted for official own-interface defaults. */
 function blankOwn() {
-  return { props: [], slots: [], slices: [] };
+  return { props: [], slots: [], slices: [], dialogX: false };
 }
 
 const ownExtras = new WeakMap();
 
 /** The own_* slot a custom property belongs to, or ''. `--sp-own-side-icon` is not one of these. */
 function slotOfOwnProp(name) {
+  if (name.startsWith('--sp-own-x-')) return 'own_dialog';
   if (name.startsWith('--sp-img-')) return name.slice('--sp-img-'.length);
   if (name.startsWith('--sp-slice-top-')) return name.slice('--sp-slice-top-'.length);
   if (name.startsWith('--sp-slice-rem-')) return name.slice('--sp-slice-rem-'.length);
@@ -1111,8 +1112,9 @@ function slotOfOwnProp(name) {
  * image, so its properties and dataset token stay. `--sp-own-side-icon` is ours alone and always goes.
  * @param {{ style: { removeProperty: Function }, dataset: Record<string, string> }} root
  * @param {ReadonlySet<string>} keepSlots
+ * @param {boolean} keepDialogX
  */
-function clearOwnExtras(root, keepSlots) {
+function clearOwnExtras(root, keepSlots, keepDialogX) {
   const prev = ownExtras.get(root) || blankOwn();
   const keep = keepSlots || new Set();
   for (const name of prev.props) {
@@ -1121,7 +1123,7 @@ function clearOwnExtras(root, keepSlots) {
       continue;
     }
     const slot = slotOfOwnProp(name);
-    if (slot && keep.has(slot)) continue;
+    if (slot && keep.has(slot) && (!name.startsWith('--sp-own-x-') || keepDialogX)) continue;
     root.style.removeProperty(name);
   }
   const dropSlot = new Set(prev.slots.filter((slot) => !keep.has(slot)));
@@ -1137,6 +1139,7 @@ function clearOwnExtras(root, keepSlots) {
     else delete root.dataset.spSlice;
   }
   delete root.dataset.spOwnAround;
+  if (prev.dialogX && !keepDialogX) delete root.dataset.spOwnDialogX;
   ownExtras.set(root, blankOwn());
 }
 
@@ -1148,7 +1151,7 @@ function rememberOwn(root, name) {
  * Official default pictures for own_* slots the pack did not name. Clears the previous defaults first.
  * A missing file paints nothing for that slot. `enabled` false only clears.
  * @param {{ style: { setProperty: Function, removeProperty: Function }, dataset: Record<string, string> }} root
- * @param {{ id?: string, images?: Record<string, { url?: string }> } | null} pack
+ * @param {{ id?: string, images?: Record<string, { url?: string, slice?: number[] | null, close?: number[] }> } | null} pack
  * @param {Record<string, Record<string, { path?: string, w?: number, h?: number }>> | null | undefined} groups
  * @param {{ enabled?: boolean }} [opts]
  */
@@ -1156,12 +1159,14 @@ export function applyOfficialOwnSprites(root, pack, groups, { enabled = true } =
   if (!root?.style?.setProperty || !root.dataset) return;
   const official = !!(enabled && pack && officialThemeById(pack.id));
   const named = new Set();
-  if (official) {
+  if (enabled && pack) {
     for (const slot of OWN_UI_SLOTS) {
       if (pack.images?.[slot]?.url) named.add(slot);
     }
   }
-  clearOwnExtras(root, named);
+  const dialog = pack?.images?.own_dialog;
+  const keepDialogX = named.has('own_dialog') && dialog?.slice?.length === 4 && dialog.close?.length === 2;
+  clearOwnExtras(root, named, keepDialogX);
   if (!official) return;
   const resolved = resolveOwnUiSprites(groups, pack.id, named);
   const slots = new Set((root.dataset.spSlot || '').split(/\s+/).filter(Boolean));
@@ -1199,6 +1204,14 @@ export function applyOfficialOwnSprites(root, pack, groups, { enabled = true } =
         rememberOwn(root, `--sp-own-ava-${k}`);
       }
       root.dataset.spOwnAround = slot;
+    }
+    if (slot === 'own_dialog' && info.slice && info.close) {
+      root.style.setProperty('--sp-own-x-r', String(info.close.right));
+      root.style.setProperty('--sp-own-x-t', String(info.close.top));
+      rememberOwn(root, '--sp-own-x-r');
+      rememberOwn(root, '--sp-own-x-t');
+      root.dataset.spOwnDialogX = '1';
+      rec.dialogX = true;
     }
   }
   if (slots.size) root.dataset.spSlot = [...slots].join(' ');

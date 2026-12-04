@@ -90,7 +90,7 @@ import { effectiveRoomRules, usesEquipHand } from '../../../shared/roomConvenien
 import { html, Spinner, PhaseBanner, ResultDialog, Icon, Button, confirmDialog, closeAllDialogs, useTicker } from '../ui/components.js';
 import { useGameData, GIcon } from '../ui/gameComponents.js';
 import { useFieldView } from '../ui/fieldHost.js';
-import { TopBar, liveLp, ownLeaks, uniteRemaining, tempInfo, tempReadyReason } from '../ui/hud.js';
+import { TopBar, UniteSkipVote, liveLp, ownLeaks, uniteRemaining, tempInfo, tempReadyReason } from '../ui/hud.js';
 import { BondStrip, BondPopup, visibleStripBonds } from '../ui/bondStrip.js';
 import { bondThemeFromPack } from '../ui/bondTheme.js';
 import { TeamPanel } from '../ui/teamPanel.js';
@@ -351,7 +351,8 @@ function MatchScreen() {
   const teamBadges = useMemo(() => ({ pack: badgePack, still: pfStill }), [badgePack, pfStill]);
   // The selected initial terminal shares the already loaded pack for its discs and avatar badges.
   const bondPack = playerSettings.uiTheme === 'ac_n_initial' ? badgeBase : themePf;
-  const bondTheme = useMemo(() => bondThemeFromPack(bondPack), [bondPack]);
+  const closureBonds = playerSettings.uiTheme === 'ac_s_closur';
+  const bondTheme = useMemo(() => closureBonds ? null : bondThemeFromPack(bondPack), [bondPack, closureBonds]);
   // the strategy column starts under the pack's countdown and the ready face on it (ui/prefab/hud.js countdownFoot), and
   // the DP counter under it moves down as far: 可露希尔's TV covered the strategy commands; the hand-made clock keeps both
   const cdFoot = useMemo(() => countdownFoot(themePf), [themePf]);
@@ -2266,7 +2267,7 @@ function MatchScreen() {
         live=${liveLpNow} spectator=${spectator}
         prepAction=${prepLoadoutOpen && phase === PHASE.PREP && priv && !priv.ready && !spectator
           ? html`<${LoadoutButton} from="prep" size="sm" class="gm__prep-loadout" />` : null}
-        spectators=${specFacts.list} myId=${myId} isHost=${specFacts.isHost} onRemoveSpectator=${removeSpectator} onUniteSkipVote=${actions.uniteSkipVote} room=${modRoom}
+        spectators=${specFacts.list} myId=${myId} isHost=${specFacts.isHost} onRemoveSpectator=${removeSpectator} room=${modRoom}
         held=${hudIn === 'wait'} />
 
       <div class=${cx('gm__bonds', bondTheme && 'gm__bonds--pf')}>
@@ -2282,7 +2283,7 @@ function MatchScreen() {
           }}><${Icon} name=${bondsCollapsed ? 'chevronRight' : 'chevronLeft'} /></button>
         <div id="match-bond-strip" class="gm__bond-list" hidden=${bondsCollapsed}>
           <${BondStrip} bonds=${stripBonds} layersDisabled=${layersDisabled} openId=${bondPop && bondPop.ownerId === strip.ownerId ? bondPop.bondId : null}
-            owner=${strip.name} theme=${bondTheme} forecast=${showPrep && strip.self ? priv?.layerForecast : null} onOpen=${(id) => openBond(id, strip.ownerId, 'strip')} />
+            owner=${strip.name} theme=${bondTheme} upstreamStyle=${closureBonds} forecast=${showPrep && strip.self ? priv?.layerForecast : null} onOpen=${(id) => openBond(id, strip.ownerId, 'strip')} />
         </div>
       </div>
 
@@ -2295,7 +2296,10 @@ function MatchScreen() {
         observe=${cc ? { canObserve: (p) => observeTarget(p, pub, myId, { observing: watchingOther, ownDone: localDone, liveWatch: playerSettings.watchDuringBattle === true }), observing: watchingOther, onBack: backHome } : null}
         badges=${teamBadges} />
 
-      <div class="gm__effects"><${EffectsList} effects=${viewedEffects} command=${showPrep && !watchingOther && priv?.command && !spectator ? html`<${BandCommand} command=${priv.command} priv=${priv} view=${view} editable=${editable} />` : null} /></div>
+      <div class="gm__effects">
+        <${UniteSkipVote} pub=${pub} myId=${myId} onVote=${actions.uniteSkipVote} />
+        <${EffectsList} effects=${viewedEffects} command=${showPrep && !watchingOther && priv?.command && !spectator ? html`<${BandCommand} command=${priv.command} priv=${priv} view=${view} editable=${editable} />` : null} />
+      </div>
 
       ${watchingOther && !combat ? html`<div class="gm__watching" role="status">
         <${GIcon} name="eye" /><span>${tParts('正在查看 {name} 的阵地（只读）', { name: html`<b>${watchedName}</b>` })}</span>

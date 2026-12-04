@@ -132,6 +132,9 @@ for (const [engine, executablePath] of [
       if (phase === 'BAND_DRAFT') await page.locator('[data-testid="match-info-open"]').click();
       const disc = '.brief-bond[data-bond="arcaneShip"] button.bond';
       await showCard(disc); await checkSize(phase.toLowerCase());
+      assert.ok(await page.$(`${card} .bpop__member.is-banned .square-op-thumb.is-dim`));
+      assert.equal(await page.$(`${card} .bpop__member:not(.is-banned) .square-op-thumb.is-dim`), null);
+      assert.equal(await page.$eval(`${card} .is-banned .bpop__mname`, el => getComputedStyle(el).textDecorationLine), 'line-through');
       assert.equal(await page.$(`${card} button.bpop__member`), null);
       await page.keyboard.press('Escape'); await page.waitForSelector(card, { hidden: true });
       if (phase === 'BAND_DRAFT') {

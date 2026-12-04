@@ -11,7 +11,7 @@
 用户设置仍沿用原 key、稀疏保存和别名迁移；锁定只覆盖生效层。测试入口为 `test/client-preferences.test.js` 和
 启用 `SP_E2E=1` 的 `test/ui/client-preferences.e2e.test.js`。
 
-当前版本为 `v0.4.2-extended.1`，基础游戏 0.4.2，启动器 1.4.2。已跟进上游开发线第 95–96 轮，第三期下半为新玩家默认。 [发布记录](RELEASE-V0.4.2-EXTENDED.1.md)
+当前版本为 `v0.4.2-extended.2`，基础游戏 0.4.2，启动器 1.4.2。已跟进上游第 97–101 轮和 v0.4.2 发版前界面改动，第三期下半为新玩家默认。 [发布记录](RELEASE-V0.4.2-EXTENDED.2.md)
 
 v0.3.3 整合候选及验证边界见 [整合说明](UPSTREAM-V0.3.3-INTEGRATION.md)。
 
@@ -423,12 +423,13 @@ LOBBY → INFO_CHECK → BAND_DRAFT → BATTLE_CHECK
 
 `package.json` 是上游游戏版本，扩展标签由 `server/release-version.js` 的 `RELEASE_TAG` 记录，**每次扩展发布必须更新**，并同步 README、HANDOFF §2、本文第 1 节的「当前版本」和 LOCAL-CHANGELOG 最新一节的标题（`test/local-docs-version.test.js` 会检查）。打包后在附件目录运行 `node tools/release-sign.mjs sign <标签> <目录>`，生成 `SHA256SUMS.txt` 与 `SHA256SUMS.txt.sig`，再用 `verify` 复核，两者都上传到 Release。私钥默认在 `~/.stronghold-release/release-ed25519.pem`（`SP_RELEASE_KEY` 可改），不进 Git、不进发布包，需要另外备份。换密钥时，用旧密钥签一个把新公钥加进 `RELEASE_PUBLIC_KEYS` 的版本，下一版再去掉旧公钥。私钥丢失时，用新公钥发一个不带 `.sig` 的版本：已安装的控制台按未签名规则，只在直连 GitHub 时安装它。只有在没有私钥的机器上才用 `keygen` 生成新密钥。安装器另在 `logs/release-version.json` 写入实际安装标签与源码指纹（优先扩展版本文件，无该文件时使用入口文件）；指纹和基础版本均匹配时允许记录较旧标签，正确识别回退。手动替换源码使指纹失效后使用源码声明，兼容旧标记时仍不让较旧标签覆盖声明。打包必须包含 `scripts/apply-release-update.mjs`、运行依赖 undici 和复用的 `tools/assets/sources.mjs`；ZIP 读取器放在 `server/` 与打包器共用。启动时看到安装锁会等复制完成后退出，让 supervisor 再启动一份读取新文件的进程。
 
-对局操作：`rewind`（`value` 为回合数，空则最新）、`endPrep`、`pause`（仅独立模拟）、`endMatch`、`enemyPick`（`{ round, id }`，指定某回合的敌人组合，`id` 为空恢复原定）、`battleWin` / `battleLose`（`{ field, n? }`，仅客户端战斗）、`prepTimer`（同设置页的休整期配置，`null` 恢复跟随控制台）。旧 `timerScale`（0.1–10）兼容为仅设置本房间休整期倍率。
+对局操作：`rewind`（`value` 为回合数，空则最新）、`endPrep`、`pause`（仅独立模拟）、`endMatch`、`enemyPick`（`{ round, id }`，指定某回合的敌人组合，`id` 为空恢复原定）、`battleWin` / `battleLose`（`{ field, battleId?, n? }`，仅客户端战斗）、`prepTimer`（同设置页的休整期配置，`null` 恢复跟随控制台）。旧 `timerScale`（0.1–10）兼容为仅设置本房间休整期倍率。
 
 玩家操作：`funds`（增减）、`lp`（设定）、`level`（设定）、`refresh`（+1 免费刷新）、`chess` / `item`（发放）、`diy`（`{ charId, tier: 5|6, elite, skillIndex?, uniEquipId? }`，发放自选，见下）、`diySkill`（同样的值，只改技能和模组）、`bondAdd` / `bondSet` / `bondBonus`（`{ bond, n }`）、`autoplay`（1/0，仅真人）、`effectRemove` / `bountyRemove`（效果 / 悬赏 id）、`card`（机变卡 effectId）、`pieceRemove` / `piecePromote`（棋子 uid）、`pieceEquip`（`{ target, item }`）。房间操作：`closeRoom`；`announce`（`value` 为公告，`room:"*"` 广播全部）、`chatClear`、`chatMute`（`playerId` + 布尔 `value`）、`chatKick`（`playerId`）。
 
 - **会触发游戏效果的**：`bondAdd`（走 `addLayers`，派发 `onLayers`）、`card`（走 `applyCard`，全队卡会作用到所有存活队友）、`pieceEquip`（派发 `onEquip`，能合成时直接合成）。其余都是直接改数据，不扣金币、不触发 `onLevelUp` 之类的效果。
-- **判负**：普通战场按 `n` 条计数漏怪生成结果，结算扣 `min(10, n)`；同盟模式下这些漏怪会像真的一样进入联防。联防判胜等于全部击杀，判负等于没人支援（按漏怪者自己的漏怪数扣血）。领袖战判胜把共享血池清零，判负把同盟 LP 清零，两者都会结束所有领袖战场。
+- 普通战场判负按 `n` 条计数漏怪生成结果，结算扣 `min(10, n)`。同盟模式下，这些漏怪会进入联防。联防判胜等于全部击杀，判负等于没人支援，按漏怪者自己的漏怪数扣血。领袖战判胜把共享血池清零，判负把同盟 LP 清零，两者都会立即关闭所有领袖战场并开始结算。缺少客户端回报的战场使用合成结果。控制台随请求发送战斗实例 ID，战场换轮后会拒绝针对旧实例的操作。
+- 对局宿主读取超时时，房间页保留席位并显示暂不可用，后续轮询会自动恢复对局状态。
 
 ### 统计与记录
 

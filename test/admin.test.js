@@ -387,6 +387,24 @@ test('console: forcing a client-side battle — a win keeps the LP, a loss costs
   h.m.dispose();
 });
 
+test('console: boss and hidden fields settle without waiting for a client result', t => {
+  for (const hidden of [false, true]) {
+    const h = harness({ mode: 'solo', bots: 0, clientCombat: true, clients: false });
+    const m = h.m;
+    t.after(() => m.dispose());
+    h.drive(() => m.phase === 'PREP');
+    m.round = hidden ? m.gd.hiddenRound : m.gd.bossRound;
+    m.startFinalAssault(hidden);
+    const f = h.matchView().fields[0];
+    assert.equal(f.kind, hidden ? 'hidden' : 'boss');
+    assert.match(h.act('battleWin', { field: f.id, battleId: 'previous-battle' }).error, /战场不存在/);
+    assert.deepEqual(h.act('battleWin', { field: f.id, battleId: f.battleId }), { ok: true });
+    assert.deepEqual(h.matchView().fields, []);
+    assert.ok(h.sent.some(([, msg]) => msg.t === 'b.end' && msg.battleId === f.battleId && msg.reason === 'cleared'));
+    assert.equal(m.errorCount, 0, JSON.stringify(m.errors));
+  }
+});
+
 
 test('console (0.2.0): a 自选编队 piece is listed under its picked operator', () => {
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true,

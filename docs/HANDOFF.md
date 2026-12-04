@@ -16,19 +16,19 @@ main 已适配上游 `v0.4.1`，固定至 `3af8a386d`。迁移规则、测试和
 
 主线跟进第 95–96 轮，固定到 [`7adea300b`](https://github.com/sganggs/Stronghold-Protocol/commit/7adea300bf44592e796bce18736f56d3b1fdc8e3)。第三期下半为新玩家默认，已有选择继续优先。 [第 95–96 轮适配记录](history/0.4.0.md#本库跟进上游第-9596-轮)
 
-本轮开发分支跟进第 97–101 轮至 [6322b3190](https://github.com/sganggs/Stronghold-Protocol/commit/6322b31900791b2843d03a09fa738a7ed57d78f8)。
+主线已迁入第 97–101 轮及 [上游 v0.4.2](https://github.com/sganggs/Stronghold-Protocol/releases/tag/v0.4.2) 发版前的界面修正。
 参见 [第 97–101 轮适配记录](history/0.4.0.md#本库跟进上游第-97101-轮)与 [逐场 golden 变更](../test/golden/README.md#本库第-97101-轮-golden-变化)。
 
 ## 2. 最近发布版本
 
-当前版本为 `v0.4.2-extended.1`，基础游戏 0.4.2，Windows 启动器 1.4.2。
+当前版本为 `v0.4.2-extended.2`，基础游戏 0.4.2，Windows 启动器 1.4.2。
 
 - 本库首发作战试算：真实训练场、单干员木桩、阵容模拟、同条件 A/B 比较与图形战报，训练方案独立保存。
 - 第三期下半为新玩家默认。六个玩法版本保留 4–20 席分组、独立卡池、救援、动态立绘、房间取景同步、主机工具和个人数据。
 - 队友速查显示公开在场信息；官方版本房间的观战接替 AI 仍须服主允许和真人投票。
 - 可露希尔终端主题默认关闭，对局主题语音默认关闭；原生帧图、窗口边框和动作时长的适配见 [主题说明](TERMINAL-THEMES.md)。
-- 增量直接支持 `v0.4.1-extended.1`。基础安装由 Lite 和 common、local、fx 素材分包组成，dynamic-art 可选。签名素材与增量包含第三期下半的 37 条新增音频。
-- 启动器支持宽窄窗口切换实例、分阶段进度、取消启动、端口建议及素材诊断。控制台新增服务器概览和开发者工具分类。 [发布说明](RELEASE-V0.4.2-EXTENDED.1.md)
+- 增量直接支持 `v0.4.2-extended.1`。基础安装由 Lite 和 common、local、fx 素材分包组成，dynamic-art 可选。本版素材沿用上一扩展版，包含第三期下半的 37 条音频。
+- 本版修复盟约与队友界面遮挡，以及首领关判胜和控制台快照读取超时。 [发布说明](RELEASE-V0.4.2-EXTENDED.2.md)
 
 ## 3. 维护
 

@@ -47,13 +47,15 @@ describe('界面主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (an
       version: '1.0.0',
       description: 'e2e',
       colors: { skinLightColor: '#123456' },
-      images: { shop_main: 'ui/shop.png' },
+      // own_dialog's close: the ✕ its frame draws (§37.457) — the dialogs' close button goes there
+      images: { shop_main: 'ui/shop.png', own_dialog: { src: 'ui/dialog.png', slice: [8, 8, 8, 8], close: [6, 5] } },
       banners: { gameStart: 'fx/start.png' },
     });
     const zipPath = join(dir, 'theme.zip');
     writeFileSync(zipPath, zipStored([
       { name: 'theme.json', data: Buffer.from(json) },
       { name: 'ui/shop.png', data: PNG },
+      { name: 'ui/dialog.png', data: PNG },
       { name: 'fx/start.png', data: PNG },
     ]));
 
@@ -63,7 +65,7 @@ describe('界面主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (an
     page.on('console', (msg) => { if (msg.type() === 'error') problems.push(`console: ${msg.text()}`); });
     page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
     await seedReleaseRead(page);
-    await page.goto(`${base}/dev/game-mock.html?shot=1&phase=PREP`, { waitUntil: 'networkidle0', timeout: 60000 });
+    await page.goto(`${base}/dev/game-mock.html?shot=1&render=fallback&phase=PREP`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForSelector('.shopbar__row', { timeout: 60000 });
     await page.click('button.gm__gear[aria-label="设置"]');
     await page.waitForSelector('[data-testid="theme-import-zip"]', { timeout: 10000 });
@@ -83,14 +85,22 @@ describe('界面主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (an
     assert.equal(painted.color, '#123456');
     assert.match(painted.slot, /shop_main/);
     assert.match(painted.shop, /blob:/);
+    const dialogX = () => page.evaluate(() => {
+      const root = document.documentElement;
+      const css = getComputedStyle(root);
+      return [root.dataset.spOwnDialogX || '', css.getPropertyValue('--sp-own-x-r').trim(), css.getPropertyValue('--sp-own-x-t').trim()];
+    });
+    assert.deepEqual(await dialogX(), ['1', '6', '5'], 'the pack\'s own dialog ✕');
 
-    await page.reload({ waitUntil: 'networkidle0', timeout: 60000 });
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForFunction(
       () => getComputedStyle(document.documentElement).getPropertyValue('--sp-c-skin-light').trim() === '#123456',
       { timeout: 15000 },
     );
+    assert.deepEqual(await dialogX(), ['1', '6', '5'], 'the stored pack keeps its dialog ✕');
 
-    await page.goto(`${base}/dev/game-mock.html?shot=1&phase=BATTLE_CHECK`, { waitUntil: 'networkidle0', timeout: 60000 });
+    await page.waitForFunction(() => !!window.__MOCK__);
+    await page.evaluate(() => window.__MOCK__.setPhase('BATTLE_CHECK'));
     // 协议启动 shows its own screen only once that art is in (ui/protocolBoot.js); otherwise the plate falls back to the
     // phase strip (game.js THEME_PLATE). Either carries data-banner="gameStart" and must show the theme's picture.
     await page.waitForSelector('.pboot[data-banner="gameStart"], .pbanner[data-banner="gameStart"]', { timeout: 15000 });
@@ -120,7 +130,8 @@ describe('界面主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (an
     t.after(() => page.close());
     await page.setViewport({ width: 1280, height: 800 });
     await seedReleaseRead(page);
-    await page.goto(`${base}/dev/game-mock.html?shot=1&phase=PREP`, { waitUntil: 'networkidle0', timeout: 60000 });
+    await page.goto(`${base}/dev/game-mock.html?shot=1&render=fallback&phase=PREP`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForSelector('button.gm__gear[aria-label="设置"]', { timeout: 30000 });
     await page.click('button.gm__gear[aria-label="设置"]');
     await page.click('[data-settings-tab="appearance"]');
     await page.waitForSelector('[data-testid="theme-import-zip"]');

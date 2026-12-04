@@ -407,7 +407,7 @@ export class MatchBoss {
     else if (this.teamLp != null && this.teamLp <= 0) this._endFinal('forced');
   }
 
-  _endFinal(reason) {
+  _endFinal(reason, { waitForClient = true } = {}) {
     if (this._finalEnding) return;
     this._finalEnding = reason;
     this._broadcastPool(true);
@@ -429,6 +429,11 @@ export class MatchBoss {
         f.resultSource = 'client';
         continue; // _fieldDone below
       }
+      // A console override supplies the outcome even when the client cannot report it.
+      if (!waitForClient) {
+        f.result = syntheticResult(f.players, { bossBy: f.bossBy, time: this._fieldElapsed(f) });
+        continue;
+      }
       f.waitTimer = this.later(this.scaled(BOSS_RESULT_GRACE_MS), () => {
         f.waitTimer = null;
         if (f.done) return;
@@ -437,7 +442,7 @@ export class MatchBoss {
       });
     }
     if (this.pacer) { this.pacer.stop(); this.pacer = null; }
-    for (const f of this.fields) if (f.cc && !f.done && (f.mode === 'server' || f.heldResult)) this._fieldDone(f);
+    for (const f of this.fields) if (f.cc && !f.done && (!waitForClient || f.mode === 'server' || f.heldResult)) this._fieldDone(f);
   }
 
   /** b.pool { hp, max, teamLp, acked } to everyone (≤ 4 Hz; `force` skips the dedupe, never the rate). */

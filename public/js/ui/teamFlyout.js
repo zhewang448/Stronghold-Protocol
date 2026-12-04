@@ -181,8 +181,7 @@ export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, vi
   useEffect(() => {
     if (!open) return;
     const away = (event) => {
-      if (!(event.target instanceof Element) || panelRef.current?.contains(event.target)) return;
-      if (event.target.closest('button, a, input, select, textarea, [role="button"]')) close();
+      if (event.button === 0 && !panelRef.current?.contains(event.target)) close();
     };
     document.addEventListener('pointerdown', away, true);
     return () => document.removeEventListener('pointerdown', away, true);

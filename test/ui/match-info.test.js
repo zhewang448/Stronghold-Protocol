@@ -121,7 +121,7 @@ test('MatchBondRow: greyed by state (✕ when the mode never activates it, the o
   assert.deepEqual(ops.map((v) => v.props['data-chess']), bannedPreci);
   for (const op of ops) {
     const c = DATA.chess[op.props['data-chess']];
-    assert.ok([...walk(op)].some((v) => v.type === UnitThumb && v.props.id === c.chessId));
+    assert.ok([...walk(op)].some((v) => v.type === UnitThumb && v.props.id === c.chessId && v.props.dim === true));
     assert.match(textOf(op), new RegExp('^' + c.name));
     assert.ok([...walk(op)].some((v) => hasClass(v, 'is-this') && textOf(v) === '精准'));
   }
@@ -148,7 +148,7 @@ test('BannedOperators: the count and dimmed avatars in tier order; none ⇒ 本�
   assert.equal([...walk(none)].filter((v) => v.type === UnitThumb).length, 0);
 });
 
-test('MatchInfoDialog retains the briefing bonds, enemy information, 关闭 and the status line', () => {
+test('MatchInfoDialog retains the briefing bonds, enemy information and status with a top-right close', () => {
   const m = model();
   const parts = MatchInfo({ model: m }).filter((v) => v && typeof v === 'object');
   assert.deepEqual(parts.map((v) => v.type), [MatchBondRow, MatchBondRow, MatchLegend, BannedOperators]);
@@ -165,9 +165,9 @@ test('MatchInfoDialog retains the briefing bonds, enemy information, 关闭 and 
   const inner = [...walk(dlg.props.children)].find((v) => v.type === MatchInfo);
   assert.equal(inner?.props.model, m, 'the very blocks of the briefing');
   assert.match(textOf(dlg.props.children), /本局没有特训敌人/);
-  const close = [...walk(dlg.props.actions)].find((v) => v.type === Button);
-  assert.equal(close.props.onClick, onClose);
-  assert.match(textOf(close), /关闭/);
+  assert.equal(dlg.props.closeX, true);
+  assert.equal(dlg.props.closeTestId, 'match-info-close');
+  assert.equal([...walk(dlg.props.actions)].find((v) => v.type === Button), undefined);
   assert.match(textOf(dlg.props.actions), /轮到你决策/);
   const shut = MatchInfoDialog({ open: false, onClose, model: m, enemies });
   assert.equal(shut.props.open, false);

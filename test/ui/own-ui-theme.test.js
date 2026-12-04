@@ -9,7 +9,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { THEME_TOKENS } from '../../shared/plugins/theme.js';
 import {
-  OWN_UI_TOKEN_DEFAULTS, WIRED_IMAGE_SLOTS, assessTheme, ownUiTokens, themeDeclarations,
+  OWN_UI_TOKEN_DEFAULTS, WIRED_IMAGE_SLOTS, applyThemeTo, assessTheme, ownUiTokens, themeDeclarations,
 } from '../../shared/uiTheme.js';
 import { OWN_UI_SLOTS, OWN_UI_SPRITES, ownUiCssText, resolveOwnUiSprites } from '../../public/js/ui/ownUi.js';
 import { applyOfficialOwnSprites, packWithoutOwnSlots, writeOwnUiStyle } from '../../public/js/uiTheme.js';
@@ -233,6 +233,32 @@ function fakeRoot(dataset = {}) {
   };
 }
 
+test('dialog close positions validate independently of the frame and survive switching from Closur', () => {
+  const root = fakeRoot();
+  const id = 'ac_s_closur';
+  const group = 'themes/' + id;
+  const sprite = OWN_UI_SPRITES[id].own_dialog.sprite;
+  const groups = { [group]: { [sprite]: served(group, sprite) } };
+  applyOfficialOwnSprites(root, { id }, groups);
+  assert.deepEqual([root.dataset.spOwnDialogX, root.props.get('--sp-own-x-r'), root.props.get('--sp-own-x-t')], ['1', '16', '13']);
+
+  const src = 'ui/dialog.png', slice = [8, 8, 8, 8];
+  const assess = close => assessTheme({ jsonText: manifest({ own_dialog: { src, slice, close } }), files: [imageFile(src)] });
+  assert.deepEqual(assess([6, 5]).images.own_dialog.close, [6, 5]);
+  const invalid = assess([6, -1]);
+  assert.ok(invalid.refused.some(r => r.path === 'images.own_dialog.close' && r.code === 'bad-close'));
+  assert.equal(invalid.images.own_dialog.close, undefined);
+  assert.deepEqual(invalid.images.own_dialog.slice, slice);
+  const custom = { id: 'fan-pack', images: { own_dialog: { url: 'blob:test/dialog', slice, close: [6, 5] } } };
+  applyThemeTo(root, custom);
+  applyOfficialOwnSprites(root, custom, groups);
+  assert.deepEqual([root.dataset.spOwnDialogX, root.props.get('--sp-own-x-r'), root.props.get('--sp-own-x-t')], ['1', '6', '5']);
+  applyThemeTo(root, packWithoutOwnSlots(custom));
+  applyOfficialOwnSprites(root, custom, groups, { enabled: false });
+  assert.equal(root.dataset.spOwnDialogX, undefined);
+  assert.equal(root.props.has('--sp-own-x-r'), false);
+});
+
 test('official defaults paint, then clear, and a pack entry wins', () => {
   const iron = 'themes/ac_n_iron';
   const groups = {
@@ -391,17 +417,17 @@ const LITERAL_ALLOW = {
     313, // --seg-glow on the segmented control
     349, // .countdown__gauge idle cell
     350, // .countdown__gauge i.on
-    491, // .tabs__tab:hover
-    501, // .tabs__tab::after
-    594, // .pbanner glow
-    673, // --rd-glow
-    829, // .field__box:focus-within
-    1001, // .crash__box
-    1064, // .plugpanel__diy
-    1126, // .verpick__row.is-covenant
-    1150, // .vervote
-    1217, // .combo__opt
-    1225, // explicit home-dialog accent tokens
+    504, // .tabs__tab:hover
+    514, // .tabs__tab::after
+    607, // .pbanner glow
+    686, // --rd-glow
+    842, // .field__box:focus-within
+    1014, // .crash__box
+    1077, // .plugpanel__diy
+    1139, // .verpick__row.is-covenant
+    1163, // .vervote
+    1230, // .combo__opt
+    1238, // explicit home-dialog accent tokens
   ]),
 };
 
