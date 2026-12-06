@@ -817,7 +817,13 @@ the three earlier versions, named by period as the maintainer named them (2026-1
 sub-versions V1_1 / V1_2 and V2_1 / V2_2. (PRTS's 「第一期」 is the 2024 卫戍协议, `act1vautochess`, which is not done.)
 A bare 上半 / 下半 here and in code comments keeps the official activity sense (上半 = 第一期 / `act1autochess`, 下半 =
 第二期 / `act2autochess`); a period's halves are always written with the period (第一期上半 …) or as V1_1 … V2_2.
-**M2 core and kits are in** (DESIGN §35.22.7–§35.22.9): golden and botbench load a selected version, and a version room plays that version's rules and kits. **M1 serves enabled versions** (DESIGN §35.23; "Serving the versions (M1)" below): `server/http/static.js` serves `data/versions/<slug>/` only when the server enables that version. This extension enables all six registered versions by default; SP_VERSIONS can narrow the enabled list (§36.4); a version the server does not enable, and a server narrowed to 第二期下半 alone, still answer 404. `data/versions/` is tracked, so the release zips and Docker carry it. The default version is unchanged — `data/*.json`, `data/i18n/`, the golden corpus, the `cs` formula and a default room's `room.state` are pinned: `test/data.test.js` and `test/golden.test.js` guard the data and the goldens, `test/versions-default-guard.test.js` (G2–G4) the `cs` inputs, the formula, the default room and the welcome's versions list. Its file hashes (G1) were the M0 merge check and were deleted when M1 started (DESIGN §35.22.2, §35.23).
+**M2 core and kits** (DESIGN §35.22.7–§35.22.9). Golden and botbench load a selected version. A version room uses
+that version's rules and kits. **M1 serves enabled versions** (DESIGN §35.23). `server/http/static.js` serves
+`data/versions/<slug>/` only for enabled versions, and returns 404 for disabled versions. The six tracked datasets
+are available in release zips and Docker. The server defaults to offering all six and preselecting 第三期下半.
+`SP_VERSIONS` can narrow the list. 第二期下半 remains the root dataset under `data/`.
+`test/data.test.js` and `test/golden.test.js` guard the data and golden results. `test/versions-default-guard.test.js`
+(G2–G4) guards the `cs` inputs and formula, the room using the root dataset and the welcome's versions list.
 
 **M2 research and rules:** `docs/research/versions/<slug>/02-bonds.json` and `04-items.json` use each snapshot's own
 text. First-season `01-core-data.json` supplies the 11-18 blackboard multipliers and preserves 300-second solo prep;
@@ -826,15 +832,18 @@ text. First-season `01-core-data.json` supplies the 11-18 blackboard multipliers
 for the complete list and [the exhaustive blackboard review](research/versions/blackboard-review.json). The following
 profile notes describe M0's original fallbacks; the M2 overrides take precedence.
 
-**Registry** (`shared/versions.js`, pure, browser-safe). `DEFAULT_VERSION = 'act2autochess'` is a code constant, never a
-server setting: data, rooms and logs without a version mean 第二期下半 (`act2autochess` V2_2).
+**Registry** (`shared/versions.js`, pure, browser-safe). `DEFAULT_VERSION = 'act2autochess'` identifies the root
+dataset and the meaning of omitted version fields in stored data and room state. `LOBBY_DEFAULT_VERSION` identifies
+the running season, currently `act3autochess@V3_1_1` (第三期下半).
 
 | id | what | label (msgid; translations [ASSUMED]) | data directory |
 |---|---|---|---|
-| `act2autochess` | 盟约·下半 V2_2 (2026-03-27 → 04-25), the default | 第二期下半 | `data/` (unchanged) |
+| `act2autochess` | 盟约·下半 V2_2 (2026-03-27 → 04-25), the root dataset | 第二期下半 | `data/` (unchanged) |
 | `act2autochess@V2_1` | 盟约·下半 V2_1 (2026-03-14 16:00 → 03-27 16:00) | 第二期上半 | `data/versions/act2autochess-v2_1/` |
 | `act1autochess` | 盟约·上半 final, V1_2 (2025-11-25 16:00 → 12-12) | 第一期下半 | `data/versions/act1autochess/` |
 | `act1autochess@V1_1` | 盟约·上半 V1_1 with the 11-18 hotfix (2025-11-14 16:00 → 11-25 16:00) | 第一期上半 | `data/versions/act1autochess-v1_1/` |
+| `act3autochess@V3_1` | 规程·序列Ⅰ V3_1 (2026-11-08 → 12-02) | 第三期上半 | `data/versions/act3autochess-v3_1/` |
+| `act3autochess@V3_1_1` | 规程·序列Ⅰ V3_1_1 (2026-12-02 onward) | 第三期下半 | `data/versions/act3autochess-v3_1_1/` |
 
 An id is the official activity id (activity_table `AUTOCHESS_SEASON`), plus `@<versionInfoDict id>` for a sub-version
 (`autoChessData.versionInfoDict`: V1_1 from 2025-11-14 16:00, V1_2 from 2025-11-25 16:00, V2_1 from 2026-03-14 16:00,
@@ -1073,25 +1082,28 @@ versions"), and their matches run in a match host whose data singleton is that v
 
 **Configuration** (`server/http/config.js` versionsFrom): the startServer option `versions: { enabled, default, maxHosts }`
 wins over the environment — `SP_VERSIONS` (`all` or a comma list of registry ids), `SP_VERSION_DEFAULT`,
-`SP_MAX_VERSION_HOSTS`. This extension enables every registry id and the lobby switch by default; act2autochess remains selected by default (§36.4). `SP_VERSIONS=act2autochess`, or `versions.enabled` of that one id, is 第二期下半 alone (the
-switch off). An unknown id is warned about and dropped (none left: `act2autochess`); a default that is not enabled is
-warned about and replaced by the first enabled id in registry order; `maxHosts` defaults to the number of enabled
-non-default versions (at least 1 when there is one). Version match hosts are forked on the first match of a version,
+`SP_MAX_VERSION_HOSTS`. The default configuration enables all six versions and preselects 第三期下半. With no explicit
+default, a narrowed list preselects 第三期下半 if enabled, then 第二期下半 if enabled, then the first enabled version in
+registry order. `SP_VERSIONS=act2autochess` offers only 第二期下半 and hides the version picker. Unknown ids are logged
+and dropped. If none are left, the server enables 第二期下半. An explicit default that is disabled falls back to the
+first enabled id in registry order. `maxHosts` defaults to the number of enabled versions with separate datasets,
+with a minimum of 1 when any are enabled. Version match hosts are forked on the first match of a version,
 never at boot. The boot log prints one line, e.g.
 `[versions] enabled: act2autochess (第二期下半, default), act1autochess (第一期下半)`.
 
-**The service** (`server/versions.js` createVersionSets): at boot, each enabled non-default version's `cs` —
+**The service** (`server/versions.js` createVersionSets): at boot, each enabled version with a separate dataset gets a `cs` from
 `contentHashOf({ app, sim, data })` over the vanilla code (`app`, `sim`, the same served `/sim/` and `/shared/` files) and
-the sha256 of its directory's gameplay files (`server/plugins/identity.js` versionContentOf; the 16 tables, no art
-manifest; bytes only, no JSON parse) — and its `config.json` modes (the difficulties it offers: 第一期 and 第二期上半 have
-no 终极). A version whose directory is missing a file or unreadable is warned about and stays disabled. Its data
+the SHA-256 hashes of its gameplay files (`server/plugins/identity.js` versionContentOf). The server hashes those files
+as bytes and reads `config.json` to find the available modes. 第一期 and 第二期上半 have no 终极.
+A missing or unreadable required file leaves the version disabled and produces a warning. Its data
 (`loadData` of its directory, deep-frozen), its official-bounds snapshot (`shared/plugins/officialBounds.js`
 officialBoundsOf: its own maxima — the main process's cache keeps 第二期下半's) and its manifest load on first use. A
 load that fails at run time is logged once and remembered until the server restarts: the version is then unavailable
 (`available(id)` false — `room.create` / `room.proposeVersion` answer `VERSION_UNSUPPORTED`, later welcomes leave it out,
 and when it is the configured default, rooms created without a version and the settings outside a room use 第二期下半,
 else the first enabled version that loads, which the welcome marks the default), while `/healthz` `versions` still lists
-it under `enabled` and keeps the configured `default`. The default version is the vanilla content and the server's data.
+it under `enabled` and keeps the configured `default`. The root dataset for 第二期下半 supplies the main server's
+vanilla content.
 
 **HTTP** (`server/http/static.js`):
 

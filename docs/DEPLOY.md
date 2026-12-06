@@ -24,23 +24,19 @@
 
 ### 1.1 安装与首次启动
 
-1. 安装 Node.js 22 LTS 和 Git（在 PowerShell 或「终端」里；用下面的整合包时不需要 Git）：
-   ```powershell
-   winget install OpenJS.NodeJS.LTS
-   winget install Git.Git
-   ```
-   装完**关闭并重新打开**终端，`node -v` 应显示 v22 或更高（winget 的 LTS 目前是 v24.x，同样可用）。没有 winget 时从 <https://nodejs.org/zh-cn/download> 和 <https://git-scm.com/download/win> 下载安装。
-2. 下载，三选一。建议放在一个固定、短、**不在 OneDrive 同步范围内**的目录，例如 `C:\Stronghold-Protocol`：
-   - **完整包（推荐）**：在仓库的 [Releases](https://github.com/sganggs/Stronghold-Protocol/releases) 页面下载最新版本的 `Stronghold-Protocol-v<版本>.zip`（约 800 MB，解压后约 1.16 GB；已含运行依赖、前端库和全部素材，包括中文、日文、英文、韩文和本土语言的干员语音和官方 3D 棋盘、各战场官方场景、官方战斗特效等本地客户端素材），解压后把里面的 `Stronghold-Protocol` 文件夹放到上述位置。不需要 Git，首次启动也不用再下载素材。素材版权归上海鹰角网络 / Yostar，仅限非商业使用，见 [NOTICE.md](../NOTICE.md)。
-   - **精简包**：同一页面的 `Stronghold-Protocol-v<版本>-lite.zip`（约 25 MB）。代码、运行依赖和前端库与完整包相同，但不带素材：美术、Spine 模型、音频（含全部干员语音）、字体、表情和「玩法说明」教程图在首次启动时由 setup 从公开镜像下载（约 720 MB，显示进度，可中断续传；镜像设置见下面的「国内镜像下载」）。官方 3D 棋盘等本地客户端素材需要用本机客户端提取，或从同一版本的完整包复制（第 6 节）。适合下载大文件不方便、或想先下一个小包的情况；放置方式同完整包。
-   - **源码**：
-     ```powershell
-     git clone https://github.com/sganggs/Stronghold-Protocol.git C:\Stronghold-Protocol
-     ```
-3. 双击 `C:\Stronghold-Protocol\scripts\start-windows.bat`。首次会：安装依赖（`npm ci`；整合包已含，跳过）→ 复制前端库（整合包已含，跳过）→ 下载约 550 MB 素材（完整包已含，跳过；精简包和源码在这一步下载，显示进度，中断后再次启动会续传）→ 若检测到本机的明日方舟客户端，询问是否提取官方贴图（可跳过）→ 启动服务器并打开浏览器。
-4. 窗口里会打印朋友可用的地址，例如 `http://192.168.1.23:3000`。用另一台设备打开它确认能进入。关闭窗口即停止服务器。
+安装目录建议使用固定、简短的路径，例如 `C:\Stronghold-Protocol`，并避开 OneDrive 同步目录。以下方式任选一种。
 
-等价的手动命令：`npm ci`、`node tools/setup.mjs`、`npm start`。
+1. **Windows 启动器（推荐）**。从[本库发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)下载并解压 `StrongholdProtocolLauncher-*-win-x64.zip`，双击 EXE，在「新建实例」选择空目录并点击「下载并安装」。启动器会下载和验证所需分包，缺少 Node.js 时也会准备便携版本。选择开服方式后点击「启动服务器」。关闭启动器窗口会保留后台服务。 [Windows 启动器说明](../launcher/README.md)
+2. **手动组装分包**。安装 Node.js 22 或更高版本，从[同一发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)下载同版 `*-lite.zip`、`*-common-art.zip`、`*-local-art.zip` 和 `*-fx-art.zip`。将四个 ZIP 中的 `Stronghold-Protocol` 文件夹合并到同一安装目录。需要动态立绘时，再合并同版 `*-dynamic-art.zip`。双击实例内的 `scripts\start-windows.bat` 开服。
+3. **从源码运行**。安装 Node.js 22 或更高版本和 Git，再执行下面的命令。启动脚本会检查依赖和素材，缺失时会准备所需文件。下载中断后可再次运行以续传。
+
+   ```powershell
+   git clone https://github.com/zhewang448/Stronghold-Protocol.git C:\Stronghold-Protocol
+   cd C:\Stronghold-Protocol
+   .\scripts\start-windows.bat
+   ```
+
+脚本启动后，窗口会打印朋友可用的地址，例如 `http://192.168.1.23:3000`。从另一台设备打开该地址可以验证局域网连接。手动停服或更新见[本节更新说明](#15-更新)。素材版权与使用条件见 [NOTICE.md](../NOTICE.md)。
 
 **插件需要的官方数据表（0.3.1）：**完整包和精简包都不内置官方 excel 缓存。只有 Forge 导入要推导名单外官方干员，
 或 setup（包括启动、更新前的缺项检查）发现已安装插件引用这类干员时，才补齐
@@ -167,7 +163,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-service-windows.ps1 -Re
 
 #### 用整合包安装的：更新包
 
-0.2.1 起，Releases 里每个版本除了完整包和精简包，还有更新包 `Stronghold-Protocol-v<版本>-update.zip`：只含比说明中列出的旧版本改动过的文件（程序、数据、运行依赖，以及改动过的素材），通常只有几 MB。它用来升级用 0.2.0 及以后的完整包或精简包装好的文件夹（适用的版本写在 Releases 说明里）；全新安装、0.1.x 和 GitHub「Download ZIP」源码包请用完整包或精简包，`git clone` 的用上面的 `git pull`。
+更新包 `Stronghold-Protocol-v<版本>-update.zip` 包含相对于指定旧版变动的程序、数据、运行依赖和素材。动手前先核对目标发布的增量索引或说明，确认当前安装是支持的版本。全新安装或没有可用增量路径时，按[首次安装](#11-安装与首次启动)组装分包或使用启动器。通过 `git clone` 安装的实例使用上面的 `git pull` 流程。
 
 ```powershell
 cd C:\Stronghold-Protocol
@@ -386,7 +382,7 @@ volumes:
 
 ## 6. 本地客户端素材（可选）
 
-`public/assets/local/` 和 `data/local-assets.json` 是从本机安装的《明日方舟》客户端里提取的官方素材（`tools/local-extract`，DESIGN §13）：`node tools/setup.mjs` 检测到客户端时会询问是否提取，之后可以用 `node tools/setup.mjs --local` 重新提取，或用 `--game "<安装目录或 …/StreamingAssets/AB/Windows>"` 指定客户端目录（安装目录和「Arknights Game」都可以，成功后记住解析出的资源目录）。setup 从公开镜像下载的素材不包含这部分，所以在没有客户端的电脑上（例如 Linux 服务器）用源码或精简包部署时不会有它；Releases 的完整包里已经带上了。
+`public/assets/local/` 和 `data/local-assets.json` 来自《明日方舟》客户端（`tools/local-extract`，DESIGN §13）。`node tools/setup.mjs` 检测到客户端时会询问是否提取，之后可以用 `node tools/setup.mjs --local` 重新提取。用 `--game "<安装目录或 …/StreamingAssets/AB/Windows>"` 可指定客户端目录，成功后会记住解析出的资源目录。本库的 `local` 素材分包已提供这类资源。
 
 没有本地素材时游戏照常运行，只是下面几样换成替代样式：
 
@@ -401,7 +397,7 @@ volumes:
 
 表情（6 套 × 6 个）和「玩法说明」的 19 页教程图公开镜像也有：`node tools/setup.mjs` 会和其他素材一起下载（约 21 MB），不需要客户端；有本地素材时优先显示本地的。
 
-**没有客户端的服务器**想要上表中的官方素材：从**同一版本**的完整包（[Releases](https://github.com/sganggs/Stronghold-Protocol/releases)）里，把 `public/assets/local/` 文件夹和 `data/local-assets.json`（还有官方战斗特效的清单 `data/local-fx.json`）复制到服务器项目目录下的相同位置。服务器每次请求都会重新读取这两处，不必重启，玩家刷新页面即可。一定要用与服务器代码相同版本的完整包：各版本提取的内容和清单可能不同（例如灼热 / 炽焰源石虫的模型是 0.1.0 之后才加入的，召唤物模型是 0.2.0 加入的），混用其他版本的文件会缺图或用错图。复制后 `node tools/doctor.mjs` 会显示本地素材的条目数和「3D 棋盘可用」。分组或官方特效清单和这一版对不上时，它会提示已有多少、这一版期望多少。
+**没有客户端的服务器**可从[本库发布页](https://github.com/zhewang448/Stronghold-Protocol/releases)取与服务器代码同版的 `*-local-art.zip` 和 `*-fx-art.zip`，将其中的素材和清单按原路径合并到实例目录。前者包含 `data/local-assets.json`，后者包含 `data/local-fx.json`。停服合并后重新开服并刷新页面。运行 `node tools/doctor.mjs` 可检查本地素材分组、条目数和 3D 棋盘可用性。
 
 **分组对不上这一版提取器的**：`node tools/setup.mjs` 对照当前提取器会写出的分组（`tools/local-extract/extract.py --print-jobs` 里的 `expectedGroups`，不需要客户端）。少了分组，或清单写的条目数和分组里列出的不一致，会提示已有多少个分组、多少项，这一版期望多少个分组（`expectedGroups` 在本库是 85 个，包含独立的 `ui/ep` 分组；字体 `fonts` 和商店图标 `item` 是可选分组，和 `ui/cursor` 一样全量提取会尝试，缺客户端字体或没有匹配到图标时不写这一组，不算提取不完整，`--print-jobs` 也把 `fonts` 标为 `optional`）。缺的不是战场场景时，请用 `node tools/setup.mjs --local` 重新提取。缺的分组如果全是 `scene/`（某个战场，或共用贴图 `scene/tex`），有客户端时改为 `node tools/setup.mjs --scenes`，没有客户端时改为从同一版本的完整包复制 `public/assets/local` 和 `data/local-assets.json`：`--local` 不会下载战场场景。召唤物模型是 0.2.0 新增的提取项（`spine/token/<id>`）；只想补这一项也可以在提取用的 Python 环境里运行 `tools/local-extract/extract.py --only spine/token`（新文件写入 `public/assets/local/spine/token/`，清单里其他条目保持不变）。官方特效清单 `data/local-fx.json` 是另一步，用项目里的 `.venv-extract/bin/python`（Windows 是 `.venv-extract\Scripts\python.exe`）运行 `tools/local-extract/extract.py --only fx --fx-set used`：没有它只记一行「未提取」，不把本地美术算成失败；有了但分组、条目数或版本不对会单独警告。
 
@@ -570,7 +566,7 @@ Node 22 的 `--permission` **不限制网络**（TCP/UDP/DNS/监听均可能可�
 启动脚本支持直接指定启用版本与默认选中项，无需先修改终端环境变量：
 
 ```powershell
-# 默认开放四版，默认选第二期下半
+# 默认开放六版，大厅预选第三期下半
 node scripts/launch.mjs --port 3001 --host 127.0.0.1 --no-open
 # 仅开放第二期下半与第一期下半，默认选第一期下半
 node scripts/launch.mjs --port 3001 --host 127.0.0.1 --versions act2autochess,act1autochess --version-default act1autochess --no-open

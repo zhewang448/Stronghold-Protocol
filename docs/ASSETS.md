@@ -1043,6 +1043,18 @@ A browser without Web Locks (`navigator.locks`) keeps the previous sequential be
 
 On `http://` to a LAN IP, `isSecureContext` is false. The import controls explain why and do not throw. Download still works over plain HTTP. The download queue does not request a URL already present in the import cache. Closing the import dialog cancels an in-progress import; closing the download dialog pauses the download. Clear deletes only this cache. `navigator.storage.estimate()` is the whole origin, and `navigator.storage.persist()` is a request the browser may refuse. The dialog asks once, as an import ends; 设置 → 素材存储 (`public/js/ui/settings.js` StorageSection, 0.3.1) shows the current answer (`navigator.storage.persisted()`) and asks again on demand. A changed file gets a new hash, so its imported copy is never served again, but it stays in the cache until 设置 → 素材存储 → 清理旧版本素材 (0.3.1; `public/js/assetPack.js` pruneImportedAssets) deletes every entry a fresh import from the current manifests would not store — the same three manifests an import reads, a plan file's alternative hashes and the /media alias included; a manifest it cannot read deletes nothing — or 清除已导入的素材 deletes them all. The index is rewritten to what remains.
 
+## Client resource completeness API
+
+Import `checkResources` from `/js/resourceCheck.js` on the game site. It reads the served manifests at
+`/data/assets.json`, `/data/local-assets.json` and `/data/local-fx.json`. Asset checks use the browser's
+imported-asset cache, preload caches and cache-only HTTP requests. Only manifest requests can use the network.
+
+A browser is ready when it has every listed non-voice resource and at least one complete listed dub for each
+voiced operator. The report includes `complete`, counts and missing entries under `nonVoice` and `voices`,
+the complete languages for each operator, and `unverified` URLs. A custom local store can supply
+`hasResource(url, aliases)` and return `true`, `false` or `null` for present, absent or unverifiable resources.
+Use `signal` to cancel and `onProgress` to display progress. The promise rejects on cancellation or a manifest error.
+
 ## Verification
 
 `node --test test/assets.test.js` covers the pure helpers: the resolver, the atlas normalizer, the format sniffers, WOFF2, audio banks, the plan id sets, the downloader against a fake network, and the self-heal of corrupt skeletons.

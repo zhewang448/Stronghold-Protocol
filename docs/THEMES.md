@@ -262,9 +262,12 @@ A fetch that fails does show that notice.
 | `ac_n_iron` | 乌萨斯齐心团 | unfolded `group_bg/char` portrait, file `sprites/char_2.webp` (127×157). `sprites/char.webp` is a different texture that shares the name |
 | `ac_s_closur` | “全能的”可露希尔 | UI Spine `ac_s_closur_spine`. A voice line plays the `skinVoiceAnimDict` clip, then idle. The board trap `trap_2000_acclsr` is not this portrait: it is the TV on the board ([below](#the-board-trap-棋盘装置-37456)); 效果预览 draws its picture `sprites/special_desc_trap.webp` |
 
-### 可露希尔 is imported, not built in (§37.232)
+### Installing the 可露希尔 theme (§37.232)
 
-The maintainer's decision of 2026-11-15 (「可露希尔主题可以支持单独导入吗，不想直接内置」): the full, update and asset zips leave out `themes/ac_s_closur` and its sprites in `ui/outer` (the skin preview, its background, the card thumbnail and nine stickers, which the client never draws), with their entries in the shipped `data/local-assets.json` (`tools/package.mjs` `HELD_THEME_GROUPS` / `HELD_THEME_ENTRIES`). A server of the packages therefore lists no 可露希尔 card. `node tools/package.mjs --theme-packs` writes the extracted group as `Stronghold-Protocol-v<version>-theme-ac_s_closur.zip` (every file the importer keeps — the Japanese dub under `voice/jp/` included —, `layout.json` left out, and a Chinese / English `README.txt`); the maintainer offers it for download beside the asset pack, not as a release asset. A server that extracted the group from its own client still serves it as before.
+This fork's packaging keeps installed official theme groups in the asset inventory. The `v0.4.2-extended.2`
+local asset split includes the then-installed 可露希尔 theme. `node tools/package.mjs --theme-packs` can also
+export the extracted group as `Stronghold-Protocol-v<version>-theme-ac_s_closur.zip`, with its Japanese dub and
+a bilingual README. The browser can import this pack on a server where the official theme is absent.
 
 The shop-documents job is opt-in (§37.240): a plain extraction writes no theme group at all — the theme pack comes from `--only theme`, which writes it alone (`theme.json`, `layout.json`, sprites, voice, spine, `prefabs.json`), and the shop documents from `--only shopdocs`, which adds `card.json` / `shop.json` with its warn-only enrichment (`tools/local-extract/SHOPDOCS.md` is the producer's provenance). Each run registers its own output, so `--only theme` leaves `card.json` / `shop.json` out of the group even when the files are on disk; a group without them gets the DOM shop. A maintainer building the 可露希尔 pack — or a server that extracted the group itself — runs `tools/local-extract/extract.py --only shopdocs` (with `--themes` pointing at the client's AssetBundle roots and `--game` at the install, which the enrichment reads for `Arknights_Data`; without it the enrichment only warns and the base documents stay) into the local extraction (`--out public/assets/local --manifest data/local-assets.json`) **before** `node tools/package.mjs --theme-packs`, because the pack copies the files the manifest lists under that group. A pack whose group lacks the two documents keeps the DOM shop: run the job, rebuild the zip and import it again — the same `id` replaces the stored pack — or delete it and import the new zip. `--theme-packs` checks this before it writes anything: a held group without `prefabs.json` / `card.json` / `shop.json` is a plan problem and no zip is built (§37.367).
 
@@ -283,9 +286,15 @@ on. Only “全能的”可露希尔 has one: `trap_2000_acclsr`, a small TV (`r
   `trap/trap.json` (format `sp-board-trap` 1: the prefab, its meshes and textures, the two facing groups with their
   Animator node and clip indices, the AnimatorController's first layer as `machine`), `trap/prefabs/`, `trap/mesh/`,
   `trap/tex/` (FX format, [design/vfx-format.md](design/vfx-format.md)). A plain `--only theme` run does not (its CAB index
-  does not reach the hot-update model bundle). The files belong to the theme: never in the shared fx store, the repository
-  or the full / update / asset zips (`HELD_THEME_GROUPS`); `--theme-packs` carries them, and an imported official pack keeps
-  them like its other json / webp files.
+  does not reach the hot-update model bundle). The local theme group carries the files, and `--theme-packs` includes
+  them when they are registered in the extraction manifest.
+- **Installing on this fork.** The `v0.4.2-extended.2` local asset split includes the official theme without its TV
+  files. If the server already offers this theme, the host can re-extract it with `--only shopdocs/ac_s_closur`
+  from client bundles containing the TV model, using the [shopdocs extraction setup](../tools/local-extract/SHOPDOCS.md#run).
+  Use the server's `public/assets/local` and `data/local-assets.json` as the output and manifest. Confirm that
+  `themes/ac_s_closur` lists `trap/trap.json`, then restart the server and refresh the browser. If the server does
+  not offer this theme, the player can import an official pack that includes the TV files. The browser refuses
+  the import when a server already serves the same official theme.
 - **Where.** On the player's own board: the platform left of the field, in the second road row (row 11 of the composed
   stage), two tiles left of the field's end — the owner's screenshots of two 规程 maps, 2026-12-04. On a 规程 arena only the
   player block (`sub_01`) has it [ASSUMED]; a boss field, the 联防 board and the pens do not. The `left` facing group (the

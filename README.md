@@ -1,6 +1,6 @@
 # 卫戍协议：盟约 · Stronghold Protocol: Alliance
 
-![扩展源码版本](https://img.shields.io/badge/version-0.4.2--extended.1-blue)
+![扩展源码版本](https://img.shields.io/badge/version-0.4.2--extended.2-blue)
 ![基础游戏版本](https://img.shields.io/badge/version-0.4.2-2ea44f)
 ![许可](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
@@ -17,7 +17,7 @@ A non-commercial fan remake of the Arknights mode *Stronghold Protocol: Alliance
 
 [本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/) · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [特色图鉴](docs/FORK-FEATURES.md) · [本库特色详解](#本库特色详解) · [和朋友一起玩](#和朋友一起玩) · [更新记录](docs/LOCAL-CHANGELOG.md) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
 
-> 最近发布的扩展版为 **`v0.4.2-extended.2`**，跟进上游第 97–101 轮与发版前改动，修复联防投票、队友速查和首领战判胜。 [下载](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [发布说明](docs/RELEASE-V0.4.2-EXTENDED.2.md)
+> 当前源码对应扩展版 **`v0.4.2-extended.2`**，跟进上游第 97–101 轮与发版前改动，修复联防投票、队友速查和首领战判胜。 [下载](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [发布说明](docs/RELEASE-V0.4.2-EXTENDED.2.md)
 >
 > 非官方、非商业同人项目，与《明日方舟》官方无隶属或授权关系。游戏素材与数据的权利归原权利人；代码、素材及截图的许可边界见 [NOTICE.md](NOTICE.md)。
 
@@ -64,7 +64,7 @@ Windows 服主从 Release 下载 `StrongholdProtocolLauncher-*-win-x64.zip`，�
 
 ### 下载整合包
 
-**基础安装由 Lite 程序包和 common、local、fx 三组素材分包组成。** 推荐用启动器自动组装。手动安装时合并同版四个基础 ZIP 的同名文件夹，动态立绘按需合并 dynamic ZIP。第三期下半的 37 条新增音频需随素材分包或增量包获取，单独使用 Lite 并通过公开源下载素材可能仍缺音频。 [本库 Releases](https://github.com/zhewang448/Stronghold-Protocol/releases)
+**基础安装由 Lite 程序包和 common、local、fx 三组素材分包组成。** 推荐用启动器自动组装。手动安装时合并同版四个基础 ZIP 的同名文件夹，动态立绘按需合并 dynamic ZIP。第三期下半的 37 条新增音频随同版素材分包提供，单独使用 Lite 并通过公开源下载素材可能仍缺音频。 [本库 Releases](https://github.com/zhewang448/Stronghold-Protocol/releases)
 
 | 附件 | 适合的情况 |
 | --- | --- |
@@ -83,7 +83,7 @@ Windows 服主从 Release 下载 `StrongholdProtocolLauncher-*-win-x64.zip`，�
 
 ### 升级
 
-已有实例优先通过游戏控制台检查更新。若旧版控制台不支持更新，可用启动器在新目录安装本版，或停服后手动解压到新目录，再迁移旧目录 `logs/` 中需要的记录和设置。手动安装前请先结束活动对局。恢复文件绑定版本及规则指纹，升级后不保证可恢复，建议打完再升级。从 0.2.6 升级到 0.3.0 时需要补齐新增官方特效、语音与海报素材；完整包已包含，轻量包 / 源码安装后重新运行 `npm run setup`。详见[部署说明](docs/DEPLOY.md#本库拓展版控制台下载并安装)。
+已有实例优先通过游戏控制台检查更新。若旧版控制台不支持更新，可用启动器在新目录安装本版，或停服后手动解压到新目录，再迁移旧目录 `logs/` 中需要的记录和设置。手动安装前请先结束活动对局。恢复文件绑定版本及规则指纹，升级后不保证可恢复，建议打完再升级。从 0.2.6 升级到 0.3.0 时需要补齐新增官方特效、语音与海报素材；完整包已包含，轻量包 / 源码安装后重新运行 `npm run setup`。详见[部署说明](docs/DEPLOY.md#本库控制台的增量链与素材分包)。
 
 ### 从源码运行
 
@@ -356,7 +356,7 @@ HTTPS / localhost 使用浏览器资源缓存，普通局域网 HTTP 保留预�
 
 ![更新备份管理：占用、保留数量和受保护的恢复点](docs/img/features/update-backups.webp)
 
-对局恢复、程序更新备份与玩家个人数据备份是三种不同用途：**跨版本升级不保证续局，程序恢复点也不是整机或用户数据快照。** 只读更新验证失败可以恢复原程序；正式服务启动失败可能已写入运行期数据，因此会给出停服后的恢复说明。完整流程见[部署说明](docs/DEPLOY.md#本库拓展版控制台下载并安装)与[开服脚本](scripts/README.md)。
+对局恢复、程序更新备份与玩家个人数据备份是三种不同用途：**跨版本升级不保证续局，程序恢复点也不是整机或用户数据快照。** 只读更新验证失败可以恢复原程序；正式服务启动失败可能已写入运行期数据，因此会给出停服后的恢复说明。完整流程见[部署说明](docs/DEPLOY.md#本库控制台的增量链与素材分包)与[开服脚本](scripts/README.md)。
 
 ## 操作
 

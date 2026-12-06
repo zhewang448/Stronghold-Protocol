@@ -2,7 +2,7 @@
 
 整理日期：2026-10-29。本文记录待评估的功能、建议实施顺序和验收条件，不代表功能已经实现或规则已经确定。
 
-实施状态：第 1–4 项已在本分支实现并进入验证；第 5 项仍为计划。当前实现细节及取舍见 [对局规则](design/match.md)、[网络规则](design/network.md)、[界面规则](design/client.md) 和 [扩展历史](history/0.3.3.md#stardust-同源功能适配未发布)。
+实施状态：第 1–4 项已在本分支实现并进入验证；第 5 项仍为计划。当前实现细节及取舍见 [对局规则](design/match.md)、[网络规则](design/network.md)、[界面规则](design/client.md) 和 [扩展历史](history/0.3.3.md#stardust-同源功能适配v033-extended7)。
 
 参考项目为 [Stardust-minus/Stronghold-Protocol](https://github.com/Stardust-minus/Stronghold-Protocol/tree/3dbdbc25c9cf372b31d95e48546e23ad907e8ebb)，其参考快照基于上游 0.3.1；本库基于上游 0.3.3，并有自己的多人扩容、房间规则、个人预设和回档机制。实施时应以本库当时的代码为准，选择性适配，并在相关文档记录来源和许可。
 

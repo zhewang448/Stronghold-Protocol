@@ -231,11 +231,12 @@ for byte what they were; everything below appears only in a room whose host swit
 
 ### 8.5 Official version messages (M1, §35.23)
 
-A server offers the official versions its owner enables (docs/DATA.md "Serving the versions (M1)"). This extension enables
-all five registered versions by default and lists them in `welcome.versions`; 第二期下半 / `act2autochess` stays the default selection. `SP_VERSIONS=act2autochess` narrows a deployment to the default version alone (§36.4).
-`welcome.versions` is omitted only when the live list is exactly that one version (`SP_VERSIONS=act2autochess`). A room
-plays one version; `act2autochess` is a code constant: a message or a record without a version means it, whatever the
-server's default.
+A server offers the official versions its owner enables (docs/DATA.md "Serving the versions (M1)"). With the default
+configuration, `welcome.versions` lists all six registered versions and marks 第三期下半
+(`act3autochess@V3_1_1`) as the server default. `SP_VERSIONS=act2autochess` narrows the deployment to 第二期下半 (§36.4).
+`welcome.versions` is omitted only when the live list is exactly that one version (`SP_VERSIONS=act2autochess`).
+A room plays one version. An omitted version field in room state or an old record means `act2autochess`.
+A create request without a version uses the server's current default.
 
 - S→C `welcome.versions?` = `[{ id, cs, family, label, roomModes, default?: true }]` in registry order (`label`: the
   registry msgid; `default` on the server's default only) — present only when more than one version is enabled or the only

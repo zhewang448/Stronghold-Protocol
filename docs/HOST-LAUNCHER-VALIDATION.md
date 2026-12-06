@@ -1,7 +1,7 @@
 # Windows 服主启动器验收记录
 
 日期：2026-10-22。对应当前源码新增的 Windows EXE，**不是已发布版本的验收声明**。
-使用与构建见 [启动器说明](../launcher/README.md)，开服步骤见 [部署指南](DEPLOY.md#windows-服主-exe)。
+使用与构建见 [启动器说明](../launcher/README.md)，开服步骤见 [部署指南](DEPLOY.md#11-安装与首次启动)。
 
 ## 制品与范围
 

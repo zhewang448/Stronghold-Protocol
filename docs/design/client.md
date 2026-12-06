@@ -164,6 +164,12 @@ owner's choice too, through `cardModelFromSlot`'s `ownerSkin` resolver (§37.240
 stand-in / DIY resolution remain in force. [ASSUMED] E2 picture and illustration fields count too; metadata alone
 does not. Official field separation and the exact fallback / live-update contract: [SKINS.md](../SKINS.md).
 
+### Complete equipment HUD
+
+`UnitView.setItems` in `public/js/render/units.js` draws every equipped item, including zero-slot equipment.
+It balances the icons across rows of at most three. Rows are centered independently and grow upward from a fixed
+bottom edge. Equipment progress text clears the lowest row. The layout is a rendering convention [ASSUMED].
+
 ### Official battle effects (官方特效; render/vfx, 0.3.0)
 
 Local account avatars (#21) use an explicit 1:1 crop before saving: drag or arrow keys move the image, a slider zooms,
