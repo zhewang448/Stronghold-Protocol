@@ -790,7 +790,7 @@ The trophies icon uses the existing asset manifest. Compaction and export/import
 
 A strategy earns its corner badge after 3 successful defenses (`bands.victorCount`; [research 01](../research/01-core-rules.md)).
 The stats page, the lobby's achievement dialog and the strategy draft's wall (`screens/bandDraft.js` draftRecords) all read
-`strategyBadgeIds`, so the three never disagree.
+`strategyBadgeIds`, aggregating historical clears across seasons by strategy portrait. Filtered statistics remain scoped to the selected version; earned strategy badges follow the non-official match filter instead.
 
 [ASSUMED] Alliance usage means active in the local player's final settlement: once per match, independent of layers;
 inactive bonds retaining layers, teammates and partial quit snapshots do not count. The 0.3.0 storage version (v2, the

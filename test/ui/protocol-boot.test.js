@@ -146,12 +146,23 @@ test('the stylesheet: every keyframe it uses is defined, reduced motion stops it
   for (const page of ['public/index.html', 'public/dev/game-mock.html']) assert.match(read(page), /href="\/css\/screens\/protocol-boot\.css"/, page);
 });
 
-test('规程 loading covers the viewport on any aspect; the art keeps its ratio (#1028)', () => {
+test('规程 loading covers the viewport on any aspect; the art is shown at 16:9, covering it (#1028, #1050)', () => {
   const css = read('public/css/screens/protocol-boot.css');
   assert.match(css, /\.rload \{[^}]*background: #050505/);
   assert.match(css, /\.pboot--reg\.is-loading \.rload \{ position: fixed; inset: 0; z-index: 2; \}/);
-  assert.match(css, /\.rload__art \{[^}]*width: 100%; height: 100%;[^}]*object-fit: contain; object-position: center/);
-  assert.match(css, /\.rload__art \{[^}]*max-width: none; max-height: none/);
+  // the 1024² texture is official 16:9 art squashed to a power of two: stretched back, never shown square (#1050);
+  // viewport units (the layer is fixed to the viewport), no container units (Safari 15 / Firefox ESR)
+  const art = css.match(/\.rload__art \{([^}]*)\}/)?.[1] || '';
+  const w = art.match(/width: max\(100vw, ([\d.]+)vh\)/);
+  const h = art.match(/height: max\(100vh, ([\d.]+)vw\)/);
+  assert.ok(w && h, art);
+  assert.ok(Math.abs(Number(w[1]) / 100 - 16 / 9) < 1e-4 && Math.abs(Number(h[1]) / 100 - 9 / 16) < 1e-4, `${w[1]} ${h[1]}`);
+  assert.doesNotMatch(art, /cq[whib]|cqmin|cqmax/);
+  assert.match(art, /object-fit: fill/);
+  assert.match(art, /left: 50%; top: 50%;/);
+  assert.match(art, /transform: translate\(-50%, -50%\)/);
+  assert.match(art, /max-width: none; max-height: none/);
+  assert.doesNotMatch(art, /object-fit: (contain|cover)/);
   assert.match(css, /\.rload__text \{[^}]*left: 50%; top: 50%; transform: translate\(-50%, -50%\)/);
   assert.doesNotMatch(css, /!important/);
   assert.doesNotMatch(css, /:has\(/);

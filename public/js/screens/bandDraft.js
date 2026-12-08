@@ -44,7 +44,7 @@ import { modeOffBonds, bandOffBonds, bandOffLine } from '../ui/gameLogic.js';
 import { useRise } from '../ui/transitions.js';
 import { t, tParts, tName, N_ } from '../../../shared/i18n.js';
 import { RANDOM_BAND_ID } from '../../../shared/constants.js';
-import { peekStatsRecords, strategyBadgeIds, selfRowOf, aggregateStats } from '../ui/stats.js';
+import { achievementRecords, peekStatsRecords, strategyBadgeIds, strategyIdentity, selfRowOf, aggregateStats } from '../ui/stats.js';
 import { useCustomIllust } from '../ui/customIllust.js';
 import { CardArtImage } from '../ui/cardArt.js';
 
@@ -79,9 +79,15 @@ const NO_RECORDS = Object.freeze({ won: {}, badges: new Set(), trophies: 0 });
 /** Local strategy progress; test matches, training and inherited AI seats never earn personal badges. */
 export function draftRecords(records, bands) {
   const valid = (Array.isArray(records) ? records : []).filter(rec => rec && rec.end !== 'quit' && rec.test !== true && rec.difficulty !== 'TRAINING' && rec.modeId !== 'mode_training_1' && !Number.isInteger(selfRowOf(rec)?.aiTakeoverRound));
-  const won = {};
-  for (const rec of valid) { const self = selfRowOf(rec); if (self?.bandId && self.victory) won[self.bandId] = (won[self.bandId] || 0) + 1; }
-  return { won, badges: new Set(strategyBadgeIds(valid, bands)), trophies: aggregateStats(valid).trophies };
+  const byIdentity = new Map();
+  for (const rec of valid) {
+    const self = selfRowOf(rec);
+    if (!self?.bandId || !self.victory) continue;
+    const key = strategyIdentity(self.bandId);
+    byIdentity.set(key, (byIdentity.get(key) || 0) + 1);
+  }
+  const won = Object.fromEntries(Object.values(bands || {}).map(b => [b.bandId, byIdentity.get(strategyIdentity(b.bandId)) || 0]).filter(([, n]) => n > 0));
+  return { won, badges: new Set(strategyBadgeIds(achievementRecords(valid), bands)), trophies: aggregateStats(valid).trophies };
 }
 
 /** 本局禁用 on a strategy card whose bonds `names` the mode switches off (bandOffBonds); nothing otherwise. */

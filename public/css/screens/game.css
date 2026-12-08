@@ -1833,7 +1833,7 @@
 @keyframes team-fly-reveal { from { clip-path: inset(0 100% 0 0); transform: translateX(-8px); opacity: 0; } to { clip-path: inset(0); transform: translateX(0); opacity: 1; } }
 @keyframes team-fly-hide { from { clip-path: inset(0); transform: translateX(0); opacity: 1; } to { clip-path: inset(0 100% 0 0); transform: translateX(-4px); opacity: 0; } }
 .team__fly-scroll { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
-.team__fly-row { --fly-cell: max(28px, var(--fly-square)); display: grid; grid-template-columns: minmax(0, .63fr) minmax(0, 1fr) var(--fly-cell); align-items: center; column-gap: 4px; flex: none; min-width: 0; }
+.team__fly-row { --fly-cell: max(28px, var(--fly-square)); display: grid; grid-template-columns: minmax(0, var(--fly-bonds, .63fr)) minmax(0, 1fr) var(--fly-cell); align-items: center; column-gap: 4px; flex: none; min-width: 0; }
 .team__fly-cell { display: flex; align-items: center; box-sizing: border-box; min-width: 0; height: var(--fly-cell); padding: 0 4px;
   background: rgba(255, 255, 255, .075); border-radius: 3px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x;
   scrollbar-width: none; cursor: grab; }

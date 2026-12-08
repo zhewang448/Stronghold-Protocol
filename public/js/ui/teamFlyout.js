@@ -175,6 +175,33 @@ export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, vi
     return () => { cancelAnimationFrame(frame); resize.disconnect(); list.removeEventListener('scroll', sync); window.removeEventListener('resize', schedule); };
   }, [open, ids, panelRef]);
   useEffect(() => {
+    const window = scroll.current?.parentElement;
+    if (!open || !window) return;
+    const tracks = [...window.querySelectorAll('.team__fly-track')];
+    const padding = node => {
+      const style = getComputedStyle(node);
+      return parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    };
+    const measure = () => {
+      const rows = [...window.querySelectorAll('.team__fly-row')];
+      const contentWidth = selector => Math.max(0, ...tracks.filter(track => track.parentElement.matches(selector))
+        .map(track => track.getBoundingClientRect().width + padding(track.parentElement)));
+      const bonds = contentWidth('.team__fly-bonds');
+      const ops = contentWidth('.team__fly-ops');
+      for (const row of rows) {
+        const square = row.querySelector('.team__fly-band').getBoundingClientRect().width;
+        const available = Math.max(0, row.clientWidth - square - 2 * parseFloat(getComputedStyle(row).columnGap));
+        const opMinimum = Math.min(ops, available / 2);
+        row.style.setProperty('--fly-bonds', `${Math.min(Math.max(bonds, available / 2), available - opMinimum)}px`);
+      }
+    };
+    const resize = new ResizeObserver(measure);
+    resize.observe(window);
+    for (const track of tracks) resize.observe(track);
+    measure();
+    return () => resize.disconnect();
+  }, [open, layout, players]);
+  useEffect(() => {
     if (!open || !scroll.current) return;
     scroll.current.scrollTop = panelRef.current?.querySelector('.team__list')?.scrollTop || 0;
   }, [open, layout, panelRef]);

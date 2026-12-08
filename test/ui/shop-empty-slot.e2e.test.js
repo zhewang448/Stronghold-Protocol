@@ -43,7 +43,7 @@ describe('the empty slot of the shop bar', { skip: !ENABLED && 'set SP_E2E=1 (an
     const problems = [];
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-    await page.goto(`${base}/dev/game-mock.html?phase=PREP&render=fallback`, { waitUntil: 'networkidle0', timeout: 60000 });
+    await page.goto(`${base}/dev/game-mock.html?phase=PREP&render=fallback`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForSelector('.shopbar__cards .scard', { timeout: 15000 });
     await sleep(400);
     const before = await cards(page);
@@ -90,7 +90,7 @@ describe('the empty slot of the shop bar', { skip: !ENABLED && 'set SP_E2E=1 (an
     const problems = [];
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-    await page.goto(`${base}/dev/game-mock.html?phase=PREP&render=fallback`, { waitUntil: 'networkidle0', timeout: 60000 });
+    await page.goto(`${base}/dev/game-mock.html?phase=PREP&render=fallback`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForSelector('.shopbar__cards .scard', { timeout: 15000 });
     // level 3 with its four operator slots, funds for the upgrade (the mock answers like the server: level 4 has five)
     await page.evaluate(() => globalThis.__MOCK__.mutate((S) => {
@@ -114,5 +114,59 @@ describe('the empty slot of the shop bar', { skip: !ENABLED && 'set SP_E2E=1 (an
     assert.ok(after.slice(0, 4).every((c) => !/已招募/.test(c.text)));
     assert.deepEqual(problems, []);
     await page.close();
+  });
+
+  test('the regulation shop keeps upstream-sized cards and readable stock on short landscape screens (#30)', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.setViewport({ width: 800, height: 360, isMobile: true, hasTouch: true });
+      await page.goto(`${base}/dev/game-mock.html?shot=1&phase=PREP&render=fallback&version=regulation`, { waitUntil: 'domcontentloaded' });
+      const card = '.shopbar--reg .shopbar__cards .scard:not(.scard--sold)';
+      await page.waitForSelector(card);
+      const showStock = show => page.evaluate(show => globalThis.__MOCK__.mutate(state => {
+        const shop = state.priv.shop;
+        const operators = shop.slots.filter(slot => slot?.kind === 'chess' && !slot.sold).slice(0, 3);
+        shop.slots = [...operators.map(slot => ({ ...slot, remaining: show ? 12 : undefined })), shop.slots.find(slot => slot?.kind === 'item')];
+      }), show);
+      const sizes = () => page.evaluate(async card => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const size = selector => {
+          const { width, height } = document.querySelector(selector).getBoundingClientRect();
+          return [Math.round(width), Math.round(height)];
+        };
+        return {
+          card: size(card),
+          level: size('.shopbar--reg .lvcard'),
+          levelPrice: size('.shopbar--reg .lvcard__price'),
+          refresh: size('.shopbar--reg .toolbtn--amber'),
+          freeze: size('.shopbar--reg .toolbtn--ice'),
+          ready: size('.readybtn'),
+          tile: size('.ff-tile'),
+          viewportScale: visualViewport.scale,
+        };
+      }, card);
+
+      await showStock(false);
+      await page.waitForFunction(() => document.querySelectorAll('.shopbar__cards .scard').length === 3 && !document.querySelector('.scard__stock'));
+      const baseline = await sizes();
+      // Upstream renders three 1.55rem-wide cards at about 71 CSS px after fitting at this viewport.
+      assert.ok(baseline.card[0] >= 68 && baseline.card[0] <= 74, `card width: ${baseline.card[0]}`);
+      await showStock(true);
+      await page.waitForSelector('.scard__stock');
+      assert.deepEqual(await sizes(), baseline);
+      assert.ok(await page.$eval('.scard__stock', stock => {
+        const label = stock.querySelector('.scard__stock-label');
+        const bottom = stock.getBoundingClientRect().bottom;
+        return bottom <= innerHeight && bottom >= innerHeight - 10 && label.scrollWidth <= label.clientWidth;
+      }), 'the compact stock label fits at the bottom of the viewport');
+
+      await page.$eval('.funds__collapse', button => button.click());
+      await page.waitForSelector('.shopbar-tab__btn');
+      await page.$eval('.shopbar-tab__btn', button => button.click());
+      await page.waitForSelector('.scard__stock');
+      assert.deepEqual((await sizes()).card, baseline.card);
+    } finally {
+      await page.close();
+    }
   });
 });

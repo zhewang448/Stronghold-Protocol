@@ -7,6 +7,7 @@
 // Stage B maps those to the product's actions.* intents.
 
 import { data as productData } from '../../data.js';
+import { recordError } from '../../diag.js';
 import { settingsStore } from '../settings.js';
 import { themePack, themesReady } from '../../uiTheme.js';
 // Namespace import: `uninstallThemeFontFaces` is an optional export (a missing one must not break this module),
@@ -545,6 +546,9 @@ export async function createShopHost(opts = {}) {
     statusEnabled: options.status !== false,
     particleComponents: null,
     options: { ...shopSceneOptions(options), externalBackdrop: options.externalBackdrop || [] },
+    // every shop error also goes to the 问题反馈 log: a copied report then names the pictures that did not load
+    // (round 103: a player's 可露希尔 shop without portraits / profession marks, nothing in the report to say why)
+    onError: (message) => recordError('shop', message),
   });
   let priv = opts.priv || {};
   let view = { state: 'unfold', ...(opts.view || {}) };
@@ -990,7 +994,7 @@ export async function createShopHost(opts = {}) {
       // falls back by itself on this path.
       const message = String((err && err.message) || err);
       errors.push(message);
-      if (scene.errors) scene.errors.push(message);
+      if (scene.noteError) scene.noteError(message);
       throw err;
     }
     return model;
@@ -1030,7 +1034,7 @@ export async function createShopHost(opts = {}) {
     contextLost = true;
     fatalError = new Error('shop canvas: WebGL context lost');
     errors.push(fatalError.message);
-    if (scene.errors) scene.errors.push(fatalError.message);
+    if (scene.noteError) scene.noteError(fatalError.message);
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (callbacks.onFail) callbacks.onFail(fatalError);
@@ -1046,7 +1050,7 @@ export async function createShopHost(opts = {}) {
     const message = String((err && err.message) || err);
     fatalError = err instanceof Error ? err : new Error(message);
     errors.push(message);
-    if (scene.errors) scene.errors.push(message);
+    if (scene.noteError) scene.noteError(message);
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (callbacks.onFail) callbacks.onFail(fatalError);

@@ -170,3 +170,19 @@ The six corpora live under `<versionSlug>/`; root JSON files remain the default.
 | 第三期下半 | roster | 固定阵容中的技能、模组、失重、位移与相关结算 | `roster-001`, `roster-002`, `roster-003`, `roster-004`, `roster-010`, `roster-016`, `roster-018`, `roster-019`, `roster-020`, `roster-021`, `roster-024`, `roster-026`, `roster-027`, `roster-028`, `roster-030`, `roster-033`, `roster-034`, `roster-036`, `roster-039`, `roster-041`, `roster-044`, `roster-046`, `roster-048`, `roster-050`, `roster-051`, `roster-052`, `roster-054`, `roster-057`, `roster-058` |
 | 第三期下半 | standins | 补位阵容中的技能、模组与战斗结算 | `standin-10`, `standin-11` |
 | 第二期下半 | diy | 自选干员的技能及放逐结算 | `diy-135`, `diy-136` |
+
+## 本库第 103 轮 golden 变化
+
+固定种子重新计算。第二期上半的整局变化涉及纯计数盟约筛选。第三期的变化涉及乌萨斯、涡轮手套、附伤分类及经营规则。下面按文件列出发生变化的场景。
+
+- `act2autochess-v2_1/matches.json`（2）：`solo-NORMAL-2`、`solo-HARD-9-boosted`
+- `act3autochess-v3_1/bonds.json`（2）：`bond-preciShip-low`、`bond-ursusShip-low`
+- `act3autochess-v3_1/fields.json`（15）：`boss-boss_1-pair`、`boss-boss_1-solo`、`boss-boss_2-pair`、`boss-boss_2-solo`、`boss-boss_3-pair`、`boss-boss_4-pair`、`boss-boss_7-pair`、`hidden-boss_8-solo`、`boss-boss_11-pair`、`boss-boss_12-solo`、`boss-boss_13-pair`、`boss-boss_13-solo`、`hidden-boss_15-pair`、`hidden-boss_16-pair`、`boss-boss_17-solo`
+- `act3autochess-v3_1/matches.json`（3）：`coop4-ABYSS-7`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-70-diy`
+- `act3autochess-v3_1/roster.json`（12）：`roster-010`、`roster-012`、`roster-017`、`roster-019`、`roster-024`、`roster-032`、`roster-036`、`roster-039`、`roster-046`、`roster-048`、`roster-053`、`roster-061`
+- `act3autochess-v3_1/standins.json`（1）：`standin-03`
+- `act3autochess-v3_1_1/bonds.json`（4）：`bond-arcaneShip-high`、`bond-emptyShip-high`、`bond-sargonShip-high`、`bond-ursusShip-low`
+- `act3autochess-v3_1_1/fields.json`（13）：`boss-boss_1-solo`、`boss-boss_2-solo`、`boss-boss_3-pair`、`boss-boss_4-pair`、`boss-boss_6-solo`、`boss-boss_7-pair`、`hidden-boss_8-solo`、`boss-boss_11-pair`、`boss-boss_12-solo`、`boss-boss_13-pair`、`boss-boss_13-solo`、`hidden-boss_15-pair`、`hidden-boss_16-pair`
+- `act3autochess-v3_1_1/matches.json`（3）：`coop3-ABYSS-5`、`coop4-ABYSS-7`、`coop2-NORMAL-8-serverrun`
+- `act3autochess-v3_1_1/roster.json`（12）：`roster-003`、`roster-010`、`roster-012`、`roster-017`、`roster-024`、`roster-032`、`roster-036`、`roster-039`、`roster-046`、`roster-053`、`roster-055`、`roster-061`
+- `act3autochess-v3_1_1/standins.json`（1）：`standin-03`

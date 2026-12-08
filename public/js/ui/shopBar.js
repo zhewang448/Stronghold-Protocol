@@ -216,7 +216,7 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
       ${hasStock ? html`<span class=${cx('scard__stock', remaining === 0 && 'is-empty', remaining > 0 && remaining <= 2 && 'is-low')}
           data-stock=${remaining === null ? 'unlimited' : remaining} aria-label=${stockLabel}
           title=${remaining === 0 ? t('卡池余量为 0 时，已刷出的角色仍可购买。') : stockLabel}>
-        <span class="scard__stock-label">${t('卡池剩余')}</span>
+        <span class="scard__stock-label"><span class="scard__stock-full">${t('卡池剩余')}</span><span class="scard__stock-short">${t('剩余')}</span></span>
         <span class="scard__stock-value">${remaining === null ? '∞' : tParts('{n}张', { n: html`<b class="num">${remaining}</b>`, count: remaining })}</span>
       </span>` : null}
     </button>`;
@@ -569,7 +569,7 @@ function FundsChar({ character }) {
  * runs under the bottom-left corner buttons (.gm__corner): five operator slots, the equipment slot, the level box and
  * the character card are wider than 1.3× allows at 16:9. Every screen size works the same way (the owner, 2026-11-29:
  * a phone's shop had been capped at 1× with 60 % cards); a narrow phone goes below 1× (down to REG_K_MIN) instead of
- * wrapping, and the drawn cluster never takes more than REG_H_SHARE of the screen's height.
+ * wrapping, and the shop controls and card faces stay within REG_H_SHARE of the screen's height.
  */
 const REG_K_MIN = 0.6;
 const REG_H_SHARE = 0.42;
@@ -579,12 +579,25 @@ function useRegFit(clusterRef, on) {
     if (!on || !el) return undefined;
     const fit = () => {
       try {
-        const kMax = parseFloat(getComputedStyle(el).getPropertyValue('--reg-k-max')) || 1;
+        const clusterStyle = getComputedStyle(el);
+        const kMax = parseFloat(clusterStyle.getPropertyValue('--reg-k-max')) || 1;
         const corner = document.querySelector('.gm__corner');
         const host = el.parentElement;
         const w = el.offsetWidth;
-        const h = el.offsetHeight;
+        let h = parseFloat(clusterStyle.height) || el.offsetHeight;
         if (!corner || !host || !w) { el.style.removeProperty('--reg-k'); return; }
+        if (host.classList.contains('has-stock')) {
+          const cards = el.querySelector('.shopbar__cards');
+          const row = el.querySelector('.shopbar__row');
+          const funds = el.querySelector('.funds');
+          if (cards && row && funds) {
+            const stockSpace = parseFloat(getComputedStyle(cards).paddingBottom) || 0;
+            // The stock strip sits below the card faces. The funds panel can already cover part of this extra height.
+            const rowHeight = parseFloat(getComputedStyle(row).height);
+            const fundsHeight = parseFloat(getComputedStyle(funds).height);
+            h -= Math.min(stockSpace, Math.max(0, rowHeight - fundsHeight));
+          }
+        }
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100;
         const right = host.getBoundingClientRect().right - (parseFloat(getComputedStyle(host).paddingRight) || 0);
         const avail = right - corner.getBoundingClientRect().right - 0.12 * rem;
