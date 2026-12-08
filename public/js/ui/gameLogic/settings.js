@@ -65,7 +65,10 @@ export const TEXT_SIZES = Object.freeze(['sm', 'md', 'lg', 'xl']);
  *  numbered cells and the plate named 干员调配 (screens/lobby.js), and 干员调配 opens on its list by default. Off by
  *  default: the official look. Only an explicit true turns it on.
  */
-export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'cn', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, officialBattleHud: true, shopPortraitFocus: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: true, watchDuringBattle: true, teamFlyoutHover: false, chatBubbles: true, deploymentZoom: false, prepDeployFold: false, fpsLimit: 0, showFps: true, preload: false, preloadOptional: false, preloadDynamic: false, preloadVoiceLang: Object.freeze(['cn', 'jp']), quality: 'high', officialFx: 'auto', otherSkins: true, deploySnap: true, dynamicIllustrations: 'auto', upstreamReleaseNotes: true, extensionReleaseNotes: true, textSize: 'sm', uiTheme: '', themeVoice: false, themeMotion: true, themeOwnUi: true, cursorTheme: 'system', cursorSize: DEFAULT_CURSOR_SIZE, keys: DEFAULT_HOTKEYS, shopMarkSkill: true, shopMarkStandIn: true, shopMarkProgress: true, shopFoldRewardHint: false, classicUi: false, homeAccent: 'version' });
+import { CORNER_TOOL_IDS } from '../../../../shared/clientPreferences.js';
+export { CORNER_TOOL_IDS };
+
+export const DEFAULT_SETTINGS = Object.freeze({ bgm: 0.6, sfx: 0.8, voice: 0.8, voiceLang: 'cn', voiceNative: false, voiceOverrides: Object.freeze({}), muted: false, officialBattleHud: true, shopPortraitFocus: false, damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, fullscreenWakeLock: false, bondTimers: false, combatMetrics: true, watchDuringBattle: true, teamFlyoutHover: false, chatBubbles: true, showSignalTools: true, hiddenCornerTools: Object.freeze([]), deploymentZoom: false, prepDeployFold: false, fpsLimit: 0, showFps: true, preload: false, preloadOptional: false, preloadDynamic: false, preloadVoiceLang: Object.freeze(['cn', 'jp']), quality: 'high', officialFx: 'auto', otherSkins: true, deploySnap: true, dynamicIllustrations: 'auto', upstreamReleaseNotes: true, extensionReleaseNotes: true, textSize: 'sm', uiTheme: '', themeVoice: false, themeMotion: true, themeOwnUi: true, cursorTheme: 'system', cursorSize: DEFAULT_CURSOR_SIZE, keys: DEFAULT_HOTKEYS, shopMarkSkill: true, shopMarkStandIn: true, shopMarkProgress: true, shopStockAbove: true, shopFoldRewardHint: false, classicUi: false, homeAccent: 'version' });
 const QUALITIES = ['high', 'medium', 'low'];
 /** The values of 设置「官方特效」 (render/vfx/tier.js OFFICIAL_FX). Display order in the dialog is low / medium / high. */
 export const OFFICIAL_FX_MODES = Object.freeze(['auto', 'off', 'lite', 'full']);
@@ -109,6 +112,10 @@ export function sanitizeSettings(raw) {
     watchDuringBattle: typeof r.watchDuringBattle === 'boolean' ? r.watchDuringBattle : DEFAULT_SETTINGS.watchDuringBattle,
     teamFlyoutHover: r.teamFlyoutHover === true,
     chatBubbles: typeof r.chatBubbles === 'boolean' ? r.chatBubbles : true,
+    showSignalTools: r.showSignalTools !== false,
+    hiddenCornerTools: Array.isArray(r.hiddenCornerTools)
+      ? CORNER_TOOL_IDS.filter(id => r.hiddenCornerTools.includes(id))
+      : r.showCornerTools === false ? [...CORNER_TOOL_IDS] : [],
     deploySnap: typeof r.deploySnap === 'boolean' ? r.deploySnap : true,
     deploymentZoom: typeof r.deploymentZoom === 'boolean' ? r.deploymentZoom : r.prepDeployFold === true,
     prepDeployFold: typeof r.deploymentZoom === 'boolean' ? r.deploymentZoom : r.prepDeployFold === true,
@@ -139,6 +146,7 @@ export function sanitizeSettings(raw) {
     shopMarkSkill: r.shopMarkSkill !== false,
     shopMarkStandIn: r.shopMarkStandIn !== false,
     shopMarkProgress: r.shopMarkProgress !== false,
+    shopStockAbove: r.shopStockAbove !== false,
     // 折叠商店时保留奖励按钮: off unless explicitly asked for (folding hides the whole shop by default)
     shopFoldRewardHint: r.shopFoldRewardHint === true,
     // 经典界面: the earlier remake screens only when the player asks for them (the official look is the default)

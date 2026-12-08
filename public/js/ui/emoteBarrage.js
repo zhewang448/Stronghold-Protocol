@@ -186,7 +186,7 @@ function createPulse(onSend, windowMs = BARRAGE_PULSE_MS) {
  * `onSend(id, count)` is bound to the board a pulse names by the caller.
  * @param {{ disabled?: boolean, onSend?: (id: string, count: number) => void }} props
  */
-export function EmoteBarrageCells({ disabled = false, onSend }) {
+export function EmoteBarrageCells({ disabled = false, onSend, onHide = null }) {
   const [selection, setSelection] = useState(readSelection); // '?' = random, else an emote id
   const [recent, setRecent] = useState(readRecent);
   const [panel, setPanel] = useState(null);           // 'settings' | null
@@ -264,6 +264,7 @@ export function EmoteBarrageCells({ disabled = false, onSend }) {
   const settings = html`<div class="gbar__panel gbar__panel--settings" style=${style} role="dialog" aria-label=${t('表情设置')}
       onKeyDown=${(e) => e.stopPropagation()}>
     <header class="gbar__head"><b>${t('表情设置')}</b>${closeBtn}</header>
+    ${onHide ? html`<button type="button" class="btn btn--secondary" onClick=${onHide}>${t('隐藏表情与标点栏')}</button>` : null}
     <p class="gbar__current">${t('当前：{name}', { name: currentName })}${random ? html`<span class="gbar__sub">${t('每次点击随机一个')}</span>` : null}</p>
     <div class="gbar__label">${t('发送内容')}</div>
     <div class="gbar__row">

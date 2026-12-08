@@ -432,7 +432,7 @@
 .stagemap__t--deep.is-textured { filter: sepia(.5) hue-rotate(130deg); }
 @media (max-height: 520px) {
   .draft-order { padding-top: .06rem; gap: .08rem; padding-bottom: .08rem; }
-  .draft-order > .draft-order__plan { min-height: 44px; padding: .03rem .08rem; font-size: max(calc(.13 * var(--t)), 11px); }
+  .draft-order > .draft-order__plan { min-height: var(--tap-min); padding: .06rem .12rem; font-size: clamp(11px, .24rem, 14px); overflow-wrap: anywhere; }
   .draft-order__group { gap: .1rem; }
   .draft-order__tip { font-size: max(calc(.1 * var(--t)), 10px); }
 }

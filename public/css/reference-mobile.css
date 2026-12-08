@@ -69,7 +69,7 @@
 @media (max-width: 1000px), (max-height: 600px) and (pointer: coarse) {
   .round-history { --round-history-compact: 1; font-size: max(12px, calc(.14 * var(--t))); }
   .round-history__head { flex: none; padding: .1rem .2rem; gap: .15rem; }
-  .round-history__head h2 { min-width: 0; font-size: max(14px, calc(.2 * var(--t))); }
+  .round-history__head h2 { min-width: 0; font-size: clamp(14px, .32rem, 19px); overflow-wrap: anywhere; }
   .round-history button, .round-history select { min-height: 30px; padding: 4px 7px; line-height: 1.3; }
   .round-history__head button { width: 32px; min-width: 32px; min-height: 32px; padding: 6px; }
   .round-history__tabs { padding: .1rem .2rem 0; gap: 6px; }
@@ -87,4 +87,11 @@
 @media (max-width: 1000px) and (pointer: coarse), (max-height: 600px) and (pointer: coarse) {
   /* Native selects retain the iOS focus-zoom guard. These real targets never extend over a neighbour. */
   .round-history select { font-size: 16px; }
+}
+
+/* The compact history keeps its chart and table readable; the surrounding chrome follows rem. */
+@media (max-height: 430px) {
+  .round-history__tabs, .round-history .row { gap: .08rem .14rem; }
+  .round-history .legend { gap: .06rem .14rem; margin-block: .06rem; }
+  .round-history th, .round-history td { padding: .08rem .13rem; }
 }

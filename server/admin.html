@@ -1728,6 +1728,10 @@ function clientPreferenceSettings(data) {
     if (field.type === 'boolean') return `<input type="checkbox" ${attrs} ${value ? 'checked' : ''}>`;
     if (field.type === 'choice') return `<select ${attrs}>${field.options.map(option => `<option value="${esc(option)}" ${option === value ? 'selected' : ''}>${typeof option === 'number' ? option === 0 ? '不限' : option : esc(names[option] || option)}</option>`).join('')}</select>`;
     if (field.type === 'number') return `<input type="number" ${attrs} min="${field.min}" max="${field.max}" step="${field.step}" value="${value}" required>`;
+    if (field.type === 'cornerTools') {
+      const labels = { history: '每回合统计', metrics: '作战统计', announcement: '公告', guide: '玩法说明', fullscreen: '全屏' };
+      return `<select ${attrs} multiple size="5">${Object.entries(labels).map(([id, label]) => `<option value="${id}" ${value.includes(id) ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
+    }
     if (field.type === 'themeId') return `<input type="text" ${attrs} maxlength="40" value="${esc(value)}" placeholder="ac_s_closur">`;
     if (field.type === 'language') return `<input type="text" ${attrs} maxlength="32" value="${esc(value)}" placeholder="zh / en / ja / ko / zh-TW" required>`;
     return `<textarea ${attrs} spellcheck="false" aria-describedby="client-json-help">${esc(JSON.stringify(value, null, 2))}</textarea>`;
@@ -2108,7 +2112,8 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-client-preferences-reset]')) {
     for (const input of document.querySelectorAll('[data-client-default]')) {
       const field = settingsData.clientPreferenceFields.find(f => f.key === input.dataset.clientDefault), value = settingsData.clientPreferences.defaults[field.key];
-      if (input.type === 'checkbox') input.checked = value;
+      if (field.type === 'cornerTools') { for (const option of input.options) option.selected = value.includes(option.value); }
+      else if (input.type === 'checkbox') input.checked = value;
       else input.value = ['boolean', 'number', 'choice', 'language', 'themeId'].includes(field.type) ? String(value) : JSON.stringify(value, null, 2);
       input.setCustomValidity('');
     }
@@ -2123,7 +2128,7 @@ document.addEventListener('click', (e) => {
         input.setCustomValidity('');
         if (!input.reportValidity()) return;
         const field = settingsData.clientPreferenceFields.find(f => f.key === input.dataset.clientDefault);
-        try { defaults[field.key] = field.type === 'boolean' ? input.checked : field.type === 'number' || field.type === 'choice' && typeof field.default === 'number' ? Number(input.value)
+        try { defaults[field.key] = field.type === 'cornerTools' ? [...input.selectedOptions].map(option => option.value) : field.type === 'boolean' ? input.checked : field.type === 'number' || field.type === 'choice' && typeof field.default === 'number' ? Number(input.value)
           : ['choice', 'language', 'themeId'].includes(field.type) ? input.value.trim() : JSON.parse(input.value); }
         catch { input.setCustomValidity('请输入有效 JSON'); input.reportValidity(); return; }
       }

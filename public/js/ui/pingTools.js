@@ -13,7 +13,7 @@ import { EmoteBarrageCells } from './emoteBarrage.js';
  * buttons are hidden while the two cells stay. A server that never set either keeps today's bar.
  */
 export function PingTools({ collapsed, onCollapse, kind, armed, onSelect, onDrag, view, rect, prep,
-  signalBar = true, barrage = false, barrageDisabled = false, onBarrage = null }) {
+  signalBar = true, barrage = false, barrageDisabled = false, onBarrage = null, onHide = null }) {
   const ref = useRef(null);
   usePingDock(ref, view, rect, prep, [collapsed]);
   const placement = useHudPosition({ preferenceKey: 'pingPosition', active: true, open: !collapsed, anchorRef: ref, automatic: true, onDrag });
@@ -26,10 +26,12 @@ export function PingTools({ collapsed, onCollapse, kind, armed, onSelect, onDrag
         ${signals ? PING_KINDS.map(k => html`<button key=${k} type="button" class=${`gm__ping-btn gm__ping-btn--${k}${kind === k ? ' is-on' : ''}`}
           aria-label=${t(PING_LABELS[k])} aria-pressed=${kind === k && armed} title=${t(PING_LABELS[k])}
           onKeyDown=${e => { if (e.key !== 'Escape') e.stopPropagation(); }} onClick=${() => onSelect(k)}><${PingIcon} kind=${k} /></button>`) : null}
+        ${!cells && onHide ? html`<button type="button" class="gm__ping-btn" aria-label=${t('隐藏表情与标点栏')} title=${t('隐藏表情与标点栏')}
+          onClick=${onHide}><${Icon} name="close" /></button>` : null}
       </div>
       ${signals ? html`<span class="gm__ping-scroll-hint">${t('左右滑动')}</span>` : null}
     </div>`}
-    ${!collapsed && cells ? html`<${EmoteBarrageCells} disabled=${barrageDisabled} onSend=${onBarrage} />` : null}
+    ${!collapsed && cells ? html`<${EmoteBarrageCells} disabled=${barrageDisabled} onSend=${onBarrage} onHide=${onHide} />` : null}
     <button type="button" class="gm__ping-toggle" aria-expanded=${!collapsed} aria-controls="field-ping-palette"
       aria-label=${collapsed ? t('展开标点') : t('收起标点')} title=${t('点击收起或展开，拖动调整位置')}
       ...${placement.events}

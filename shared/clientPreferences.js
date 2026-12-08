@@ -10,6 +10,7 @@ import { CURSOR_SIZES, DEFAULT_CURSOR_SIZE } from './cursor.js';
 const bool = (key, label, value, group) => ({ key, label, default: value, type: 'boolean', group });
 const number = (key, label, value, min, max, step, group) => ({ key, label, default: value, type: 'number', min, max, step, group });
 const choice = (key, label, value, options, group) => ({ key, label, default: value, type: 'choice', options, group });
+export const CORNER_TOOL_IDS = Object.freeze(['history', 'metrics', 'announcement', 'guide', 'fullscreen']);
 const settings = '声音、显示与资源';
 const lobbyMediaGroup = '大厅背景与音乐';
 export const CLIENT_PREFERENCE_FIELDS = Object.freeze([
@@ -23,6 +24,7 @@ export const CLIENT_PREFERENCE_FIELDS = Object.freeze([
     ['muted', '静音', false], ['damageNumbers', '显示伤害数字', true], ['officialDamageNumbers', '官方伤害数字', false],
     ['ammoEnergyCount', '显示弹药与能量数量', false], ['fullscreenWakeLock', '全屏时保持屏幕常亮', false],
     ['bondTimers', '盟约效果剩余时间', false], ['combatMetrics', '作战统计', true], ['chatBubbles', '显示消息提示气泡', true],
+    ['showSignalTools', '显示表情与标点栏', true], ['shopStockAbove', '规程商店余量显示在卡图上方', true],
     ['deploymentZoom', '部署时镜头缩放', false], ['deploySnap', '部署时按格子吸附', true], ['showFps', '显示帧率', true], ['preload', '预载资源', false],
     ['officialBattleHud', '还原战场状态条', true], ['shopPortraitFocus', '突出商店人像', false],
     ['classicUi', '经典界面', false],
@@ -31,6 +33,7 @@ export const CLIENT_PREFERENCE_FIELDS = Object.freeze([
     ['preloadOptional', '预载可选资源', false], ['preloadDynamic', '下载动态立绘', false], ['otherSkins', '显示其他玩家的皮肤', true],
     ['upstreamReleaseNotes', '显示上游更新内容', true], ['extensionReleaseNotes', '显示扩展更新内容', true],
   ].map(([key, label, value]) => bool('settings.' + key, label, value, settings)),
+  { key: 'settings.hiddenCornerTools', label: '隐藏左下角工具按钮', default: [], type: 'cornerTools', group: settings },
   choice('settings.fpsLimit', '帧率上限', 0, [0, 30, 60, 120], settings),
   choice('settings.quality', '画面质量', 'high', ['low', 'medium', 'high'], settings),
   choice('settings.officialFx', '官方特效', 'auto', ['auto', 'off', 'lite', 'full'], settings),
@@ -80,6 +83,7 @@ export function validClientPreference(field, value) {
   if (field.type === 'number') return typeof value === 'number' && Number.isFinite(value) && value >= field.min && value <= field.max
     && (field.step >= 1 ? Number.isInteger((value - field.min) / field.step) : true);
   if (field.type === 'language') return typeof value === 'string' && /^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(value) && value.length <= 32;
+  if (field.type === 'cornerTools') return Array.isArray(value) && new Set(value).size === value.length && value.every(id => CORNER_TOOL_IDS.includes(id));
   if (field.type === 'pluginIds') return Array.isArray(value) && value.length <= (field.key === 'uiPlugins.ids' ? UI_LIMITS.maxPlugins : 32) && new Set(value).size === value.length && value.every(isPluginId);
   if (field.type === 'voiceLanguages') return Array.isArray(value) && value.length <= 4 && new Set(value).size === value.length && value.every(v => ['cn', 'jp', 'en', 'kr'].includes(v));
   if (field.type === 'voiceOverrides') return object(value) && Object.keys(value).length <= 512 && Object.entries(value).every(([id, lang]) => /^char_\d+_[a-z0-9]+$/.test(id) && id.length <= 80 && ['cn', 'jp', 'en', 'kr', 'native'].includes(lang));
@@ -169,6 +173,7 @@ export function migrateClientSettings(raw) {
   }
   if (value.dynamicIllustrations === false) value.dynamicIllustrations = 'static';
   if (value.dynamicIllustrations === true) value.dynamicIllustrations = 'auto';
+  if (!Object.hasOwn(value, 'hiddenCornerTools') && value.showCornerTools === false) value.hiddenCornerTools = [...CORNER_TOOL_IDS];
   if (!Object.hasOwn(value, 'deploymentZoom') && typeof value.prepDeployFold === 'boolean') value.deploymentZoom = value.prepDeployFold;
   if (!Object.hasOwn(value, 'ammoEnergyCount') && (Object.hasOwn(value, 'ammoCount') || Object.hasOwn(value, 'mysticEnergy'))) value.ammoEnergyCount = value.ammoCount === true || value.mysticEnergy === true;
   return value;

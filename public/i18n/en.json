@@ -1,4 +1,7 @@
 {
+  "隐藏已耗尽": "Hide exhausted",
+  "搜索名称": "Search by name",
+  "卡池总览": "Pool overview",
   "拖动调整位置，滑块、滚轮或双指缩放；位置和大小会同步给同房间成员。": "Drag to reposition; use the slider, wheel or pinch to zoom. Position and size are shared with everyone in the room.",
   "取景已同步": "Framing synced",
   "正在同步取景…": "Syncing framing…",
@@ -3023,6 +3026,10 @@
   "展开聊天查看消息": "Open chat to view messages",
   "还有 {n} 条新消息": "{n} more new {n|message|messages}",
   "爱心": "Heart",
+  "规程商店余量显示在卡图上方": "Show Regulation shop stock above cards",
+  "左下角工具按钮": "Bottom-left tool buttons",
+  "显示表情与标点栏": "Show emote and ping bar",
+  "隐藏表情与标点栏": "Hide emote and ping bar",
   "显示消息提示气泡": "Show chat notification bubbles",
   "部署时镜头缩放": "Deployment camera zoom",
   "放置或移动干员、装备时临时收起商店并放大棋盘，结束后恢复。默认关闭，不影响手动收起商店。": "Temporarily hide the shop and zoom in while placing or moving operators and equipment, then restore the view. Off by default; manual shop folding is unchanged.",

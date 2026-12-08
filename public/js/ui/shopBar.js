@@ -144,7 +144,29 @@ function ArmedTag({ reason }) {
  * @param {{ slot:any, idx:number, priv:any, frozen?:boolean, reason?:string|null, free?:boolean, armed?:boolean,
  *   onTap?:(idx:number)=>void, onBuy:Function, onDetail:Function }} props
  */
+function hasShopStock(slot) {
+  return !!slot && !slot.sold && (slot.remaining === null || Number.isInteger(slot.remaining) && slot.remaining >= 0);
+}
+
+function shopStockLabel(slot, free) {
+  if (free || !hasShopStock(slot)) return '';
+  return slot.remaining === null ? t('卡池不限量') : t('卡池剩余 {n} 张', { n: slot.remaining });
+}
+
+function ShopStock({ slot, free }) {
+  const remaining = slot.remaining;
+  const hasStock = !free && hasShopStock(slot);
+  const stockLabel = shopStockLabel(slot, free);
+  return hasStock ? html`<span class=${cx('scard__stock', remaining === 0 && 'is-empty', remaining > 0 && remaining <= 2 && 'is-low')}
+          data-stock=${remaining === null ? 'unlimited' : remaining} aria-label=${stockLabel}
+          title=${remaining === 0 && slot.kind === 'chess' ? t('卡池余量为 0 时，已刷出的角色仍可购买。') : stockLabel}>
+        <span class="scard__stock-label"><span class="scard__stock-full">${t('卡池剩余')}</span><span class="scard__stock-short">${t('剩余')}</span></span>
+        <span class="scard__stock-value">${remaining === null ? '∞' : tParts('{n}张', { n: html`<b class="num">${remaining}</b>`, count: remaining })}</span>
+      </span>` : null;
+}
+
 export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free = false, armed = false, still = false, faceModel = null, facePack = null, onTap = null, onBuy, onDetail, offBonds = null, reg = false, focusedPortrait = false, backing = null }) {
+  const stockLabel = shopStockLabel(slot, free);
   const c0 = data.lookup('chess', slot.id);
   // 0.2.0 自选编队: a DIY slot the player filled is its operator (shared/diy.js, the pick of m.private.diy)
   const diyData = { chess: data.get('chess'), backups: data.get('backups') };
@@ -177,9 +199,7 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
   const lo = si ? standInLoadout(si, LOOKUPS.getChess, data.get('backups')) : c ? chessLoadout(c, priv?.loadout, dr ? diyGetter(LOOKUPS.getChess, priv, diyData) : LOOKUPS.getChess, { ops: priv?.ops ?? null, effects: data.get('effects') }) : null;
   const tap = () => { if (onTap) onTap(idx); else if (!disabled) onBuy(idx); else onDetail(slot.id, 'chess', hint); };
   const name = `${c?.name || t('干员')}${si ? t('（{note}）', { note: standInForText(c0.name) }) : ''}`;
-  const remaining = slot.remaining;
-  const hasStock = !free && (remaining === null || Number.isInteger(remaining) && remaining >= 0);
-  const stockLabel = hasStock ? remaining === null ? t('卡池不限量') : t('卡池剩余 {n} 张', { n: remaining }) : '';
+
   if (reg) {
     const button = html`<button type="button" class=${cx('scard', 'scard--reg', `scard--t${tier}`, focusedPortrait && 'is-portrait-focus', frozen && 'is-frozen', disabled && 'is-disabled', willMerge && 'is-merge', armed && 'is-armed', si && 'is-standin', repeat && 'is-repeat')}
       style=${face?.backing?.style} data-shop-slot=${free ? undefined : idx} aria-keyshortcuts=${free ? undefined : hotkeyLabelOf('buy')}
@@ -202,7 +222,7 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
         <span class="scard__plate">
           <span class="scard__prof scard__prof--mask" aria-hidden="true" style=${{ ...face.profession.style,
             backgroundColor: face.profession.color, maskImage: `url("${profMarkUrl(m, c?.profession)}")`, WebkitMaskImage: `url("${profMarkUrl(m, c?.profession)}")` }}></span>
-          <span class="scard__name" style=${{ ...face.name.style, color: face.name.color, fontSize: `max(calc(${face.name.fontSize} * var(--t)), 12px)` }}><span class="scard__nametxt">${c?.name || slot.id}</span></span>
+          <span class="scard__name" style=${{ ...face.name.style, color: face.name.color, fontSize: `${face.name.fontSize}rem` }}><span class="scard__nametxt">${c?.name || slot.id}</span></span>
         </span>
       </span>` : html`<span class="scard__namebar"><span class="scard__plate">
         <${Img} src=${profMarkUrl(m, c?.profession)} class="scard__prof" fallback=${html`<span class="scard__prof is-pending" aria-hidden="true"></span>`} />
@@ -213,12 +233,7 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
       ${willMerge ? html`<span class="scard__mergetag" title=${hint}>${t('可晋升')}</span>` : null}
       ${frozen ? html`<span class="scard__ice" aria-hidden="true"><${Icon} name="snow" /></span>` : null}
       ${armed ? html`<${ArmedTag} reason=${reason} free=${free} />` : null}
-      ${hasStock ? html`<span class=${cx('scard__stock', remaining === 0 && 'is-empty', remaining > 0 && remaining <= 2 && 'is-low')}
-          data-stock=${remaining === null ? 'unlimited' : remaining} aria-label=${stockLabel}
-          title=${remaining === 0 ? t('卡池余量为 0 时，已刷出的角色仍可购买。') : stockLabel}>
-        <span class="scard__stock-label"><span class="scard__stock-full">${t('卡池剩余')}</span><span class="scard__stock-short">${t('剩余')}</span></span>
-        <span class="scard__stock-value">${remaining === null ? '∞' : tParts('{n}张', { n: html`<b class="num">${remaining}</b>`, count: remaining })}</span>
-      </span>` : null}
+      <${ShopStock} slot=${slot} free=${free} />
     </button>`;
     return reason && reason !== t('已售出') && !armed ? html`<${Tooltip} text=${reason} block=${true} class="scard-wrap">${button}<//>` : button;
   }
@@ -306,10 +321,11 @@ export function ItemCard({ slot, idx, frozen = false, reason = null, free = fals
         <${Img} src=${itemIconUrl(m, it)} fallback=${html`<${GIcon} name="bolt" />`} />
       </span>
       ${face?.item ? html`<span class="scard__namebar" style=${face.item.namebar}>
-        <span class="scard__name" style=${{ ...face.item.name, color: face.item.nameColor, fontSize: `max(calc(${face.item.nameFontSize} * var(--t)), 12px)` }}><span class="scard__nametxt">${it?.name || slot.id}</span></span>
+        <span class="scard__name" style=${{ ...face.item.name, color: face.item.nameColor, fontSize: `${face.item.nameFontSize}rem` }}><span class="scard__nametxt">${it?.name || slot.id}</span></span>
       </span>` : html`<span class="scard__namebar"><span class="scard__name">${it?.name || slot.id}</span></span>`}
       ${frozen ? html`<span class="scard__ice" aria-hidden="true"><${Icon} name="snow" /></span>` : null}
       ${armed ? html`<${ArmedTag} reason=${reason} />` : null}
+      <${ShopStock} slot=${slot} free=${free} />
     </button>`;
     return reason && reason !== t('已售出') && !armed ? html`<${Tooltip} text=${reason} block=${true} class="scard-wrap">${button}<//>` : button;
   }
@@ -586,7 +602,7 @@ function useRegFit(clusterRef, on) {
         const w = el.offsetWidth;
         let h = parseFloat(clusterStyle.height) || el.offsetHeight;
         if (!corner || !host || !w) { el.style.removeProperty('--reg-k'); return; }
-        if (host.classList.contains('has-stock')) {
+        if (host.classList.contains('has-stock') && !host.classList.contains('stock-above')) {
           const cards = el.querySelector('.shopbar__cards');
           const row = el.querySelector('.shopbar__row');
           const funds = el.querySelector('.funds');
@@ -603,6 +619,7 @@ function useRegFit(clusterRef, on) {
         const avail = right - corner.getBoundingClientRect().right - 0.12 * rem;
         const kH = h > 0 ? (REG_H_SHARE * (globalThis.innerHeight || 1080)) / h : kMax;
         el.style.setProperty('--reg-k', String(Math.max(REG_K_MIN, Math.min(kMax, avail / w, kH)).toFixed(3)));
+        host.parentElement?.dispatchEvent(new Event('shop-layout'));
       } catch { /* layout not ready */ }
     };
     fit();
@@ -655,7 +672,7 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
   const frzReason = editable ? null : shopBlockReason('freeze', { config: data.get('config'), priv, editable });
   const free = Number(shop.freeRefreshes) || 0;
   const showReward = !!(reward && Array.isArray(reward.slots) && reward.slots.length);
-  const hasStock = !showReward && chessSlots.some(({ s }) => s && !s.sold && (s.remaining === null || Number.isInteger(s.remaining) && s.remaining >= 0));
+  const hasStock = !showReward && [...chessSlots, ...itemSlots].some(({ s }) => hasShopStock(s));
   // the reward row keeps the shop row's slots: its operator slots and its equipment slot (one drawn empty when the layout
   // has one and no card is there, as below)
   const fronts = showReward ? rewardFronts(chessSlots.length, itemSlots.length || (layout?.item === 0 ? 0 : 1), reward.slots.length) : 0;
@@ -728,7 +745,7 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
       chrome.frozenIconOn = chrome.frozenIconOn || uiUrl(assets, 'shopPanel/frozen_icon2') || '';
       chrome.refreshIcon = chrome.refreshIcon || uiUrl(assets, 'shopPanel/refresh_icon') || '';
     }
-    return html`<${Fragment}><${ShopBackdrop} model=${backdrop} /><section class=${cx('shopbar', 'shopbar--reg', frozen && 'is-frozen', focusedPortrait && 'has-portrait-focus', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed', hasStock && 'has-stock')} style=${regChromeStyle(chrome)}
+    return html`<${Fragment}><${ShopBackdrop} model=${backdrop} /><section class=${cx('shopbar', 'shopbar--reg', frozen && 'is-frozen', focusedPortrait && 'has-portrait-focus', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed', hasStock && 'has-stock', settings?.shopStockAbove && 'stock-above')} style=${regChromeStyle(chrome)}
         data-reg-theme=${themeKey || undefined} ref=${barRef} aria-label=${t('调度中心')}>
       <div class="shopbar__cluster" ref=${clusterRef}>
         <div class="shopbar__tools">

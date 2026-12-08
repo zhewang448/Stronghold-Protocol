@@ -159,3 +159,7 @@ data/resource-packs.json
 # Native launcher test build outputs
 test/launcher-native/bin/
 test/launcher-native/obj/
+
+# Browser UI verification captures and local Chromium state
+/test/e2e/out/
+/.playwright/

@@ -553,6 +553,17 @@ export function SettingsModal({ open, onClose }) {
     { id: 'sfx', category: 'audio', render: () => html`<${Slider} setting="settings.sfx" label=${t('音效')} micro="SFX" icon="signal" value=${s.sfx}
                  onInput=${(v) => { updateSettings({ sfx: v }); if (!tested) { setTested(true); setTimeout(() => setTested(false), 400); audio.sfx('click'); } }} />` },
     { id: 'muted', category: 'audio', render: () => html`<${Toggle} setting="settings.muted" label=${t('静音')} micro="MUTE" value=${s.muted} onChange=${(v) => updateSettings({ muted: v })} />` },
+    { id: 'cornerTools', category: 'interface', render: () => html`
+      <div role="group" aria-label=${t('左下角工具按钮')}>
+        <h4 class="set-row__label">${t('左下角工具按钮')}</h4>
+        ${[
+          ['history', t('每回合统计')], ['metrics', t('作战统计')], ['announcement', t('公告')],
+          ['guide', t('玩法说明')], ['fullscreen', t('全屏')],
+        ].map(([id, label]) => html`<${Toggle} key=${id} setting="settings.hiddenCornerTools" label=${label} value=${!s.hiddenCornerTools.includes(id)}
+          onChange=${visible => updateSettings({ hiddenCornerTools: visible
+            ? s.hiddenCornerTools.filter(tool => tool !== id) : [...s.hiddenCornerTools, id] })} />`)}
+      </div>` },
+    { id: 'showSignalTools', category: 'interface', render: () => html`<${Toggle} setting="settings.showSignalTools" label=${t('显示表情与标点栏')} value=${s.showSignalTools} onChange=${(v) => updateSettings({ showSignalTools: v })} />` },
     { id: 'chatBubbles', category: 'interface', render: () => html`<${Toggle} setting="settings.chatBubbles" label=${t('显示消息提示气泡')} micro="CHAT PREVIEWS" value=${s.chatBubbles} onChange=${(v) => updateSettings({ chatBubbles: v })} />` },
     { id: 'upstreamReleaseNotes', category: 'interface', render: () => html`<div data-testid="release-notes-settings">
         <${ReleaseHistoryButton} variant="secondary" />
@@ -677,6 +688,7 @@ export function SettingsModal({ open, onClose }) {
     { id: 'shopMarkSkill', category: 'appearance', render: () => html`
       <${Toggle} setting="settings.shopMarkSkill" label=${t('卡面技能图标展示')} micro="SKILL ICON" value=${s.shopMarkSkill}
         onChange=${(v) => updateSettings({ shopMarkSkill: v })} />` },
+    { id: 'shopStockAbove', category: 'appearance', render: () => html`<${Toggle} setting="settings.shopStockAbove" label=${t('规程商店余量显示在卡图上方')} value=${s.shopStockAbove} onChange=${v => updateSettings({ shopStockAbove: v })} />` },
     { id: 'shopMarks', category: 'appearance', render: () => {
       // Only while the selected theme can mount the canvas shop (the gate's own capability test): every other
       // theme keeps the DOM bar, where these switches would do nothing — so they are not offered there.

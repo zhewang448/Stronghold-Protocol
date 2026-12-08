@@ -294,7 +294,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
           return html`<button key=${group.id} type="button" class=${cx('spov__group-tab', group.id === sp.groupId && 'is-active', group.id === sp.ownGroupId && 'is-own')}
             style=${`--pool-group-color:${group.color}`} aria-pressed=${String(group.id === sp.groupId)} data-group=${group.id}
             onClick=${() => onGroup(group.id)} title=${group.done ? t('该组已完成选择') : name ? t('{turnName} 正在决策…', { turnName: name }) : t('等待中')}>
-            <b>${group.label}</b><span>${t('{group}组', { group: group.label })}${group.id === sp.ownGroupId ? t('（本组）') : ''}</span>
+            <b aria-hidden="true">${group.label}</b><span class="spov__group-label">${t('{group}组', { group: group.label })}${group.id === sp.ownGroupId ? t('（本组）') : ''}</span>
             <span class="num">${group.pickOf.size}/${group.order.length}</span><${Icon} name=${group.done ? 'check' : 'hourglass'} />
           </button>`;
         })}

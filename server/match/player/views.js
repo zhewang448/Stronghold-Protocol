@@ -108,11 +108,16 @@ export class PlayerViews {
     const chessStock = this.pool.snapshot();
     for (const [id] of this.diyStock?.entries || []) chessStock[id] = this.diyStock.left(id);
     for (const id of Object.keys(chessStock)) if (!Number.isFinite(chessStock[id])) chessStock[id] = null;
+    const itemPool = this.m.itemPoolFor(this);
+    const itemStock = Object.fromEntries(Object.values(this.gd.shopItemsByTier).flat().map(id => {
+      const remaining = itemPool.left(id);
+      return [id, Number.isFinite(remaining) ? remaining : null];
+    }));
     const slots = this.shop.slots.map((s) => {
       if (!s) return null;
       const row = { kind: s.kind, id: s.id, price: this.priceOf(s), basePrice: s.basePrice, sold: !!s.sold, frozen: !!s.frozen };
       if (s.kind === 'chess') row.remaining = this.poolOf(s.id).left(s.id);
-      else if (s.kind === 'item') row.remaining = this.m.itemPoolFor(this).left(s.id);
+      else if (s.kind === 'item') row.remaining = itemPool.left(s.id);
       return row;
     });
     const offer = this.offers[0] || null;
@@ -143,6 +148,7 @@ export class PlayerViews {
       } : null,
       shop: {
         chessStock,
+        itemStock,
         level: this.shop.level,
         maxLevel: this.gd.maxShopLevel,
         upgradePrice: this.shop.level >= this.gd.maxShopLevel ? 0 : this.shop.upgradePrice,

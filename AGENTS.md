@@ -28,6 +28,8 @@ rooms) and a deterministic battle sim shared by the server and the browser. It a
 - **Official first.** Rules come from the official data tables (`.cache/gamedata/excel/` after setup) and
   [PRTS](https://prts.wiki/). A detail no source settles is implemented the simplest way and marked `[ASSUMED]` in the
   code and the PR. Deliberate deviations from the official mode are the maintainer's decision only.
+- **Upstream sync.** Use the target upstream implementation for shared features by default. Follow
+  [上游跟进与扩展维护](CONTRIBUTING.md#上游跟进与扩展维护) when retaining extensions, removing obsolete overrides and verifying parity.
 - **Determinism.** `server/sim/` is plain ESM that runs in Node and in browsers: no Node APIs, no `Math.random`, no
   clocks, and no engine-approximated Math functions (use `server/sim/detmath.js`; ESLint and
   `test/sim/detmath.test.js` enforce it).

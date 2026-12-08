@@ -1913,3 +1913,13 @@
 .cmd-aim.is-plain .cmd-aim__c { -webkit-mask: none; mask: none; clip-path: polygon(50% 0, 100% 72%, 100% 100%, 50% 32%, 0 100%, 0 72%); }
 .command-draft { display: flex; gap: .16rem; flex-wrap: wrap; }
 .command-draft__card { flex: 1 1 1.8rem; padding: .16rem; border: 1px solid #7fffc966; }
+
+/* Keep the emote palette anchored to its existing viewport bounds while fitting the chrome. */
+@media (max-height: 430px) {
+  .gbar__panel { padding: .14rem .18rem; gap: .10rem; }
+  .gbar__head { gap: .12rem; }
+  .gbar__current { padding: .08rem .12rem; }
+  .gbar__grid, .gbar__row { gap: .08rem; }
+  .gbar__emote, .gbar__chip { padding: .08rem; }
+  .gbar__x { flex: none; width: var(--tap-min, 44px); height: var(--tap-min, 44px); }
+}

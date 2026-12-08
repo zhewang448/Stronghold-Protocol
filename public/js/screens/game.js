@@ -120,7 +120,9 @@ import { CombatHud } from '../ui/combatHud.js';
 import { LeaderRank, loadLeaderRankHidden, saveLeaderRankHidden, useLeaderRankSpot } from '../ui/leaderRank.js';
 import { CombatMetricsPanel } from '../ui/combatMetrics.js';
 import { RoundHistoryPanel } from '../ui/roundHistory.js';
+import { PoolOverview, PoolOverviewEntry } from '../ui/poolOverview.js';
 import { SettingsModal, settingsStore, useSettings } from '../ui/settings.js';
+import { clientPreferencePolicy } from '../clientPreferences.js';
 import { ExitModal, AwayOverlay, awayStore } from '../ui/matchChrome.js';
 import { RoundPopup, PhasePopup, phasePopupOf, roundsToBoss, preloadPopupArt } from '../ui/matchPopups.js';
 import { usePrefabPack } from '../ui/prefab/view.js';
@@ -166,7 +168,7 @@ import { openAnnouncement } from '../ui/announcement.js';
 import { battleRunner } from '../battle/runner.js';
 import '../ui/pluginFrame.js';
 import { isClientCombat, observeTarget, teammateProgress, cameraLayers, layerCamera, loneHalf, sidesOf, resumedWatch, followedScout } from '../battle/observe.js';
-import { screenStrip, playerBonds, playerLayer, detailBondOwner, toggleBond, popupView } from '../ui/watchBonds.js';
+import { screenStrip, playerBonds, playerLayer, detailBondOwner, toggleBond, popupView, popupStock } from '../ui/watchBonds.js';
 import { data, getMode } from '../data.js';
 import { audio, resultSpeaker, resultVoiceSlot } from '../audio.js';
 import { useDocClass, FullscreenButton, reducedMotion } from '../ui/device.js';
@@ -332,6 +334,7 @@ function MatchScreen() {
   const roomSeats = useStore((s) => s.room?.seats ?? null);
   const spectator = useStore((s) => isSpectating(s.room, s.me.playerId));
   const settings = useSettings();
+  const canHideSignalTools = useStore(state => state.config.userControls['settings.showSignalTools'] !== false, Object.is, clientPreferencePolicy);
   const playerSettings = settings;
   const metricsSetting = playerSettings.combatMetrics === true;
   // the installed official theme's pack (乌萨斯齐心团 / 可露希尔), every version: its bond rings and avatar badges (§37.205:
@@ -417,6 +420,7 @@ function MatchScreen() {
   // [ASSUMED] Owner's issue #10: manual preference survives refresh; temporary HUD suppression never writes it.
   const [pingsCollapsed, setPingsCollapsed] = useState(() => loadPref('pingsCollapsed', false) === true);
   const collapsePings = value => { setPingsCollapsed(value); savePref('pingsCollapsed', value); setPingArmed(false); };
+  const [poolOverviewOpen, setPoolOverviewOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [drag, setDrag] = useState(null);                // { uid, kind, id } while dragging a piece
@@ -2135,7 +2139,7 @@ function MatchScreen() {
   const pingAvailable = !!pingFieldId && !spectator && !pen && !drag && !facing
     && !sp && !hasPersonalChoice && !offerBlocksPrep(pub?.offers)
     && (combat || phase === PHASE.ROUND_START || phase === PHASE.PREP);
-  const pingToolsVisible = pingAvailable && !emoteOpen && !metricsOpen && !historyOpen && !settingsOpen && !exitOpen && !detail && !drawer && !bondOpen;
+  const pingToolsVisible = settings.showSignalTools && pingAvailable && !emoteOpen && !metricsOpen && !historyOpen && !settingsOpen && !exitOpen && !detail && !drawer && !bondOpen;
   useEffect(() => { if (!pingToolsVisible) setPingArmed(false); }, [pingToolsVisible]);
   const placePing = (e) => {
     e.preventDefault();
@@ -2230,6 +2234,9 @@ function MatchScreen() {
   // cards read the strip's (ui/watchBonds.js detailBondOwner)
   const detailOwner = detailBondOwner(detailTarget, { pub, myId, stripOwnerId: strip.ownerId });
   const bondsForPlayer = ownerId => playerBonds({ pub, priv, myId, ownerId, live: liveLayers, temporary: tempLayersSnapshot });
+  const detailStock = resolved?.type === 'chess'
+    ? popupStock({ pub, priv, myId, ownerId: resolved.ownerId ?? detailOwner })?.counts?.[resolved.chess.diyFor || resolved.chess.baseId || resolved.chess.chessId]
+    : undefined;
   const detailBonds = detailOwner === strip.ownerId ? stripBonds : bondsForPlayer(detailOwner);
   const openTeamOperator = (operator, player) => {
     const owner = player.playerId;
@@ -2347,10 +2354,13 @@ function MatchScreen() {
 
       <div class="ui-slot gm__ui-slot" data-ui-slot="hud.right" aria-label=${t('界面插件')} dangerouslySetInnerHTML=${{ __html: '' }}></div>
 
+      ${showShop && priv?.shop?.chessStock && priv.playerId === myId ? html`<${PoolOverviewEntry} collapsed=${barCollapsed}
+        canvas=${webglShopOn.on} open=${poolOverviewOpen} onOpen=${() => setPoolOverviewOpen(true)} />` : null}
       <div class="gm__corner">
         <${AiTakeoverPanel} />
         ${pingToolsVisible && (signalBar || emoteBarrage) ? html`<${PingTools} collapsed=${pingsCollapsed} onCollapse=${collapsePings} kind=${pingKind}
           armed=${pingArmed} view=${view} rect=${combat ? field?.rect || GEO.NORMAL_RECT : GEO.NORMAL_RECT} prep=${!combat}
+          onHide=${canHideSignalTools ? () => settingsStore.set({ showSignalTools: false }) : null}
           signalBar=${signalBar} barrage=${emoteBarrage} barrageDisabled=${spectator || conn.status !== 'online' || !myId}
           onBarrage=${(id, count) => actions.barrage(id, watchedPid || myId, count)}
           onDrag=${() => setPingArmed(false)} onSelect=${kind => { setPingKind(kind); setPingArmed(!pingArmed || pingKind !== kind); }} />` : null}
@@ -2358,10 +2368,10 @@ function MatchScreen() {
         ${showHistory && historyOpen ? html`<${RoundHistoryPanel} history=${pub.roundHistory} players=${pub.players} poolGroups=${pub.poolGroups} viewerId=${myId} onClose=${() => setHistoryOpen(false)} />` : null}
         <${MatchCommunication} open=${emoteOpen} onToggle=${setEmoteOpen} onSend=${(id) => actions.emote(id)} disabled=${spectator || conn.status !== 'online'} />
         <div class="gm__corner-actions" role="group" aria-label=${t('对局工具')}>
-        ${showHistory ? html`<button type="button" class="gm__gear gm__metrics" aria-label=${t('每回合统计')} title=${t('每回合统计')}
+        ${!settings.hiddenCornerTools.includes('history') && showHistory ? html`<button type="button" class="gm__gear gm__metrics" aria-label=${t('每回合统计')} title=${t('每回合统计')}
           aria-expanded=${historyOpen} aria-controls="round-history-panel" onKeyDown=${(e) => { if (e.key === ' ') e.stopPropagation(); }}
           onClick=${() => { setHistoryOpen(!historyOpen); setMetricsOpen(false); setEmoteOpen(false); }}><${Icon} name="chart" /></button>` : null}
-        ${showMetrics ? html`<button type="button" class="gm__gear gm__metrics" aria-label=${t('作战统计')} title=${t('作战统计')} aria-expanded=${metricsOpen}
+        ${!settings.hiddenCornerTools.includes('metrics') && showMetrics ? html`<button type="button" class="gm__gear gm__metrics" aria-label=${t('作战统计')} title=${t('作战统计')} aria-expanded=${metricsOpen}
           aria-controls="combat-metrics-panel" onKeyDown=${(e) => { if (e.key === ' ') e.stopPropagation(); }} onClick=${() => {
             setMetricsOpen(!metricsOpen);
             setHistoryOpen(false);
@@ -2371,10 +2381,9 @@ function MatchScreen() {
             setBondOpen(null);
           }}><${Icon} name="signal" /></button>` : null}
         <button type="button" class="gm__gear" data-testid="settings-btn" aria-label=${t('设置')} title=${t('设置')} onClick=${() => setSettingsOpen(true)}><${GIcon} name="gear" /></button>
-        <button type="button" class="gm__gear" aria-label=${t('公告')} title=${t('公告')} onClick=${openAnnouncement}><${Icon} name="info" /></button>
-
-        <button type="button" class="gm__gear gm__guide" aria-label=${t('玩法说明')} title=${t('玩法说明')} onClick=${() => openGuide(0)}><${Icon} name="book" /></button>
-        <${FullscreenButton} class="gm__gear gm__fs" />
+        ${!settings.hiddenCornerTools.includes('announcement') ? html`<button type="button" class="gm__gear" aria-label=${t('公告')} title=${t('公告')} onClick=${openAnnouncement}><${Icon} name="info" /></button>` : null}
+        ${!settings.hiddenCornerTools.includes('guide') ? html`<button type="button" class="gm__gear gm__guide" aria-label=${t('玩法说明')} title=${t('玩法说明')} onClick=${() => openGuide(0)}><${Icon} name="book" /></button>` : null}
+        ${!settings.hiddenCornerTools.includes('fullscreen') ? html`<${FullscreenButton} class="gm__gear gm__fs" />` : null}
         </div>
       </div>
 
@@ -2392,7 +2401,7 @@ function MatchScreen() {
           setDetail({ kind: 'chess', id, owner: bondPop.ownerId, items: items || null, standInFor: standInFor || null, diy: diy || null, fromBondStrip: popupFrom === 'strip' });
         }} />` : null}
 
-      ${resolved ? html`<${DetailPanel} detail=${resolved} aboveBondPopup=${popupFrom === 'strip' && detail?.fromBondStrip} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }}
+      ${resolved ? html`<${DetailPanel} detail=${resolved} remaining=${detailStock} aboveBondPopup=${popupFrom === 'strip' && detail?.fromBondStrip} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }}
         bonds=${detailBonds} offBonds=${offBonds} loadout=${detailLoadout} ops=${priv?.ops ?? null} side=${dSide} shopOpen=${shopOpen} live=${liveStats} bondTimers=${bondTimers} voice=${true}
         morphMode=${morphMode} unequipAllowed=${unequipAllow}
         onUnequip=${editable && unequipAllow ? (itemUid) => actions.unequip(itemUid) : null}
@@ -2468,6 +2477,8 @@ function MatchScreen() {
     ${replace ? html`<${EquipReplaceDialog} request=${replace.request} getItem=${gd.item}
       onConfirm=${(uid) => closeReplace(uid)} onCancel=${() => closeReplace(null)} />` : null}
 
+    ${poolOverviewOpen && priv?.shop?.chessStock && priv.playerId === myId
+      ? html`<${PoolOverview} shop=${priv.shop} scope=${popupStock({ pub, priv, myId, ownerId: myId })?.scope} onClose=${() => setPoolOverviewOpen(false)} />` : null}
     <${SettingsModal} open=${settingsOpen} onClose=${() => setSettingsOpen(false)} />
     <${DownedPlate} open=${downed} onWatch=${() => setDowned(false)} onLeave=${() => { setDowned(false); setExitOpen(true); }} />
     <${ExitModal} open=${exitOpen} onClose=${() => setExitOpen(false)} solo=${solo} />

@@ -717,7 +717,7 @@ html[data-sp-match][data-sp-slot~="own_side_button"]:not([data-sp-slice~="own_si
 html[data-sp-match][data-sp-slice~="own_side_button"] .effect {
   position: relative; isolation: isolate; background-color: transparent; border-color: transparent;
 }
-html[data-sp-match][data-sp-slice~="own_side_button"] .effect::before {
+html[data-sp-match][data-sp-slice~="own_side_button"] .effect::after {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   border: 0 solid transparent; border-image-repeat: stretch;
   border-image-source: var(--sp-img-own_side_button);
@@ -736,9 +736,10 @@ html[data-sp-match][data-sp-slot~="own_menu_button"]:not([data-sp-slice~="own_me
 html[data-sp-match][data-sp-slice~="own_menu_button"] :is(.gm__corner .gm__gear, .gm__corner .ewheel__btn:not(.has-sprite), .gm .fsbtn) {
   position: relative; isolation: isolate; background-color: transparent; border-color: transparent;
 }
-html[data-sp-match][data-sp-slice~="own_menu_button"] .gm__corner .gm__gear::before,
-html[data-sp-match][data-sp-slice~="own_menu_button"] .gm__corner .ewheel__btn:not(.has-sprite)::before,
-html[data-sp-match][data-sp-slice~="own_menu_button"] .gm .fsbtn::before {
+/* Leave ::before available for the coarse-pointer hit target in devices.css. */
+html[data-sp-match][data-sp-slice~="own_menu_button"] .gm__corner .gm__gear::after,
+html[data-sp-match][data-sp-slice~="own_menu_button"] .gm__corner .ewheel__btn:not(.has-sprite)::after,
+html[data-sp-match][data-sp-slice~="own_menu_button"] .gm .fsbtn::after {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   border: 0 solid transparent; border-image-repeat: stretch;
   border-image-source: var(--sp-img-own_menu_button);

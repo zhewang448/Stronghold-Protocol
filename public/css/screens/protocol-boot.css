@@ -277,6 +277,8 @@
   animation: rcards-in 420ms cubic-bezier(.2, .8, .3, 1) calc(var(--i) * 70ms) both;
 }
 .rcards__art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.rcards__bot-art { display: grid; place-items: center; color: var(--mint-500); }
+.rcards__bot-art > .icon { width: 36%; height: auto; }
 .rcards__bar {
   position: absolute; left: 0; right: 0; bottom: 0; height: calc(92 * var(--px)); display: flex; align-items: center;
   gap: calc(12 * var(--px)); padding: 0 calc(12 * var(--px)); background: rgba(8, 14, 12, .88);

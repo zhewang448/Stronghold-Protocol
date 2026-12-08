@@ -123,6 +123,12 @@ describe('the empty slot of the shop bar', { skip: !ENABLED && 'set SP_E2E=1 (an
       await page.goto(`${base}/dev/game-mock.html?shot=1&phase=PREP&render=fallback&version=regulation`, { waitUntil: 'domcontentloaded' });
       const card = '.shopbar--reg .shopbar__cards .scard:not(.scard--sold)';
       await page.waitForSelector(card);
+      assert.ok(await page.$('.shopbar--reg.stock-above'), 'stock defaults to above the cards');
+      await page.evaluate(async () => {
+        const { settingsStore } = await import('/js/ui/settings.js');
+        settingsStore.set({ shopStockAbove: false });
+      });
+      await page.waitForSelector('.shopbar--reg:not(.stock-above)');
       const showStock = show => page.evaluate(show => globalThis.__MOCK__.mutate(state => {
         const shop = state.priv.shop;
         const operators = shop.slots.filter(slot => slot?.kind === 'chess' && !slot.sold).slice(0, 3);
@@ -165,6 +171,18 @@ describe('the empty slot of the shop bar', { skip: !ENABLED && 'set SP_E2E=1 (an
       await page.$eval('.shopbar-tab__btn', button => button.click());
       await page.waitForSelector('.scard__stock');
       assert.deepEqual((await sizes()).card, baseline.card);
+      await page.evaluate(async () => {
+        const { settingsStore } = await import('/js/ui/settings.js');
+        settingsStore.set({ shopStockAbove: true });
+        globalThis.__MOCK__.mutate(state => {
+          const item = state.priv.shop.slots.find(slot => slot?.kind === 'item');
+          item.remaining = 3;
+        });
+      });
+      await page.waitForSelector('.stock-above .scard--item [data-stock="3"]');
+      assert.ok(await page.$eval('.stock-above .scard--item [data-stock="3"]', badge =>
+        badge.getBoundingClientRect().bottom < badge.closest('.scard').getBoundingClientRect().top));
+      assert.deepEqual(await sizes(), baseline);
     } finally {
       await page.close();
     }

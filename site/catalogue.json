@@ -4,7 +4,7 @@
   "date": "2026-11-29",
   "forkBaselineRelease": "v0.4.0-extended.4",
   "forkCommit": "1b557e608926bdb23a3c1727281a13ae54cb94b7",
-  "forkRelease": "v0.4.2-extended.2",
+  "forkRelease": "v0.4.2-extended.3",
   "upstreamCommit": "b6d8b2ef46ed2da69585ea437c627c5fc2b4145e",
   "upstreamRelease": "v0.4.0",
   "groups": [
@@ -304,11 +304,11 @@
     {
       "group": "battle",
       "id": "visible-stock",
-      "title": "商店与盟约页，能看到真实库存",
-      "benefit": "干员、装备余量按当前卡池刷新；盟约详情也能查成员库存，便于安排购买。",
+      "title": "商店、卡池总览与详情显示库存",
+      "benefit": "查看干员和可刷新装备的实时库存与池归属。总览支持搜索、等阶筛选、隐藏耗尽及按余量排序。",
       "upstream": "上游已有库存规则；本库补充面向玩家的余量显示与分组池适配。",
-      "entry": "商店卡片；盟约成员详情",
-      "default": "跟随当前真实卡池",
+      "entry": "商店右上方 → 卡池总览；卡片与干员详情",
+      "default": "规程普通商店余量默认在卡面上方，可切换到下方",
       "scope": "共享池、个人自选与独立池分别计算",
       "image": "shop-portrait-default.webp",
       "code": "public/js/ui/gameLogic/shop.js",
@@ -321,7 +321,7 @@
       ],
       "imageSource": "docs/img/features/shop-portrait-default.webp",
       "imageSha256": "ce7679696a6de25c96368ff597823a4d287be08da3217826027532abd0e4b609",
-      "releaseStatus": "已发布能力；画面与源码细节按标注",
+      "releaseStatus": "v0.4.2-extended.3 新增总览；配图为旧版商店示意",
       "picture": {
         "file": "assets/screenshots/shop-portrait-default.webp",
         "width": 720,

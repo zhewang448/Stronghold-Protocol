@@ -229,6 +229,7 @@ html[data-fit] :is(.app-root, .st, .sw, .proto, .lo, .guide, .ach) {
   left: var(--fit-l, 0px); right: var(--fit-r, 0px); top: var(--fit-t, 0px); bottom: var(--fit-b, 0px);
 }
 @media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {.spov--grouped .spov__groups { gap: 6px; }}
-@media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {.spov--grouped .spov__group-tab { flex: none; min-height: 44px; padding: 6px 8px; font-size: 12px; }}
+@media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {.spov--grouped .spov__group-tab { flex: none; min-height: var(--tap-min); padding: .08rem .12rem; font-size: clamp(10px, .23rem, 12px); }
+@media (max-height: 430px) and (pointer: coarse), (max-height: 430px) and (any-pointer: coarse) { .spov__group-label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; } }}
 @media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {.spov--grouped .spov__readonly { flex: none; font-size: 12px; gap: 8px; }}
 @media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {.spov--grouped .spov__readonly button { min-height: 44px; padding: 6px 8px; font-size: 12px; }}
