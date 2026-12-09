@@ -25,7 +25,8 @@
 // tools/versions/<slug>.mjs holds each version's build profile (pins, adapters, expected counts). M0 built the data;
 // M2 tools bootstrap a selected version per process/worker (DESIGN §35.22.7–§35.22.9). Since M1 (DESIGN §35.23) a
 // server serves the versions it enables, plays their rooms in version match hosts, and the page loads their data
-// (server/versions.js, public/js/versions.js). All five versions are enabled by default. SP_VERSIONS or the `versions` option may narrow the enabled list;
+// (server/versions.js, public/js/versions.js). Nothing set enables every id here; SP_VERSIONS or the `versions`
+// option narrows the list.
 // The lobby preselects regulation; act2autochess remains the identity of unversioned records.
 
 import { N_ } from './i18n.js';
