@@ -787,13 +787,15 @@ const DIY_PROTOTYPE_FALLBACK_SKILL = 2;
  * - `diy`: the slots (tier, elite id, the shop level that lists them, the rarity requirement), the prototype picks per
  *   slot tier (DIY_EXTRA_PROTOTYPES) and the skill / module each carries there (`locked`: its 补位 rows' selection at
  *   that tier — "技能携带规则与系统补位时一致"), the owned-6★ pool (obtainable, not a roster operator: no chess names it,
- *   hidden chess included — "不可甄选加入已在名单中的固定干员" — and not a collab, DIY_EXCLUDED_TEAMS: `excluded`) and, for
+ *   hidden chess included — "不可甄选加入已在名单中的固定干员" — with collabs limited to DIY_COLLAB_ALLOWED) and, for
  *   every pick, its faction ids (`mainPower` and every `subPower`: "依据其「所属势力」「隐藏势力」等属性决定其盟约") and the
  *   core bonds whose `powerIdList` meets them, else `constData.fallbackBondId` (协防干员) — PRTS 「卫戍协议」
  *   "甄选加入的干员会根据其实际阵营所属分配核心盟约，若没有可匹配的则改为分配协防干员盟约".
  */
 function buildBackups(ctx, chess) {
   const { act, ac, charTable } = ctx;
+  const collabContext = ctx.collabTables && { ...ctx, ...ctx.collabTables };
+  const unitContext = (id) => charTable[id] ? ctx : collabContext;
   const need = new Map();   // charId → Map(statusKey → status)
   const addNeed = (charId, st) => {
     if (!need.has(charId)) need.set(charId, new Map());
@@ -849,31 +851,33 @@ function buildBackups(ctx, chess) {
   const roster = new Set(Object.values(act.charShopChessDatas).map((r) => r.charId).filter(Boolean));
   const teamsOf = (ch) => [ch.mainPower?.teamId ?? ch.teamId, ...(ch.subPower || []).map((p) => p?.teamId)].filter(Boolean);
   const excludedTeams = new Set(DIY_EXCLUDED_TEAMS);
-  const legal6 = Object.keys(charTable).filter((id) => {
-    const ch = charTable[id];
+  const candidates = new Set([...Object.keys(charTable), ...DIY_COLLAB_ALLOWED]);
+  const legal6 = [...candidates].filter((id) => {
+    const ch = unitContext(id).charTable[id];
     return id.startsWith('char_') && requirements.has(ch.rarity) && ch.profession !== 'TOKEN' && ch.profession !== 'TRAP'
       && !ch.isNotObtainable && !roster.has(id);
   }).sort(naturalCmp);
   const collabNumber = (ch) => DIY_EXCLUDED_NUMBER_PREFIXES.some((p) => new RegExp(`^${p}\\d`).test(ch.displayNumber || ''));
-  const excluded = legal6.filter((id) => !(IS_DEFAULT && DIY_COLLAB_ALLOWED.includes(id)) && (teamsOf(charTable[id]).some((team) => excludedTeams.has(team)) || collabNumber(charTable[id])));
+  const excluded = legal6.filter((id) => !DIY_COLLAB_ALLOWED.includes(id) && (teamsOf(charTable[id]).some((team) => excludedTeams.has(team)) || collabNumber(charTable[id])));
   for (const t of DIY_EXCLUDED_TEAMS) if (!excluded.some((id) => teamsOf(charTable[id]).includes(t))) warn(`DIY_EXCLUDED_TEAMS: no owned-6★ pick of team ${t}`);
   const ownedPool = legal6.filter((id) => !excluded.includes(id));
   for (const id of ownedPool) for (const st of diyStatuses.values()) addNeed(id, st);
 
   const units = {};
   for (const id of [...standInIds, ...ownedPool]) {
-    const unit = buildUnitHead(ctx, id);
+    const source = unitContext(id);
+    const unit = buildUnitHead(source, id);
     unit.standsIn = (standsIn.get(id) || []).sort(naturalCmp);
     unit.forms = {};
     for (const st of [...need.get(id).values()].sort(statusCmp)) {
-      const form = buildUnitForm(ctx, id, st);
+      const form = buildUnitForm(source, id, st);
       if (form.tokens.length && unit.standsIn.length) warn(`unit ${id}@${statusKey(st)}: summons ${form.tokens.join(', ')} have no tokens.json variant for a stand-in owner`);
       unit.forms[statusKey(st)] = form;
     }
     units[id] = unit;
   }
   for (const id of need.keys()) if (!units[id]) warn(`unit ${id}: needed but neither a stand-in nor an owned pick`);
-  const tokens = buildDiyTokens(ctx, units, ownedPool);
+  const tokens = buildDiyTokens(unitContext, units, ownedPool);
 
   // the season's own core bonds: autoChessData lists every season's (规程's still has 拉特兰 lateranoShip, which
   // act3autochess does not load), and a pick whose faction has none here falls back to 协防干员
@@ -881,7 +885,7 @@ function buildBackups(ctx, chess) {
   const fallback = act.constData.fallbackBondId;
   const operators = {};
   for (const id of [...new Set([...ownedPool, ...Object.values(prototypes).flat()])].sort(naturalCmp)) {
-    const ch = charTable[id];
+    const ch = unitContext(id).charTable[id];
     const powers = [];
     for (const p of [ch.mainPower ?? { nationId: ch.nationId, groupId: ch.groupId, teamId: ch.teamId }, ...(ch.subPower || [])]) {
       for (const k of ['nationId', 'groupId', 'teamId']) if (p?.[k] && !powers.includes(p[k])) powers.push(p[k]);
@@ -1138,11 +1142,12 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
  * @param {object} units backups `units`
  * @param {string[]} owned the owned-6★ picks (their forms are the DIY slot statuses)
  */
-function buildDiyTokens(ctx, units, owned) {
-  const { charTable, battleEquip } = ctx;
+function buildDiyTokens(unitContext, units, owned) {
   const owners = new Map();   // tokenId → [{ key, variant, produced }]
   const makes = (list) => list.includes('talent') || list.includes('skill');
   for (const charId of owned) {
+    const ctx = unitContext(charId);
+    const { charTable, battleEquip } = ctx;
     for (const [key, form] of Object.entries(units[charId]?.forms || {})) {
       if (!form.tokens.length) continue;
       const { phase, level, skillLevel, equipLevel } = form.status;
@@ -1188,14 +1193,15 @@ function buildDiyTokens(ctx, units, owned) {
         }
         if (!owners.has(tokenId)) owners.set(tokenId, []);
         const texts = form.talents.filter((t) => t.tokenKey === tokenId).map((t) => t.desc || '');
-        owners.get(tokenId).push({ key: `${charId}@${key}`, variant: v, produced, texts });
+        owners.get(tokenId).push({ key: `${charId}@${key}`, variant: v, produced, texts, ctx });
       }
     }
   }
   const out = {};
   for (const tokenId of [...owners.keys()].sort(naturalCmp)) {
     const list = owners.get(tokenId);
-    out[tokenId] = summonRecord(ctx, tokenId, charTable[tokenId], Object.fromEntries(list.map((o) => [o.key, o.variant])), list.some((o) => o.produced), list.flatMap((o) => o.texts));
+    const { ctx } = list[0];
+    out[tokenId] = summonRecord(ctx, tokenId, ctx.charTable[tokenId], Object.fromEntries(list.map((o) => [o.key, o.variant])), list.some((o) => o.produced), list.flatMap((o) => o.texts));
   }
   return out;
 }
@@ -3988,6 +3994,20 @@ async function main() {
   const note = commitNote(PROFILE, VERSION_SLUG, GAMEDATA_COMMIT);
   if (note) log(note);
   const ctx = await loadContext();
+  const missingCollabs = DIY_COLLAB_ALLOWED.filter((id) => !ctx.charTable[id]);
+  if (missingCollabs.length) {
+    // [ASSUMED] For a collab absent from the historical client, use the pinned 第二期下半
+    // operator tables. The season still supplies the DIY slots, roster exclusions and bonds.
+    const tables = {
+      charTable: 'character_table', skillTable: 'skill_table', rangeTable: 'range_table',
+      uniequip: 'uniequip_table', battleEquip: 'battle_equip_table',
+    };
+    ctx.collabTables = Object.fromEntries(await Promise.all(Object.entries(tables).map(async ([key, file]) =>
+      [key, await loadGamedata(`excel/${file}.json`, DEFAULT_PROFILE)])));
+    for (const id of missingCollabs) {
+      if (!ctx.collabTables.charTable[id]) throw new Error(`missing DIY collab operator ${id} in fallback tables`);
+    }
+  }
   log('building…');
   // one pass of the operator builders per potential rank (潜能 1–6, ctx.potRank): the full-potential pass is the data,
   // annotated below with what every lower rank changes (attachPotential)

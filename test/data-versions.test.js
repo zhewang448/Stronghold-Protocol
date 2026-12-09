@@ -17,6 +17,8 @@ import { DEFAULT_VERSION, LOBBY_DEFAULT_VERSION, VERSIONS, versionById, versionS
 import { loadProfile, pinGroupOf, pinnedShaOf } from '../tools/versions/profiles.mjs';
 import { bondActiveType, selfBackupPreset, launchModes, launchMilestones, applyAdapters } from '../tools/versions/adapters.mjs';
 import { validateReferences } from '../shared/plugins/validate.js';
+import { diyPool, diyRecord, diySlotIds, diyTokenOwner, isDiyModule, validateDiyPicks } from '../shared/diy.js';
+import { KITTED_CHARS } from '../server/sim/content/kits/index.js';
 import { DATA_DIR, VERSION_DATA_FILES, getData, getVersionData, loadData, resetVersionData, versionDataDir } from '../server/data.js';
 import { createStaticHandler, startServer } from '../server/index.js';
 import { hasDefaultGamedata } from './helpers/defaultGamedata.js';
@@ -28,6 +30,43 @@ const EN =JSON.parse(readFileSync(join(ROOT, 'public', 'i18n', 'en.json'), 'utf8
 const BUILT = ['backups', 'bands', 'bonds', 'bosses', 'chess', 'choices', 'config', 'effects', 'enemies', 'factions', 'garrisons',
   'items', 'stages', 'tokens', 'waves'];
 const OTHERS = VERSIONS.filter((v) => v.id !== DEFAULT_VERSION);
+const COLLABS = ['char_456_ash', 'char_1029_yato2', 'char_1048_orchd2', 'char_4123_ela', 'char_4141_marcil', 'char_4182_oblvns', 'char_4217_makoto'];
+
+test('all versions offer and compose the seven collab DIY operators at both tiers (#31)', () => {
+  for (const version of VERSIONS) {
+    const dir = join(ROOT, 'data', version.dir);
+    const data = Object.fromEntries(['backups', 'chess', 'bonds'].map((name) => [name, readJson(dir, name)]));
+    const options = { data, kitted: KITTED_CHARS };
+    for (const tier of [5, 6]) {
+      const slot = diySlotIds(data).find((id) => data.chess[id].tier === tier);
+      const pool = diyPool(tier, options);
+      for (const charId of COLLABS) {
+        const label = `${version.id} tier ${tier} ${charId}`;
+        assert.ok(pool.includes(charId), label);
+        const elite = data.chess[data.chess[slot].goldenId];
+        const forms = Object.values(data.backups.units[charId].forms);
+        const form = forms.find((f) => f.status.equipLevel === elite.status.equipLevel);
+        assert.equal(form.skills.length, 3, label);
+        for (const form of forms) {
+          for (const tokenId of form.tokens) {
+            assert.ok(data.backups.tokens[tokenId]?.variants[diyTokenOwner(charId, form.status)], label);
+          }
+        }
+        for (const skill of form.skills) {
+          for (const uniEquipId of [null, ...form.modules.filter(isDiyModule).map((m) => m.uniEquipId)]) {
+            const pick = { charId, skillIndex: skill.index, uniEquipId };
+            assert.equal(validateDiyPicks({ [slot]: pick }, options).ok, true, label);
+            for (const elite of [false, true]) {
+              const record = diyRecord(slot, pick, { elite, data });
+              assert.equal(record?.skill.skillId, skill.skillId, label);
+              assert.ok(record.bonds.length && record.bonds.every((id) => data.bonds[id]), label);
+            }
+          }
+        }
+      }
+    }
+  }
+});
 const REBUILD_ALL = `rebuild every version: ${VERSIONS.map((v) => `node tools/build-data.mjs --version ${v.id}`).join('; ')} `
   + '(a version also reads data/assets.json, data/tuning.json and docs/research/*.json, so a default-side change to those can make it stale)';
 /**
@@ -315,18 +354,16 @@ test('data/versions/act2autochess-v2_1: the same-id records that differ from tod
   assert.deepEqual(changedIn(diyOps, (o) => o.powers), ['char_003_kalts', 'char_1044_hsgma2', 'char_1050_chen3', 'char_1502_crosly',
     'char_4055_bgsnow', 'char_4132_ascln', 'char_4133_logos', 'char_4195_radian', 'char_4204_mantra']);
   assert.deepEqual(changedIn((b) => b.units, (u) => Object.values(u.forms || {}).map((f) => (f.modules || []).map((m) => m.uniEquipId))),
-    ['char_2012_typhon', 'char_2025_shu', 'char_300_phenxi', 'char_4138_narant']);
+    ['char_1029_yato2', 'char_2012_typhon', 'char_2025_shu', 'char_300_phenxi', 'char_4138_narant']);
   // the 自选 pools: the 12 operators released after 03-14 are absent (怒潮凛冬 among them; 冻河, 国度 and 塔露拉 from CN 2.7.91);
-  // 银灰, 空弦, 卡涅利安 and 伺夜 are V2_1-only 自选 picks (pending: the kitted gate drops them); 焰狐龙梓兰 and 结城理 are not
-  // excluded yet
+  // 银灰, 空弦, 卡涅利安 and 伺夜 are V2_1-only 自选 picks (pending: the kitted gate drops them).
   const minus = (a, b) => a.filter((c) => !b.includes(c)).sort();
-  const localCollabs = ['char_456_ash', 'char_1029_yato2', 'char_1048_orchd2', 'char_4123_ela', 'char_4141_marcil', 'char_4182_oblvns', 'char_4217_makoto'];
   const later = ['char_1015_aglna2', 'char_1051_headb2', 'char_1052_kalts2', 'char_4226_veen', 'char_4228_closur', 'char_4229_aphris',
     'char_4230_mcnist', 'char_4231_clemnt', 'char_4235_thumpy', 'char_4244_tocka', 'char_4246_dminon', 'char_4247_oxi'];
   const own = ['char_172_svrash', 'char_332_archet', 'char_426_billro', 'char_427_vigil'];
-  assert.deepEqual([minus(Object.keys(today.diy.operators).filter(id => !localCollabs.includes(id)), Object.keys(v21b.diy.operators)), minus(Object.keys(v21b.diy.operators), Object.keys(today.diy.operators))], [later, own]);
-  assert.deepEqual([minus(today.diy.ownedPool.filter(id => !localCollabs.includes(id)), v21b.diy.ownedPool), minus(v21b.diy.ownedPool, today.diy.ownedPool), v21b.diy.ownedPool.length], [later, own, 67]);
-  assert.deepEqual([minus(today.diy.excluded, v21b.diy.excluded), minus(v21b.diy.excluded, today.diy.excluded)], [[], v21b.diy.excluded.filter(id => localCollabs.includes(id)).sort()]);
+  assert.deepEqual([minus(Object.keys(today.diy.operators), Object.keys(v21b.diy.operators)), minus(Object.keys(v21b.diy.operators), Object.keys(today.diy.operators))], [later, own]);
+  assert.deepEqual([minus(today.diy.ownedPool, v21b.diy.ownedPool), minus(v21b.diy.ownedPool, today.diy.ownedPool), v21b.diy.ownedPool.length], [later, own, 74]);
+  assert.deepEqual(v21b.diy.excluded, today.diy.excluded);
   const v21 = read('versions/act2autochess-v2_1', 'enemies');
   assert.deepEqual([v21.enemy_2085_skzjxd.rank, v21.enemy_10040_cnvbln.notCountInTotal], ['NORMAL', true]);
 });

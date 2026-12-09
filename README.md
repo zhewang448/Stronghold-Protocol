@@ -1,6 +1,6 @@
 # 卫戍协议：盟约 · Stronghold Protocol: Alliance
 
-![扩展源码版本](https://img.shields.io/badge/version-0.4.2--extended.3-blue)
+![扩展源码版本](https://img.shields.io/badge/version-0.4.2--extended.4-blue)
 ![基础游戏版本](https://img.shields.io/badge/version-0.4.2-2ea44f)
 ![许可](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
@@ -17,7 +17,7 @@ A non-commercial fan remake of the Arknights mode *Stronghold Protocol: Alliance
 
 [本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/) · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [特色图鉴](docs/FORK-FEATURES.md) · [本库特色详解](#本库特色详解) · [和朋友一起玩](#和朋友一起玩) · [更新记录](docs/LOCAL-CHANGELOG.md) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
 
-> 当前源码对应扩展版 **`v0.4.2-extended.3`**，新增卡池总览，改善手机商店、主题与对局设置，并跟进上游第 103 轮。 [下载](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [发布说明](docs/RELEASE-V0.4.2-EXTENDED.3.md)
+> 当前源码对应扩展版 **`v0.4.2-extended.4`**，六个赛季的自选编队均支持 7 名联动干员。 [下载](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [发布说明](docs/RELEASE-V0.4.2-EXTENDED.4.md)
 >
 > 非官方、非商业同人项目，与《明日方舟》官方无隶属或授权关系。游戏素材与数据的权利归原权利人；代码、素材及截图的许可边界见 [NOTICE.md](NOTICE.md)。
 

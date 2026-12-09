@@ -992,9 +992,11 @@ function diyLayout(stageId, wanted) {
  */
 export function diyScenarios() {
   const configs = diyConfigs();
-  // Append the scoped November extension after complete historical chunks. Inserting
-  // operators ahead of the prototypes would reshuffle all existing seed/lineup pairs.
+  // Append extensions after complete historical chunks to preserve existing seed/lineup pairs.
   const extension = new Set(['char_4247_oxi', 'char_4246_dminon', 'char_4244_tocka']);
+  if (toolVersion !== DEFAULT_VERSION) {
+    for (const id of ['char_456_ash', 'char_1029_yato2', 'char_1048_orchd2', 'char_4123_ela', 'char_4141_marcil', 'char_4182_oblvns', 'char_4217_makoto']) extension.add(id);
+  }
   const old = configs.filter(c => !extension.has(c.pick.charId));
   const added = configs.filter(c => extension.has(c.pick.charId)).map(c => ({ ...c, group: 'extension' }));
   const chunks = [];
