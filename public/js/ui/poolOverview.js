@@ -74,7 +74,7 @@ export function PoolOverview({ priv, scope, onClose, wishlist = null }) {
       ${!visible.length ? html`<p role="status">${kind === 'wishes' && !wishlist.list.length ? t('点击干员或装备左上角的星标，加入心愿单。') : t('没有匹配的条目')}</p>` : null}
       ${groups.filter(([, entries]) => entries.length).map(([value, entries]) => html`<section key=${value ?? 'stock'}>
         ${value !== null ? html`<h4>${t('等阶')} ${value}</h4>` : null}
-        <div class="pool-overview__grid">${entries.map(row => html`<div key=${row.key} class="pool-overview__cell"><button type="button"
+        <div class="pool-overview__grid">${entries.map(row => html`<div key=${row.key} class=${wishlist?.visible ? 'pool-overview__cell has-wish-star' : 'pool-overview__cell'}><button type="button"
           class=${`pool-overview__card${row.count === 0 ? ' is-empty' : ''}`} aria-pressed=${row.key === selectedId}
           onClick=${() => setSelectedId(row.key === selectedId ? null : row.key)}>
           <${UnitThumb} kind=${row.kind} id=${row.id} rec=${row.card} tier=${row.tier} />

@@ -157,7 +157,7 @@ function shopStockLabel(slot, free) {
 function withCardTools(card, reason, armed, wishlist, idx) {
   const content = reason && reason !== t('已售出') && !armed ? html`<${Tooltip} text=${reason} block=${true} class="scard-wrap">${card}<//>` : card;
   const star = wishlist?.slots[idx];
-  return star && !star.hidden ? html`<div class="scard-tools">${content}<${WishStar} star=${star} shop=${true} toggle=${wishlist.toggle} /></div>` : content;
+  return star && !star.hidden ? html`<div class=${cx('scard-tools', reason && 'has-disabled-card', armed && 'has-armed-card')}>${content}<${WishStar} star=${star} shop=${true} toggle=${wishlist.toggle} /></div>` : content;
 }
 
 function ShopStock({ slot, free }) {
@@ -672,6 +672,7 @@ export function ShopBar({ priv, wishlist = null, editable, collapsed, refreshBus
   const layout = Number.isInteger(shop.layout?.chess) && Number.isInteger(shop.layout?.item) ? shop.layout : null;
   const { chess: chessSlots, item: itemSlots } = splitShopSlots(slots, layout);
   const frozen = !!shop.frozen;
+  const hasWishStars = wishlist?.slots.some(star => star && !star.hidden);
   const funds = Number(priv?.funds) || 0;
   const remaining = Math.max(0, (priv?.deployCap ?? 8) - (priv?.deployCount ?? 0));
   const lvReason = shopBlockReason('levelUp', { config: data.get('config'), priv, editable });
@@ -752,7 +753,7 @@ export function ShopBar({ priv, wishlist = null, editable, collapsed, refreshBus
       chrome.frozenIconOn = chrome.frozenIconOn || uiUrl(assets, 'shopPanel/frozen_icon2') || '';
       chrome.refreshIcon = chrome.refreshIcon || uiUrl(assets, 'shopPanel/refresh_icon') || '';
     }
-    return html`<${Fragment}><${ShopBackdrop} model=${backdrop} /><section class=${cx('shopbar', 'shopbar--reg', frozen && 'is-frozen', focusedPortrait && 'has-portrait-focus', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed', hasStock && 'has-stock', settings?.shopStockAbove && 'stock-above')} style=${regChromeStyle(chrome)}
+    return html`<${Fragment}><${ShopBackdrop} model=${backdrop} /><section class=${cx('shopbar', 'shopbar--reg', frozen && 'is-frozen', focusedPortrait && 'has-portrait-focus', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed', hasWishStars && 'has-wish-stars', hasStock && 'has-stock', settings?.shopStockAbove && 'stock-above')} style=${regChromeStyle(chrome)}
         data-reg-theme=${themeKey || undefined} ref=${barRef} aria-label=${t('调度中心')}>
       <div class="shopbar__cluster" ref=${clusterRef}>
         <div class="shopbar__tools">
@@ -779,7 +780,7 @@ export function ShopBar({ priv, wishlist = null, editable, collapsed, refreshBus
               if (!s) return html`<${EmptyCard} key=${`e${i}`} reg=${true} face=${emptyFace} />`;
               if (s.sold) return html`<${SoldCard} key=${`s${i}`} reg=${true} face=${emptyFace} />`;
               const reason = shopBlockReason('buy', { config: data.get('config'), priv, editable, slot: s, ...LOOKUPS });
-              return html`<${ChessCard} key=${`c${i}:${s.id}`} slot=${s} idx=${i} wishlist=${wishlist} priv=${priv} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} offBonds=${offBonds} focusedPortrait=${focusedPortrait}
+              return html`<${ChessCard} key=${`c${i}:${s.id}`} slot=${s} idx=${i} priv=${priv} frozen=${slotFrozen(s, frozen)} wishlist=${wishlist} onBuy=${onBuy} onDetail=${onDetail} offBonds=${offBonds} focusedPortrait=${focusedPortrait}
                   reg=${true} faceModel=${faceModels?.chess?.[Math.max(1, Math.min(6, Number(data.lookup('chess', s.id)?.tier) || 1)) - 1]} facePack=${facePack} still=${still}
                   reason=${reason} armed=${armed === armKey('c', i, s)} onTap=${editable ? (idx) => tapCard('c', idx, s, 'chess', reason, onBuy) : null} />`;
             })}
@@ -790,7 +791,7 @@ export function ShopBar({ priv, wishlist = null, editable, collapsed, refreshBus
                 if (!s) return html`<${EmptyCard} key=${`ie${i}`} item=${true} reg=${true} face=${emptyFace} />`;
                 if (s.sold) return html`<${SoldCard} key=${`is${i}`} item=${true} reg=${true} face=${emptyFace} />`;
                 const reason = shopBlockReason('buy', { config: data.get('config'), priv, editable, slot: s, ...LOOKUPS });
-                return html`<${ItemCard} key=${`i${i}:${s.id}`} slot=${s} idx=${i} wishlist=${wishlist} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} reason=${reason}
+                return html`<${ItemCard} key=${`i${i}:${s.id}`} slot=${s} idx=${i} frozen=${slotFrozen(s, frozen)} wishlist=${wishlist} onBuy=${onBuy} onDetail=${onDetail} reason=${reason}
                   reg=${true} faceModel=${faceModels?.item?.[Math.max(1, Math.min(6, Number(data.lookup('items', s.id)?.tier) || 1)) - 1]} facePack=${facePack} still=${still}
                   armed=${armed === armKey('i', i, s)} onTap=${editable ? (idx) => tapCard('i', idx, s, 'item', reason, onBuy) : null} />`;
               })
@@ -809,7 +810,7 @@ export function ShopBar({ priv, wishlist = null, editable, collapsed, refreshBus
     </section><//>`;
   }
 
-  return html`<${Fragment}><${ShopBackdrop} model=${backdrop} /><section class=${cx('shopbar', frozen && 'is-frozen', focusedPortrait && 'has-portrait-focus', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed')} ref=${barRef} aria-label=${t('调度中心')}>
+  return html`<${Fragment}><${ShopBackdrop} model=${backdrop} /><section class=${cx('shopbar', frozen && 'is-frozen', focusedPortrait && 'has-portrait-focus', !editable && 'is-locked', showReward && 'has-reward', armed && 'has-armed', hasWishStars && 'has-wish-stars')} ref=${barRef} aria-label=${t('调度中心')}>
     <div class="shopbar__tools">
       <span class="shopbar__remain">${t('剩余可放置角色：')}<b class=${cx('num', remaining === 0 && 't-orange')}>${remaining}</b></span>
       <button type="button" class=${cx('toolbtn', 'toolbtn--ice', frozen && 'is-on')} disabled=${!!frzReason} onClick=${onFreeze}
@@ -833,7 +834,7 @@ export function ShopBar({ priv, wishlist = null, editable, collapsed, refreshBus
           if (!s) return html`<${EmptyCard} key=${`e${i}`} face=${emptyFace} />`;
           if (s.sold) return html`<${SoldCard} key=${`s${i}`} face=${emptyFace} />`;
           const reason = shopBlockReason('buy', { config: data.get('config'), priv, editable, slot: s, ...LOOKUPS });
-          return html`<${ChessCard} key=${`c${i}:${s.id}`} slot=${s} idx=${i} wishlist=${wishlist} priv=${priv} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} offBonds=${offBonds}
+          return html`<${ChessCard} key=${`c${i}:${s.id}`} slot=${s} idx=${i} priv=${priv} frozen=${slotFrozen(s, frozen)} wishlist=${wishlist} onBuy=${onBuy} onDetail=${onDetail} offBonds=${offBonds}
               focusedPortrait=${focusedPortrait} backing=${covenantBacking} reason=${reason} armed=${armed === armKey('c', i, s)} onTap=${editable ? (idx) => tapCard('c', idx, s, 'chess', reason, onBuy) : null} />`;
         })}
       </div>`}
@@ -843,7 +844,7 @@ export function ShopBar({ priv, wishlist = null, editable, collapsed, refreshBus
             if (!s) return html`<${EmptyCard} key=${`ie${i}`} item=${true} face=${emptyFace} />`;
             if (s.sold) return html`<${SoldCard} key=${`is${i}`} item=${true} face=${emptyFace} />`;
             const reason = shopBlockReason('buy', { config: data.get('config'), priv, editable, slot: s, ...LOOKUPS });
-            return html`<${ItemCard} key=${`i${i}:${s.id}`} slot=${s} idx=${i} wishlist=${wishlist} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} reason=${reason}
+            return html`<${ItemCard} key=${`i${i}:${s.id}`} slot=${s} idx=${i} frozen=${slotFrozen(s, frozen)} wishlist=${wishlist} onBuy=${onBuy} onDetail=${onDetail} reason=${reason}
               backing=${covenantBacking} armed=${armed === armKey('i', i, s)} onTap=${editable ? (idx) => tapCard('i', idx, s, 'item', reason, onBuy) : null} />`;
           })
           : layout?.item === 0 ? null : html`<${EmptyCard} item=${true} face=${emptyFace} />`}

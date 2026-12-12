@@ -519,7 +519,7 @@ function MatchScreen() {
   const roomRules = useStore((s) => effectiveRoomRules(s.room));
   const morphMode = ruleOption(roomRules, 'morphPairing');
   const unequipAllow = ruleOption(roomRules, 'unequip') === 'allow';
-  const prepLoadoutOpen = ruleOption(roomRules, 'prepLoadout') === 'prep';
+  const prepLoadoutOpen = ruleOption(roomRules, 'prepLoadout') === 'prep' && phase === PHASE.PREP && priv && !priv.ready && !spectator;
   const hasOffers = !!pub?.offers?.length;
   const editable = !offerBlocksPrep(pub?.offers) && phase === PHASE.PREP && !!priv && alive && !priv.ready && !watchingOther && !hasPersonalChoice;
   // the phases that can draw a shop (showShop mounts the canvas in them; the preload below is seat-gated, not phase-gated)
@@ -2290,7 +2290,7 @@ function MatchScreen() {
         readyBusy=${readyBusy} readyCount=${readyCount} playerCount=${solo ? 1 : aliveCount}
         pen=${pen} penAvail=${penAvail} onPen=${togglePen} config=${gd.config} frozenAt=${frozenAt}
         live=${liveLpNow} spectator=${spectator}
-        prepAction=${prepLoadoutOpen && phase === PHASE.PREP && priv && !priv.ready && !spectator
+        prepAction=${prepLoadoutOpen
           ? html`<${LoadoutButton} from="prep" size="sm" class="gm__prep-loadout" />` : null}
         spectators=${specFacts.list} myId=${myId} isHost=${specFacts.isHost} onRemoveSpectator=${removeSpectator} room=${modRoom}
         held=${hudIn === 'wait'} />
@@ -2323,7 +2323,7 @@ function MatchScreen() {
         observe=${cc ? { canObserve: (p) => observeTarget(p, pub, myId, { observing: watchingOther, ownDone: localDone, liveWatch: playerSettings.watchDuringBattle === true }), observing: watchingOther, onBack: backHome } : null}
         badges=${teamBadges} />
 
-      <div class="gm__effects">
+      <div class=${cx('gm__effects', prepLoadoutOpen && 'has-prep-loadout')}>
         <${SpeedVote} pub=${pub} myId=${myId} onVote=${actions.speedVote} />
         <${UniteSkipVote} pub=${pub} myId=${myId} onVote=${actions.uniteSkipVote} />
         <${EffectsList} effects=${viewedEffects} command=${showPrep && !watchingOther && priv?.command && !spectator ? html`<${BandCommand} command=${priv.command} priv=${priv} view=${view} editable=${editable} />` : null} />

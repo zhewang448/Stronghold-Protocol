@@ -1,6 +1,6 @@
 // MovCloud PR #922 b3a9a994 (GPL-3.0-or-later), adapted to this fork's grouped 4–20-seat roster.
 // Local interaction [ASSUMED]: hover previews, avatar clicks pin, and battlefield navigation dismisses the preview.
-import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
+import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, BondDisc } from './components.js';
 import { UnitThumb, BandIcon, RichText } from './gameComponents.js';
 import { bondDisplay, visibleStripBonds } from './bondStrip.js';
@@ -246,6 +246,12 @@ export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, vi
     };
     document.addEventListener('pointerdown', away, true);
     return () => document.removeEventListener('pointerdown', away, true);
+  }, [open, panelRef]);
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    panel.setAttribute('data-flyout-open', '');
+    return () => panel.removeAttribute('data-flyout-open');
   }, [open, panelRef]);
   const down = (event) => {
     dragged.current = false;

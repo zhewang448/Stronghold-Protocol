@@ -944,6 +944,7 @@ export async function createShopHost(opts = {}) {
       syncWish(index, el, box);
       syncCardMarks(el, filterMarks(marks[index]));
     }
+    hotspots.classList.toggle('has-wish-stars', wishEls.size > 0);
     // A recreated slot is appended, so it would sit after higher indices (Tab order 1, 2, 0).
     orderCardHotspots(cardEls, wishEls);
   }

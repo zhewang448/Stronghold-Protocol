@@ -200,7 +200,7 @@
   {
     "id": "team-flyout",
     "source": "public/js/ui/teamFlyout.js",
-    "localSha256": "d3125ebe407aac79b5f4eec6fbc811e531448c3dd3642464a46750f17330e3b2",
+    "localSha256": "c4ff502aebeadd577adb267f6a9ff2d67f9a890ecf6c7925554f6d1964d1f1cd",
     "localBaseCommit": "5d7f51f82bdf108cd948eb9ea6d3c357889a02ae",
     "localRelease": "v0.4.2-extended.5",
     "upstreamCommit": "296bcc21e38ea93e803dcefe797ece1478d13ff7",

@@ -174,9 +174,9 @@
    and cards without a star keep their own transform. */
 .scard-tools { transition: transform var(--t-fast) var(--ease-out); }
 .scard:not(.is-disabled, .scard--sold, .scard-tools .scard):hover,
-.scard-tools:hover:has(.scard:not(.is-disabled)) { transform: translateY(-.08rem); }
+.scard-tools:not(.has-disabled-card):hover { transform: translateY(-.08rem); }
 .scard:not(.is-disabled, .scard--sold, .scard-tools .scard):active,
-.scard-tools:active:has(.scard:not(.is-disabled)) { transform: translateY(-.04rem); }
+.scard-tools:not(.has-disabled-card):active { transform: translateY(-.04rem); }
 .scard:not(.is-disabled):not(.scard--sold):hover,
 .scard-tools:hover .scard:not(.is-disabled) { border-color: var(--mint-400); box-shadow: 0 0 0 1px var(--mint-400), 0 .1rem .24rem rgba(23, 249, 183, .22); box-shadow: 0 0 0 1px var(--mint-400), 0 .1rem .24rem color-mix(in srgb, var(--mint-glow) 22%, transparent); }
 .scard.is-disabled { cursor: not-allowed; }
@@ -283,7 +283,7 @@
    than 768 px the left-docked detail reaches down over the bar's first cards (bottom 87 px from the screen's bottom,
    devices.css) and took the confirming tap on their top quarter (640×360: 108 of 144 points; user playtest #6 item 10) */
 .shopbar.has-armed { z-index: 10; }
-.scard.is-armed:not(.scard-tools .scard), .scard-tools:has(.scard.is-armed) {
+.scard.is-armed:not(.scard-tools .scard), .scard-tools.has-armed-card {
   z-index: 3; transform: translateY(-.16rem) scale(1.08) !important;
 }
 .scard.is-armed {

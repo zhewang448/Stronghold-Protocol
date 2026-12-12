@@ -1485,10 +1485,10 @@
 .gm__prep-loadout { min-height: .44rem; height: auto; max-width: min(3.6rem, 30vw); padding-block: .08rem; white-space: normal; }
 .gm__prep-loadout .lo-entry__icon { width: 1.25em; height: 1.25em; object-fit: contain; flex: none; }
 /* Move the entire hit area below the optional loadout row, including when its label wraps. */
-.gm__hud:has(.gm__prep-loadout) .gm__effects:has(.speed-vote) { margin-top: max(calc(24px * var(--sp-ui, 1)), calc(.46 * var(--t))); }
+.gm__effects.has-prep-loadout .speed-vote { margin-top: max(calc(24px * var(--sp-ui, 1)), calc(.46 * var(--t))); }
 @media (max-height: 480px) {
   /* The pool button's invisible 44px touch area can reach above its face (z-index 12). */
-  .gm__hud:has(.gm__prep-loadout) .speed-vote { z-index: 13; }
+  .gm__effects.has-prep-loadout .speed-vote { z-index: 13; }
 }
 .speed-vote {
   display: inline-flex; align-items: center; gap: .1rem; min-height: max(28px, .44rem); max-width: 32vw;
@@ -1845,7 +1845,7 @@ button.speed-vote:hover, .speed-vote[aria-pressed="true"] { color: var(--mint-40
 /* PR #922 b3a9a994: icon-only bonds, independent horizontal cells and a strategy square in every roster row. */
 .team .team__row { min-height: 28px; }
 /* Keep the backdrop above the movable signal palette while looking up teammates. */
-.team:has(.team__fly.is-open) { z-index: 6; }
+.team[data-flyout-open] { z-index: 6; }
 .team__fly { position: absolute; inset: 0 auto 0 100%; width: 0; z-index: 6; pointer-events: none; }
 .team__fly-bg { position: absolute; z-index: -1; inset: -.07rem auto -.07rem 0; background: rgba(9, 11, 12, .92); box-shadow: 0 .06rem .24rem #0007; pointer-events: none; }
 .team__fly-window { position: absolute; left: 0; box-sizing: border-box; min-width: 0; padding: 0 3px; pointer-events: auto; overflow: hidden; }
@@ -1996,7 +1996,7 @@ button.speed-vote:hover, .speed-vote[aria-pressed="true"] { color: var(--mint-40
 .wish-star:focus-visible { outline: 2px solid var(--mint-400); }
 .pool-overview__cell, .bpop__wish-member, .scard-tools { position: relative; min-width: 0; }
 .pool-overview__cell .pool-overview__card, .bpop__wish-member .bpop__member { width: 100%; height: 100%; }
-.pool-overview .pool-overview__cell:has(.wish-star) .uthumb .uthumb__tier { left: 0; top: auto; bottom: 0; }
+.pool-overview .pool-overview__cell.has-wish-star .uthumb .uthumb__tier { left: 0; top: auto; bottom: 0; }
 .pool-overview .pool-overview__filters .btn { padding-inline: 8px; }
 .pool-overview .pool-overview__filters input[type="search"] { flex-basis: 7em; }
 .pool-overview .pool-overview__scope { margin-inline-start: auto; }
@@ -2022,7 +2022,7 @@ button.speed-vote:hover, .speed-vote[aria-pressed="true"] { color: var(--mint-40
   width: min(var(--tap-min), var(--wish-tap-width)); height: var(--tap-min);
 }
 /* Keep raised stars and the tool row within the shop, below open bond and detail panels. */
-.shopbar:has(.scard-tools) { isolation: isolate; }
+.shopbar.has-wish-stars { isolation: isolate; }
 /* About a quarter of the 1.55/1.56rem card. The cluster or canvas stage already scales its children. */
 .scard-tools { display: flex; --wish-size: .38rem; }
 /* Leave the right edge to the star. Regulation puts copy pips on the left, above the promotion tag. */
@@ -2040,8 +2040,8 @@ button.speed-vote:hover, .speed-vote[aria-pressed="true"] { color: var(--mint-40
   width: var(--tap); height: var(--tap);
 }
 /* At 75% UI size the invisible area can reach the row above. Its buttons keep their taps. */
-.sp-coarse .shopbar:has(.wish-star--shop) .shopbar__tools,
-.sp-coarse .shop-webgl__hotspots:has(.wish-star--shop) :is(.shop-webgl__hit--freeze, .shop-webgl__hit--refresh) { z-index: 13; }
+.sp-coarse .shopbar.has-wish-stars .shopbar__tools,
+.sp-coarse .shop-webgl__hotspots.has-wish-stars :is(.shop-webgl__hit--freeze, .shop-webgl__hit--refresh) { z-index: 13; }
 :root:not(.sp-coarse) .wish-star--shop[aria-pressed="false"] { opacity: 0; pointer-events: none; }
 :root:not(.sp-coarse) .wish-star--shop[aria-pressed="false"]:is(:hover, :focus-visible),
 :root:not(.sp-coarse) .scard-tools:is(:hover, :focus-within) > .wish-star--shop,
@@ -2050,7 +2050,7 @@ button.speed-vote:hover, .speed-vote[aria-pressed="true"] { color: var(--mint-40
 }
 @media (max-height: 430px) {
   .pool-overview__options { padding-top: 2px; }
-  .pool-overview__cell:has(.wish-star) .pool-overview__card { padding-top: 16px; }
+  .pool-overview__cell.has-wish-star .pool-overview__card { padding-top: 16px; }
   .pool-overview .pool-overview__list h4 { margin-block: 3px; }
   .pool-overview__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.2; }
 }
