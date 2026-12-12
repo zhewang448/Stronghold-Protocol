@@ -11,7 +11,7 @@ import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { isHpLoss } from '../../attack.js';
 import {
   hurt, elem, areaAllies, areaAlliesInTiles, fieldAllies, targetsNear, auraAllies, remainingRoute, stayRoute, spawnChildren, nthOf, canCast, BOOM_RADIUS, auraBuff, watchDeaths,
-  unbalancedNow, castSlot, stepToward, setForm,
+  unbalancedNow, castSlot, stepToward, setForm, directShotPick,
 } from './helpers.js';
 import { skill, stealth, ep, refraction, reborn, deathBoom, blockWeight, noAirTargets } from './archetypes.js';
 
@@ -88,24 +88,28 @@ function kitChghmr(ab) {
   }];
 }
 
-/** 管乐家: +atk per second while unblocked; the next attack spends the stacks and stuns.
- *  switchMode (沉郁 / 热情) has no field-wide variation signal — left unused. */
+/** 管乐家: one stack every 0.5 s while unblocked (PRTS 残党乐团管乐家 天赋 「每0.5秒检测一次：若未被阻挡，则获得1层攻击力最终增加30的
+ *  增益（最多叠加30层，普通攻击结束后清空所有层数）」 — no interval key in the data; round 109: it was 1 s); the next attack
+ *  spends the stacks. The stacks are a FINAL_ADDITION (buff template enemy_ltnclr[boost_atk]: added after ATK
+ *  percentages — atkFinal).
+ *  switchMode (沉郁 / 热情) has no field-wide variation signal in this mode — left unused, and with it the 10 s stun:
+ *  「在沉郁变奏下，攻击使目标长时间晕眩」 — enemy_ltnclr[effect_ctlr] grants [effect] only in the Depressed audio state
+ *  (round 107 kit audit: it used to stun on every stack-spending hit). */
+const LTNCLR_CHECK = 0.5;
 function kitLtnclr(ab) {
   const flat = tv(ab, 'atkboostCore.atk', 30);
   const cap = tv(ab, 'atkboostCore.max_stack_count', 30);
-  const stun = tv(ab, 'atkboostCore.attack@stun_duration', 10);
   return [{
     tick(b, e, a, dt) {
       if (e.blockedBy) return;
       a.acc = (a.acc ?? 0) + dt;
-      if (a.acc + 1e-9 < 1) return;
-      a.acc -= 1;
+      if (a.acc + 1e-9 < LTNCLR_CHECK) return;
+      a.acc -= LTNCLR_CHECK;
       a.stacks = Math.min(cap, (a.stacks ?? 0) + 1);
-      b.addBuff(e, { key: 'reg:boost', persist: true, refresh: 'replace', mods: { atkFlat: flat * a.stacks } });
+      b.addBuff(e, { key: 'reg:boost', persist: true, refresh: 'replace', mods: { atkFinal: flat * a.stacks } });
     },
     dealt(c, b, e, a) {
       if (!(a.stacks > 0)) return;
-      if (stun > 0 && c.target && c.target.alive) b.applyStatus(c.target, 'stun', { duration: stun, source: e });
       a.stacks = 0;
       b.removeBuff(e, 'reg:boost');
     },
@@ -241,40 +245,59 @@ function kitMtrbty(ab) {
   }];
 }
 
-/** 马特奥的近卫: two phys shots down a shared row or column. Unblocked damage resistance. */
+/**
+ * 马特奥的近卫 直击 (`CrossBomb`; PRTS 马特奥的近卫 「此技能仅自身未被阻挡，且所在行列（基于射线，碰撞判定）存在…我方单位时可触发」,
+ * 「向目标方向发射2枚爆破弹，每枚爆破弹击中首个目标时爆炸，对1.1半径内的我方单位造成攻击力70%的物理伤害」 — the main game's 70 %; this
+ * mode's blackboard atk_scale is 0.5 (第三期上半) / 0.4 (第三期下半), which the code reads): only while unblocked, the
+ * nearest ally it can target in its row or column sets the direction; each of the `times` bombs flies at the first such
+ * ally that way and bursts there for `atk_scale` × ATK physical on every ally within `projectile_range` (the burst radius,
+ * as 无畏掷弹兵's Bomb — round 107 kit audit: it used to read 1.1 as the shot's reach and hit the locked ally only, blocked
+ * or not). Client prefab (fx index units.enemy_1409_bdguad_2.skills.crossbomb): MultiRangedAttack `triggerDelta` 0.1 — the
+ * bombs 0.1 s apart; projectile_enemy_bdguad FarthestPointMovement `speed` 5, `distance` 0 (no reach of its own: the field's
+ * edge), `_maxHitNum` 1, `_ignoreCamouflage` 1 — a 迷彩 ally is hit and sets the direction too, a 隐匿 one is not (round
+ * 109: they were 0.3 s apart, reached 6 tiles and skipped 迷彩). [ASSUMED] a stun / silence or its death cancelling the
+ * bombs not yet thrown. Unblocked damage resistance (`DmgResist`).
+ */
+const BDGUAD_GAP = 0.1, BDGUAD_SPEED = 5;
 function kitBdguad(ab) {
   const sk = ab.sk.CrossBomb;
   const dr = tv(ab, 'DmgResist.damage_resistance', 0.4);
+  const aim = (b, e) => {
+    let best = null;
+    let bd = Infinity;
+    for (const u of b.allies()) {
+      if (!directShotPick(e, u)) continue;
+      const dx = u.x - e.x, dy = u.y - e.y;
+      if (!(Math.abs(dy) < 0.5 || Math.abs(dx) < 0.5)) continue;
+      const d = hypot(dx, dy);
+      if (!best || d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && u.id < best.id)) { best = u; bd = d; }
+    }
+    return best;
+  };
   return [
     sk && skill(sk, (b, e) => {
-      const range = bb(sk, 'projectile_range', 1.1);
+      const t = aim(b, e);
+      if (!t) return;
+      const radius = bb(sk, 'projectile_range', 1.1);
       const times = Math.max(1, Math.min(4, bb(sk, 'times', 2)));
       const scale = bb(sk, 'atk_scale', 0.5);
-      let best = null;
-      let bd = Infinity;
-      for (const u of b.allies()) {
-        if (!u.alive) continue;
-        const line = Math.abs(u.y - e.y) < 0.5 || Math.abs(u.x - e.x) < 0.5;
-        if (!line) continue;
-        const d = hypot(u.x - e.x, u.y - e.y);
-        if (d > range + 1e-9) continue;
-        if (!best || d < bd || (d === bd && u.id < best.id)) { best = u; bd = d; }
-      }
-      if (!best) return;
-      const shot = () => { if (best.alive) hurt(b, e, best, e.s.atk * scale, 'phys'); };
-      shot();
-      for (let i = 1; i < times; i++) b.after(0.3 * i, shot);
+      const [dx, dy] = axisTo(e, t);
+      const throwBomb = () => {
+        if (!e.alive || e.hidden || e.s.flags.stun || e.s.flags.silence) return;
+        const u = firstOnLine(b, e, dx, dy, Infinity, (o) => directShotPick(e, o));
+        if (!u) return;
+        const atk = e.s.atk * scale;
+        b.addProjectile({ from: e, target: u, speed: BDGUAD_SPEED, visual: 'enemy', source: e, hitDead: true,
+          onHit: (h) => {
+            b.fx('explode', { x: h.x, y: h.y, r: radius, kind: 'crossBomb' });
+            for (const v of areaAllies(b, e, h.x, h.y, radius)) hurt(b, e, v, atk, 'phys', { tags: ['crossBomb'] });
+          } });
+      };
+      throwBomb();
+      for (let i = 1; i < times; i++) b.after(BDGUAD_GAP * i, throwBomb, { owner: e });
     }, {
       sil: true,
-      cond: (b, e) => {
-        const range = bb(sk, 'projectile_range', 1.1);
-        for (const u of b.allies()) {
-          if (!u.alive) continue;
-          const line = Math.abs(u.y - e.y) < 0.5 || Math.abs(u.x - e.x) < 0.5;
-          if (line && hypot(u.x - e.x, u.y - e.y) <= range + 1e-9) return true;
-        }
-        return false;
-      },
+      cond: (b, e) => !e.blockedBy && !!aim(b, e),
     }),
     {
       hitIn(c, b, e) {
@@ -574,7 +597,21 @@ function kitDklord(ab) {
   }];
 }
 
-/** 责罚者: spCost 3 reads as the 4th attack (nthOf). Splash stun. Attack.enemy_key replaces it on death (PRTS: no delay). */
+/** 【责罚】's range: PRTS 萨卡兹子裔责罚者 「自身半径1.0范围内存在我方单位时可触发」 (the blackboard holds only `stun`). */
+const PUNISH_RADIUS = 1;
+
+/**
+ * 萨卡兹子裔责罚者 / 惩戒者. Attack SP (INCREASE_WHEN_ATTACK, spCost 3: nthOf → the 4th attack turn): every strike that lands
+ * charges 【责罚】; once charged, its next attack turn casts it instead of striking, when an ally is within PUNISH_RADIUS —
+ * PRTS 「自身半径1.0范围内存在我方单位时可触发：对范围内的我方单位造成4s晕眩与攻击力100%的物理伤害」 and the site's rule
+ * 「大多数技能自动触发会占用攻击间隔（即可以攻击时不进行攻击，改为触发技能…）」: every ally in that radius, the one it was
+ * about to strike too, takes 100 % ATK physical skill damage and `stun` s of 晕眩 (a lethal hit that redeploys a unit at
+ * once does not stun its new deployment). The cast takes the strike's place (a cleared target list cancels it,
+ * ai.js beforeAttack) and restarts the attack interval as a strike would. With nobody in that radius the attack goes
+ * ahead and the skill stays charged. Silence (the ability is silenceable) blocks the cast, not the charging (PR #1085):
+ * silenced strikes still fill the bar and the first attack turn after the silence casts. PR #1084 (the damage) and
+ * PR #1085 (the charging), merged by hand (DESIGN §37.498, §37.499). Attack.enemy_key replaces it on death (PRTS: no delay).
+ */
 function kitDfat(ab) {
   const sk = ab.sk.StunAttack;
   const n = nthOf(sk);
@@ -582,13 +619,26 @@ function kitDfat(ab) {
   const key = sv(ab.tS, 'Attack.enemy_key');
   return [
     {
-      sil: true,
-      attack(c, b, e, a) {
-        a.n = (a.n ?? 0) + 1;
-        if (a.n % n) return;
-        if (!(dur > 0)) return;
-        for (const u of areaAllies(b, e, e.x, e.y, BOOM_RADIUS)) b.applyStatus(u, 'stun', { duration: dur, source: e });
+      silAware: true,
+      spawn(b, e, a) { a.n = 0; },
+      before(c, b, e, a) {
+        if ((a.n ?? 0) < n - 1 || e.s.flags.silence) return;
+        const allies = areaAllies(b, e, e.x, e.y, PUNISH_RADIUS);
+        if (!allies.length) return;
+        a.n = 0;
+        c.targets = [];
+        e.atkCd = e.s.interval;
+        if (sk) castSlot(b, e, sk);
+        const atk = e.s.atk;
+        for (const u of allies) {
+          if (!u.alive) continue;
+          const seq = u.deploySeq;
+          hurt(b, e, u, atk, 'phys', { isSkill: true });
+          if (u.alive && u.deploySeq === seq && dur > 0) b.applyStatus(u, 'stun', { duration: dur, source: e });
+        }
       },
+      // a strike that landed charges the skill, silenced or not
+      attack(c, b, e, a) { if ((a.n ?? 0) < n - 1) a.n = (a.n ?? 0) + 1; },
     },
     { death(c, b, e) { if (c.reason === 'killed') replaceLater(b, e, key, 0); } },
   ];
@@ -624,6 +674,8 @@ function kitDkmage(ab) {
   ];
 }
 
+// [ASSUMED] Walking runtime children of 饲育者、巨岩蛛、寄生者 and 集养者 use the child's enemy record
+// for kill/leak eligibility. Runtime spawns already stay outside the scheduled wave counter (inTotal).
 /** 饲育者: weighted death spawn (dsfull_tr_1 RandomAction prob1, otherwise prob2, otherwise enemy_3).
  *  The child buff is MOVE_SPEED MULTIPLIER, loadFromBlackboard, value fallback 0. Talent 0.move_speed 2 is ×2.
  *  _useRandomDelay is false and _delayTime is 0, so the summon is immediate. */
@@ -642,7 +694,7 @@ function kitDsfull(ab) {
       if (!key) return;
       const pos = [e.y, e.x];
       const route = remainingRoute(e);
-      const kids = spawnChildren(b, e, key, cnt, { countInTotal: false, pos, route });
+      const kids = spawnChildren(b, e, key, cnt, { pos, route });
       for (let i = 0; i < kids.length; i++) {
         b.addBuff(kids[i], { key: 'reg:fast', persist: true, mods: { moveMul: mul } });
       }
@@ -707,7 +759,7 @@ function kitHarchn(ab) {
       const n = bb(sk, 'cnt', 1);
       const pos = [e.y, e.x];
       const route = remainingRoute(e);
-      spawnChildren(b, e, k, n, { countInTotal: false, pos, route });
+      spawnChildren(b, e, k, n, { pos, route });
     }, { sil: true }),
   ];
 }
@@ -727,7 +779,7 @@ function kitAcpara(ab) {
       if (c.reason !== 'killed' || !v || v === e || v.side !== 'enemy' || !key) return;
       if (v.defId === key) return;
       if (hypot(v.x - e.x, v.y - e.y) > radius + 1e-9) return;
-      spawnChildren(b, e, key, 1, { countInTotal: false, pos: [v.y, v.x], route: remainingRoute(e) });
+      spawnChildren(b, e, key, 1, { pos: [v.y, v.x], route: remainingRoute(e) });
     },
   }];
 }
@@ -975,12 +1027,14 @@ const axisTo = (e, t) => {
  * units.enemy_1403_gunsho.skills.crossattack: 1 + `additionalTimes` 2 shots, `triggerDelta` 0.1 s apart, animKey Skill =
  * GUNSHO_CLIP in data/assets.json; projectile_enemy_gunsho at `_speed` 5), so it takes the attack's turn (DESIGN §35.52):
  * its trigger is its own line check (`own`), its cooldown counts from the clip's end, it stands through the clip. The
- * nearest ally it can target (canTargetAlly: a ranged pick) in its row or column sets the direction; each bolt flies at
- * the first such ally in that direction then. [ASSUMED] the reach (GUNSHO_REACH, as 重弩突袭者's 直击), the first bolt at
- * the cast, a stun / silence or its death cancelling the bolts not yet shot (as 重弩突袭者), a bolt whose ally falls in
- * flight hitting nothing. Not in ENEMY_ATTACK_SKILL_CLIP: that table holds the default season's keys only.
+ * nearest ally it can target in its row or column sets the direction; each bolt flies at the first such ally in that
+ * direction then. PRTS 特殊机制 §直击: only while it is not blocked, along its whole row / column (the bolt's
+ * FarthestPointMovement `distance` 0: no reach of its own), 迷彩 ignored (helpers.js directShotPick) — round 109: it shot
+ * while blocked, reached 6 tiles and skipped 迷彩. [ASSUMED] the first bolt at the cast, a stun / silence or its death
+ * cancelling the bolts not yet shot (as 重弩突袭者), a bolt whose ally falls in flight hitting nothing. Not in
+ * ENEMY_ATTACK_SKILL_CLIP: that table holds the default season's keys only.
  */
-const GUNSHO_SHOTS = 3, GUNSHO_GAP = 0.1, GUNSHO_CLIP = 1.567, GUNSHO_BOLT_SPEED = 5, GUNSHO_REACH = 6;
+const GUNSHO_SHOTS = 3, GUNSHO_GAP = 0.1, GUNSHO_CLIP = 1.567, GUNSHO_BOLT_SPEED = 5;
 
 function kitGunsho(ab) {
   const sk = ab.sk.CrossAttack;
@@ -988,11 +1042,10 @@ function kitGunsho(ab) {
     let best = null;
     let bd = Infinity;
     for (const u of b.allies()) {
-      if (!canTargetAlly(e, u, true)) continue;
+      if (!directShotPick(e, u)) continue;
       const dx = u.x - e.x, dy = u.y - e.y;
       if (!(Math.abs(dy) < 0.5 || Math.abs(dx) < 0.5)) continue;
       const d = hypot(dx, dy);
-      if (d > GUNSHO_REACH + 1e-9) continue;
       if (!best || d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && u.id < best.id)) { best = u; bd = d; }
     }
     return best;
@@ -1004,7 +1057,7 @@ function kitGunsho(ab) {
     b.addBuff(e, { key: 'reg:gunshoAim', duration: GUNSHO_CLIP, flags: { noMove: true } });
     const shoot = () => {
       if (!e.alive || e.hidden || e.s.flags.stun || e.s.flags.silence) return;
-      const u = firstOnLine(b, e, dx, dy, GUNSHO_REACH, (o) => canTargetAlly(e, o, true));
+      const u = firstOnLine(b, e, dx, dy, Infinity, (o) => directShotPick(e, o));
       if (!u) return;
       const atk = e.s.atk;
       b.addProjectile({ from: e, target: u, speed: GUNSHO_BOLT_SPEED, visual: 'enemy', source: e,
@@ -1012,7 +1065,7 @@ function kitGunsho(ab) {
     };
     shoot();
     for (let i = 1; i < GUNSHO_SHOTS; i++) b.after(GUNSHO_GAP * i, shoot, { owner: e });
-  }, { sil: true, cond: (b, e) => !!target(b, e), turn: { atk: true, clip: GUNSHO_CLIP, own: true } })];
+  }, { sil: true, cond: (b, e) => !e.blockedBy && !!target(b, e), turn: { atk: true, clip: GUNSHO_CLIP, own: true } })];
 }
 
 /**
@@ -1021,7 +1074,8 @@ function kitGunsho(ab) {
  * 伤害 ※技能结束后退出掷弹模式，移动速度+0.7，重量-2 ※此技能仅能触发一次，不可沉默，触发技能不需要目标」). Template
  * enemy_boomer_skill_trigger: ON_TAKE_DAMAGE (no 流失), not SILENCED, not blocked → the D2L mode, whose one skill Bomb
  * (`atk_scale`, `projectile_range`) is a NoTargetRangedAttack on Skill_1 (BOOMER_CLIP, data/assets.json); each bomb is a
- * projectile_enemy_boomer at `_speed` 5 and bursts on the first ally (canTargetAlly) in its direction, the burst an area
+ * projectile_enemy_boomer at `_speed` 5 (`_ignoreCamouflage` 1: 迷彩 does not hide an ally from it, 隐匿 does — helpers.js
+ * directShotPick, round 109) and bursts on the first ally in its direction, the burst an area
  * selection; then the Light mode: `Light.move_speed` flat, `Light.mass_level` 重量. [ASSUMED] it stands through the clip,
  * the four bombs leave at its start, a bomb flies on to the field's edge (no range in the data or PRTS; nobody in its way:
  * no burst) and bursts where its ally stood if that ally falls first.
@@ -1054,7 +1108,7 @@ function kitBoomer(ab) {
       if (sk) castSlot(b, e, sk);
       const atk = e.s.atk * scale;
       for (const [dx, dy] of FOUR_DIRS) {
-        const t = firstOnLine(b, e, dx, dy, Infinity, (u) => canTargetAlly(e, u, true));
+        const t = firstOnLine(b, e, dx, dy, Infinity, (u) => directShotPick(e, u));
         if (!t) continue;
         b.addProjectile({ from: e, target: t, speed: BOOMER_BOMB_SPEED, visual: 'enemy', source: e, hitDead: true,
           onHit: (h) => blast(b, e, atk, h.x, h.y) });
@@ -1294,8 +1348,9 @@ function kitMnctur(ab) {
  * 诡核集养者」). Templates dsdivi_tr_1[listener] (ON_APPLIED_MODIFIER: below `0.hp_ratio`, not SILENCED, no split mark) and
  * dsdivi_tr_1 / [2] (summon the skill's `enemy_key` on its own route, ±`offset_bound` around its tile's centre, WALK_ONLY,
  * the split mark at once, dsdivi_tr_1[copy_hp] copying the HP ratio; `_delayTime` 0). Each damage instance it survives —
- * a 流失 too — is a modifier; the offset is two draws of the battle rng (x, then y). The child is uncounted, as every
- * runtime summon here. [ASSUMED] a stun does not stop the forced trigger, the parent does not stand for the Skill clip;
+ * a 流失 too — is a modifier; the offset is two draws of the battle rng (x, then y). The runtime child counts for
+ * leaks and kills, but not the scheduled wave counter. [ASSUMED] a stun does not stop the forced trigger, the parent
+ * does not stand for the Skill clip;
  * the talent's `0.interval` / `0.offset_bound` are not used (the summon has no delay; PRTS's 0.6 square is the skill's
  * `offset_bound` 0.3). Round 84 §37.318 had kept it out (the listener's filter reads a literal 0); PRTS's 50 % is the
  * talent's `0.hp_ratio`.
@@ -1314,7 +1369,7 @@ function kitDsdivi(ab) {
       const oy = (b.rng() * 2 - 1) * bound;
       const pos = [Math.round(e.y) + oy, Math.round(e.x) + ox];
       if (sk) castSlot(b, e, sk);
-      const kids = spawnChildren(b, e, childKey || e.defId, 1, { countInTotal: false, pos, route: remainingRoute(e) });
+      const kids = spawnChildren(b, e, childKey || e.defId, 1, { pos, route: remainingRoute(e) });
       for (const k of kids) {
         k.mem.dsdiviSplit = true;
         k.hp = Math.min(k.s.maxHp, k.s.maxHp * e.hpRatio);
@@ -1330,6 +1385,39 @@ function kitDsdivi(ab) {
  * only a blocker whose blockCnt can cover that weight holds it (battle/blocking.js _blockerFor).
  * The other line names 乌萨斯平民 and 斗士塔露拉. Those units are not in this mode's enemy table.
  */
+/**
+ * 炫目刀技厨师 (enemy_10229_agactr_2): PRTS 「使自身周围一定范围内地面敌人的攻击速度和法术抗性提升」 —
+ * AuraAttributeUp within `range_radius` (2.5) on all ground enemies including self, ignoring targetability, stackable,
+ * not silenceable (format NORMAL): defFlat +`def`, resFlat +`magic_resistance`, aspd +`attack_speed` (PR #1083,
+ * DESIGN §37.497). [ASSUMED] the 0.25 s refresh (no blackboard interval; the same as kitAcblk): a cook that leaks or
+ * walks out of range leaves its aura on a neighbour for at most 0.35 s (auraBuff lasts iv + 0.1); its death clears it.
+ */
+function kitAgactr(ab) {
+  const r = tv(ab, 'AuraAttributeUp.range_radius', 2.5);
+  const aspd = tv(ab, 'AuraAttributeUp.attack_speed', 0);
+  const resFlat = tv(ab, 'AuraAttributeUp.magic_resistance', 0);
+  const defFlat = tv(ab, 'AuraAttributeUp.def', 0);
+  const mods = {};
+  if (aspd) mods.aspd = aspd;
+  if (resFlat) mods.resFlat = resFlat;
+  if (defFlat) mods.defFlat = defFlat;
+  if (!(r > 0) || !Object.keys(mods).length) return [];
+  const iv = 0.25; // [ASSUMED] the refresh: see above
+  const apply = (b, e) => {
+    const key = `reg:agactr:${e.id}`;
+    for (const o of b.enemiesInRadius(e.x, e.y, r)) if (!o.isFlying) auraBuff(b, o, key, iv, mods, null, true);
+  };
+  return [{
+    iv,
+    spawn(b, e) { apply(b, e); },
+    tick(b, e) { apply(b, e); },
+    death(c, b, e) {
+      const key = `reg:agactr:${e.id}`;
+      for (const o of b.enemies) if (o && o.alive) b.removeBuff(o, key);
+    },
+  }];
+}
+
 const UCOMMD_BLOCK = 2;
 function kitUcommd() {
   return [blockWeight(UCOMMD_BLOCK)];
@@ -1400,4 +1488,5 @@ export const REGULATION_KITS = Object.freeze({
   enemy_9031_acrefd: kitAcrefd,
   enemy_9038_achest: kitAchest,
   enemy_1111_ucommd_2: kitUcommd,
+  enemy_10229_agactr_2: kitAgactr,
 });

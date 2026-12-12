@@ -378,6 +378,33 @@ export function bandOffLine(names) {
   return list.length ? t('本局禁用{names}盟约，此策略效果可能无法发挥', { names: list.map((n) => t('【{name}】', { name: n })).join('') }) : '';
 }
 
+/**
+ * Whether the loaded version draws the official bond phase: the 规程 family (config.json `version.family` 'regulation',
+ * the test the HUD, the briefing and the sim already use — regHud.js regulationFamily). Its bonds carry the phase tables
+ * (tools/build-data.mjs writes `phaseType` for every bond). The four 盟约 periods (the default data and the act1 / act2
+ * version files) have none, and their recordings show no numeral above any disc, active or not, at any tier or layer
+ * count, and an active disc ringed by its first threshold (§37.342). The version is the signal, not the bond: a plugin
+ * bond follows the version it is played in.
+ * @param {any} config config.json (data.get('config'))
+ * @returns {boolean}
+ */
+export function bondPhased(config) {
+  return config?.version?.family === 'regulation';
+}
+
+/**
+ * The denominator of a bond's 在场 count: the FIRST threshold, in every version. The popup's 「👥 n/cap」, the strip
+ * disc's tooltip and the detail chip all use it, so the three never disagree. The official popup draws it so in both
+ * families (§37.342): 盟约 维多利亚 7/3 ✓ at 7 members (BV1yyC9BPEXV 1600 s; 投资人 4/3, 调和 1/1), and 规程 不屈
+ * 3/2 ✓ 阶段Ⅱ at 3 members with thresholds [2,3] (the official 规程 screenshot in PR #923, round 11) — not the next
+ * threshold or the top one. The tooltip and the chip have no official reference; they follow the popup.
+ * @param {number[]} thresholds
+ * @returns {number|null} null without thresholds
+ */
+export function bondCountCap(thresholds) {
+  return Array.isArray(thresholds) && Number.isFinite(thresholds[0]) ? thresholds[0] : null;
+}
+
 /** The 规程 phase table measures active effects by members or total battle layers. */
 export function bondStage(entry, phase, phased = true) {
   if (!phased || !isObj(entry) || !entry.active) return 0;

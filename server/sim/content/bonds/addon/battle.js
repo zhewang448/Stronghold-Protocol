@@ -538,7 +538,10 @@ export function install(battle) {
         const u = c.unit;
         // Only a revive: the previous exit was a knock-out and the operator is back before its respawn timer.
         // A retreat (宴 / 史尔特尔 / 伊内丝 / 耀骑士临光), a move, a timer redeploy and the initial deploy stay on the old poll.
-        if (!u || c.initial || c.move || u.removeReason !== 'killed' || !(u.respawnAt > battle.time + 1e-9)) return;
+        // 不屈 revives through the redeploy phase with its timer already at 0 (PR #1069): its free-deploy flag, still set
+        // when this hook runs (registered before 不屈's, which spends it), marks that stand-up as a revive (DESIGN §37.491).
+        const early = u && (u.respawnAt > battle.time + 1e-9 || u.mem?.indomFreeDeploy === true);
+        if (!u || c.initial || c.move || u.removeReason !== 'killed' || !early) return;
         if (raid.some((st) => st.members[ID.raid].has(u))) u.mem.raidReviveSeq = u.deploySeq;
       });
       battle.every(RAID_POLL, () => { for (const st of raid) raidPoll(battle, st); });
@@ -603,10 +606,15 @@ export function install(battle) {
         const sp = num(bb.sp);
         if (sp > 0) for (const o of st.ops) if (onField(o) && o.skill) o.skill.gainSp(sp, 'bond');
       }
-      if (u.alive || u.removed || u.mem[ID.indom] === battle.time) return;
+      if (u.alive || u.removed) return;
       if (banked || (st && battle.rng() < prob(bb, L(battle, st, ID.indom)))) {
-        u.mem[ID.indom] = battle.time;
-        if (battle.redeploy(u, { free: true })) fxOn(battle, 'revive', u, 'bond:indomShip', 'redeploy');
+        // Official `act1autochess_bond_eff_indom[lowland]` (ON_FINISH): CreateCardBuff(UNTIL_NEXT_SPAWN,
+        // respawn_time=0, cost_scale=0). No synchronous redeploy inside `death` and no per-tick lockout —
+        // `_checkRedeploys` deploys the operator at the tick's redeploy phase (or once its tile clears).
+        u.mem.indomFreeDeploy = true;
+        u.mem.indomPending = true;
+        u.respawnAt = Math.min(u.respawnAt, battle.time);
+        c.revivedBy = 'bond:indomShip';
       }
     }, { priority: 10 });
     battle.on('dollSwap', ({ unit: u }) => {
@@ -615,7 +623,15 @@ export function install(battle) {
       if (battle.rng() < prob(st.bb[ID.indom], L(battle, st, ID.indom))) u.mem.indomFreeDeploy = true;
     });
     // the zeroed deployment is the next one, whatever brings it (this redeploy, the 阿戈尔 revive, the 突袭 jump …)
-    battle.on('deploy', ({ unit: u }) => { if (u && u.mem && u.mem.indomFreeDeploy) u.mem.indomFreeDeploy = false; });
+    battle.on('deploy', ({ unit: u }) => {
+      if (!u || !u.mem) return;
+      if (u.mem.indomPending) {
+        u.mem.indomPending = false;
+        u.mem[ID.indom] = battle.time;
+        fxOn(battle, 'revive', u, 'bond:indomShip', 'redeploy');
+      }
+      if (u.mem.indomFreeDeploy) u.mem.indomFreeDeploy = false;
+    });
   }
 
   // 坚守 (tier 2) redirect + thorns, 奥术 vulnerability

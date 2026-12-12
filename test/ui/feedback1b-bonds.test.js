@@ -70,9 +70,9 @@ test('a real 标准 match: 奥术 operators are buyable, three on the board neve
   assert.ok(arc && arc.off === true && arc.active === false && arc.tier === 0 && arc.count === 3, 'the view lists the members as a grey 本局禁用 disc');
   assert.ok(priv.bonds.slice(priv.bonds.findIndex((b) => b.off)).every((b) => b.off), 'off entries come last');
   const off = modeOffBonds(getMode(m.modeId));
-  // without the mode's off set the chip would read the new entry as an ordinary inactive bond (在场 3/3，未激活)
+  // without the mode's off set the chip would read the new entry as an ordinary inactive bond (在场 3/2，未激活)
   const bare = chipOf(BondChips({ bondIds: DATA.chess[members[0]].bonds, bonds: priv.bonds }), 'arcaneShip');
-  assert.match(bare.props.title, /在场 3\/3，未激活/);
+  assert.match(bare.props.title, /在场 3\/2，未激活/);
   const chip = chipOf(BondChips({ bondIds: DATA.chess[members[0]].bonds, bonds: priv.bonds, off }), 'arcaneShip');
   assert.ok(hasClass(chip, 'is-off') && !hasClass(chip, 'is-active'));
   assert.equal(chip.props.title, '奥术：本局禁用（该盟约不会激活）');
@@ -182,12 +182,13 @@ test('bond navigation keeps the card and invokes only the requested direction', 
 });
 
 
-test('the strip stage and popup tiers follow activation, independently of permanent and temporary layers', () => {
+test('盟约 shows activation and total layers without a stage numeral at any tier', () => {
   const props = { bondId: 'arcaneShip', priv: { board: [], hand: [] } };
   for (const tier of [1, 2, 3]) {
     const entry = { bondId: props.bondId, active: true, tier, count: tier * 2, thresholds: [2, 4, 6], layers: 99, tempLayers: 7 };
     const strip = BondStrip({ bonds: [entry], onOpen() {} });
-    assert.equal([...walk(strip)].find(v => v.type?.name === 'BondStage')?.props.tier, tier);
+    assert.equal([...walk(strip)].find(v => v.type?.name === 'BondStage')?.props.stage, 0);
+    assert.equal([...walk(strip)].find(v => v.type?.name === 'BondDisc')?.props.tier, tier);
     const popup = BondPopup({ ...props, entry });
     assert.ok([...walk(popup)].some(v => hasClass(v, 'bpop__check')));
     assert.match(textOf(popup), /106 层/);

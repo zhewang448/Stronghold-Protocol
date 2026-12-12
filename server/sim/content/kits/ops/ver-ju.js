@@ -3,6 +3,7 @@
 // that damage has no fatal step. S2's extra hit has no delay key [ASSUMED: 0.5 s after the enemy is first seen
 // below half HP, once per enemy, dropped if the skill stops first].
 
+import { sortEnemyTargets } from '../../../targeting.js';
 import { DYING, isDying } from './op-saga.js';
 import { enemiesInGrid, giveSp, num, talentBb } from '../shared/tier1.js';
 import { chargeKind, kitSkills, posDur } from '../shared/version.js';
@@ -27,12 +28,27 @@ function applyDying(battle, ju, e, { sp, life, ms }) {
   battle.fx('dying', { x: e.x, y: e.y, id: e.id, from: ju.id });
 }
 
+/**
+ * S1's targets: 「不会选择生命值高于一半的敌人作为目标」 — the enemies she can target in range at or below half HP, never a 重伤
+ * one (client prefab skchr_ju_1: selector `_filerMaxHp` 1, `_maxHpRatio` 0.5, `_maxHpExcludeEqual` 0, `_buffKey` cripple
+ * excluded), in her trait's order.
+ */
+function s1Targets(battle, unit, profile) {
+  const cands = battle.enemiesInKeys(unit.rangeKeys, unit, profile).filter((e) => e && e.alive && !isDying(e) && e.hpRatio <= 0.5);
+  sortEnemyTargets(battle, unit, cands, profile?.priority ?? null);
+  return cands;
+}
+
 function ju(_bb, chess, def) {
   const t0 = talentBb(chess, 0);
   const { skills, skill } = kitSkills(chess, def, (id, rec, sbb) => {
     if (id === S1) return {
       id, kind: chargeKind(rec),
       attack: { atkScale: num(sbb.atk_scale_s1, 1) },
+      // An AUTO skill whose prefab trigger (`_minTargetNum` 1 on that selector) needs such a target: until one is in range
+      // the charge waits and she attacks normally (round 109: the basic strategy cast it at her next attack on anyone, then
+      // the attack found nobody at half HP and she stopped attacking until someone dropped below half)
+      castIf: ({ battle, unit }) => s1Targets(battle, unit, unit.profile).length > 0,
     };
     if (id === S2) return {
       id, kind: 'duration', duration: posDur(rec),
@@ -98,7 +114,11 @@ function ju(_bb, chess, def) {
         if (ctx.attacker !== unit) return;
         const sk = unit.skill;
         if (!sk?.pending || sk.id !== S1) return;
-        ctx.targets = (ctx.targets || []).filter((e) => e && e.hpRatio <= 0.5);
+        // 「不会选择生命值高于一半的敌人作为目标」: choose again among the enemies in range at or below half HP, in the trait's order
+        // (round 107 kit audit: filtering the one heaviest target left her with nobody and the charge stuck). castIf lets the
+        // charge go only with such a target in range, and the cast and this attack run in the same check (onAboutToAttack).
+        const cands = s1Targets(battle, unit, ctx.profile);
+        ctx.targets = cands.length ? [cands[0]] : [];
       }, { owner: unit });
     },
   };

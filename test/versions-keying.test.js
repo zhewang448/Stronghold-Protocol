@@ -103,7 +103,7 @@ const DEFAULT_META = Object.freeze({
 });
 const SHANG = Object.freeze({
   // 自选: the 24 borrowed charId kits (§35.22.9) are kitted; V1_1's owned pool has one operator less (娜斯提)
-  kits: { own: 46, tier: 19, op: 31, pending: 0 }, diy: { kitted: 81, generic: 6, pending: 0 }, standIns: { kitted: 64, generic: 68 },
+  kits: { own: 46, tier: 19, op: 31, pending: 0 }, diy: { kitted: 88, generic: 6, pending: 0 }, standIns: { kitted: 64, generic: 68 },
   items: 44, handlers: 22, battleEffect: 68,
   hammers: ['chess_item_2_03_e', 'chess_item_2_04_e', 'chess_item_2_05_e', 'chess_item_2_06_e'],
   // 上半 has no 紧急调度券, and its 寻呼模块 (eff_acarm075) reads use_equip_add_goods_rule_with_refresh_shop: unbound (M2)
@@ -119,18 +119,18 @@ const EXPECT = Object.freeze({
     cells: ['chess_item_5_08_e_a'],
   },
   'data/versions/act1autochess': SHANG,
-  'data/versions/act1autochess-v1_1': { ...SHANG, diy: { kitted: 80, generic: 6, pending: 0 } },
+  'data/versions/act1autochess-v1_1': { ...SHANG, diy: { kitted: 87, generic: 6, pending: 0 } },
   // 下半 V2_1: the chess and item ids of today's data, 13 chess entries fewer (V2_2's 5 new operators and 8 re-tiered
   // entries); 4 owned 自选 picks borrow the shop kit (银灰, 空弦, 卡涅利安, 伺夜)
   'data/versions/act2autochess-v2_1': {
-    kits: { own: 116, tier: 0, op: 0, pending: 0 }, diy: { kitted: 76, generic: 6, pending: 0 }, standIns: { kitted: 74, generic: 26 },
+    kits: { own: 116, tier: 0, op: 0, pending: 0 }, diy: { kitted: 83, generic: 6, pending: 0 }, standIns: { kitted: 74, generic: 26 },
     items: 54, handlers: 27, battleEffect: 82,
     hammers: ['chess_item_4_09_e', 'chess_item_3_09_e', 'chess_item_3_10_e', 'chess_item_2_03_e'], meta: DEFAULT_META,
     cells: ['chess_item_5_08_e_a'],
   },
   // 规程·序列Ⅰ: every operator has its kit (PENDING_KIT_CHARS is empty); the 10 owned 自选 picks borrow their tier kits
   'data/versions/act3autochess-v3_1': {
-    kits: { own: 3, tier: 66, op: 74, pending: 0 }, diy: { kitted: 68, generic: 3, pending: 0 }, standIns: { kitted: 112, generic: 22 },
+    kits: { own: 3, tier: 66, op: 74, pending: 0 }, diy: { kitted: 75, generic: 3, pending: 0 }, standIns: { kitted: 112, generic: 22 },
     // its items reuse few 盟约 effects (24 records, 13 handlers): no meta override binds, no 突变细胞.
     // 终极维式重锤's hammer_1..5 are the five special hammers; battle parts also cover the regulation buff hooks.
     items: 24, handlers: 13, battleEffect: 88,
@@ -140,7 +140,7 @@ const EXPECT = Object.freeze({
   // 规程·序列Ⅱ: 镜匠 is one more charId kit. 瑰盐, 凯瑟琳 and 诗怀雅 keep a tier kit, so the tier count is one higher
   // and the charId-kit count stays. 莫菲丝 has op-morphs.js (PENDING_NEW_DIY_CHARS is empty).
   'data/versions/act3autochess-v3_1_1': {
-    kits: { own: 3, tier: 67, op: 74, pending: 0 }, diy: { kitted: 69, generic: 3, pending: 0 }, standIns: { kitted: 112, generic: 22 },
+    kits: { own: 3, tier: 67, op: 74, pending: 0 }, diy: { kitted: 76, generic: 3, pending: 0 }, standIns: { kitted: 112, generic: 22 },
     items: 24, handlers: 13, battleEffect: 88,
     hammers: ['chess_item_4_05_e', 'chess_item_3_08_e', 'chess_item_3_09_e', 'chess_item_2_03_e', 'chess_item_5_07_e'],
     meta: { dispatchTicket: [], pager: [], pointer: [], customerBounty: [], scroll: [], customerDestroy: [], cauldron: [] }, cells: [],
@@ -316,6 +316,11 @@ for (const dir of DIRS) {
     }
     const want = EXPECT[label(dir)];
     assert.ok(want, `${label(dir)} has no EXPECT entry: pin its counts`);
+    // #31: every season offers the seven collab picks, with their own kits.
+    for (const id of ['char_456_ash', 'char_1029_yato2', 'char_1048_orchd2', 'char_4123_ela',
+      'char_4141_marcil', 'char_4182_oblvns', 'char_4217_makoto']) {
+      assert.ok(data.backups.diy.ownedPool.includes(id) && diy.kitted.has(id), id);
+    }
     assert.deepEqual({ kitted: diy.kitted.size, generic: diy.generic.size, pending: diy.pending.size }, want.diy);
     assert.deepEqual(standIns, want.standIns);
   });

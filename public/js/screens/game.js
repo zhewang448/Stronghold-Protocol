@@ -51,7 +51,7 @@ import { AiTakeoverPanel } from '../ui/aiTakeover.js';
 // Equipment dropped on an operator whose two slots are used opens the equip-replace dialog (ui/equipReplace.js): the
 // player picks the equipped item to destroy → g.equip {itemUid, targetUid, replaceUid}; 取消 sends nothing. 销毁 is only
 // offered for loose items (equipped ones are locked, ui/facing.js itemDestroyable).
-// Solo battles (ui/matchStatus.js pauseAvailable): the top bar's pause button / Space send g.pause {on}; m.public.paused
+// Solo battles (ui/matchStatus.js pauseAvailable): the bottom-right pause button / Space send g.pause {on}; m.public.paused
 // shows the paused overlay (继续作战 / 放弃模拟) and freezes the HUD clocks. Boss rounds: the top bar shows the level's
 // 120 s countdown and the red DOT overtime warning (m.public.overtimeAt).
 // User playtest #3: the own LP drops live while the own battle's enemies enter the blue gate (item 2: the runner's
@@ -90,7 +90,7 @@ import { effectiveRoomRules, usesEquipHand } from '../../../shared/roomConvenien
 import { html, Spinner, PhaseBanner, ResultDialog, Icon, Button, confirmDialog, closeAllDialogs, useTicker } from '../ui/components.js';
 import { useGameData, GIcon } from '../ui/gameComponents.js';
 import { useFieldView } from '../ui/fieldHost.js';
-import { TopBar, UniteSkipVote, liveLp, ownLeaks, uniteRemaining, tempInfo, tempReadyReason } from '../ui/hud.js';
+import { TopBar, PauseButton, UniteSkipVote, liveLp, ownLeaks, uniteRemaining, tempInfo, tempReadyReason } from '../ui/hud.js';
 import { BondStrip, BondPopup, visibleStripBonds } from '../ui/bondStrip.js';
 import { bondThemeFromPack } from '../ui/bondTheme.js';
 import { TeamPanel } from '../ui/teamPanel.js';
@@ -2125,7 +2125,7 @@ function MatchScreen() {
   const flyoutOwner = popupFrom === 'team' && pub?.players?.find(p => p.playerId === popupOwner && p.alive !== false);
   const navBonds = popupFrom === 'strip' ? stripBonds : flyoutOwner
     ? playerBonds({ pub, priv, myId, ownerId: popupOwner, live: liveLayers, temporary: tempLayersSnapshot }) : [];
-  const popupBondIds = visibleStripBonds(navBonds).map(b => b.bondId);
+  const popupBondIds = visibleStripBonds(navBonds, popupFrom === 'team').map(b => b.bondId);
   const bondNavIndex = popupBondIds.indexOf(bondOpen?.id);
   const bondNavigation = bondNavIndex >= 0 && popupBondIds.length > 1;
   const switchBond = direction => {
@@ -2270,12 +2270,13 @@ function MatchScreen() {
         onExit=${() => setExitOpen(true)} onDrawer=${(t) => setDrawer((d) => (d ? null : t))} onReady=${toggleReady}
         readyBusy=${readyBusy} readyCount=${readyCount} playerCount=${solo ? 1 : aliveCount}
         pen=${pen} penAvail=${penAvail} onPen=${togglePen} config=${gd.config} frozenAt=${frozenAt}
-        pause=${canPause || paused ? { show: canPause, paused, busy: pauseBusy, onToggle: () => togglePause(!paused) } : null}
         live=${liveLpNow} spectator=${spectator}
         prepAction=${prepLoadoutOpen && phase === PHASE.PREP && priv && !priv.ready && !spectator
           ? html`<${LoadoutButton} from="prep" size="sm" class="gm__prep-loadout" />` : null}
         spectators=${specFacts.list} myId=${myId} isHost=${specFacts.isHost} onRemoveSpectator=${removeSpectator} room=${modRoom}
         held=${hudIn === 'wait'} />
+
+      ${canPause || paused ? html`<div class="gm__pause"><${PauseButton} paused=${paused} busy=${pauseBusy} onToggle=${() => togglePause(!paused)} /></div>` : null}
 
       <div class=${cx('gm__bonds', bondTheme && 'gm__bonds--pf')}>
         <button type="button" class="bonds-toggle" aria-expanded=${!bondsCollapsed} aria-controls="match-bond-strip"
@@ -2290,7 +2291,7 @@ function MatchScreen() {
           }}><${Icon} name=${bondsCollapsed ? 'chevronRight' : 'chevronLeft'} /></button>
         <div id="match-bond-strip" class="gm__bond-list" hidden=${bondsCollapsed}>
           <${BondStrip} bonds=${stripBonds} layersDisabled=${layersDisabled} openId=${bondPop && bondPop.ownerId === strip.ownerId ? bondPop.bondId : null}
-            owner=${strip.name} theme=${bondTheme} upstreamStyle=${closureBonds} forecast=${showPrep && strip.self ? priv?.layerForecast : null} onOpen=${(id) => openBond(id, strip.ownerId, 'strip')} />
+            owner=${strip.name} theme=${bondTheme} forecast=${showPrep && strip.self ? priv?.layerForecast : null} onOpen=${(id) => openBond(id, strip.ownerId, 'strip')} />
         </div>
       </div>
 
@@ -2478,7 +2479,7 @@ function MatchScreen() {
       onConfirm=${(uid) => closeReplace(uid)} onCancel=${() => closeReplace(null)} />` : null}
 
     ${poolOverviewOpen && priv?.shop?.chessStock && priv.playerId === myId
-      ? html`<${PoolOverview} shop=${priv.shop} scope=${popupStock({ pub, priv, myId, ownerId: myId })?.scope} onClose=${() => setPoolOverviewOpen(false)} />` : null}
+      ? html`<${PoolOverview} priv=${priv} scope=${popupStock({ pub, priv, myId, ownerId: myId })?.scope} onClose=${() => setPoolOverviewOpen(false)} />` : null}
     <${SettingsModal} open=${settingsOpen} onClose=${() => setSettingsOpen(false)} />
     <${DownedPlate} open=${downed} onWatch=${() => setDowned(false)} onLeave=${() => { setDowned(false); setExitOpen(true); }} />
     <${ExitModal} open=${exitOpen} onClose=${() => setExitOpen(false)} solo=${solo} />

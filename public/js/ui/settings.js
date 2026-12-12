@@ -595,6 +595,10 @@ export function SettingsModal({ open, onClose }) {
     { id: 'deploySnap', category: 'battle', render: () => html`<div data-testid="deploy-snap-setting"><${Toggle} setting="settings.deploySnap" label=${t('部署时按格子吸附')} micro="SNAP TO TILE" value=${s.deploySnap} onChange=${v => updateSettings({ deploySnap: v })} /></div>
       <p class="set-hint">${t('关闭后，拖动中的干员自由跟随指针；松开时仍放入指针下的合法格子。')}</p>
       <p class="set-hint">${t('拖起干员、装备或召唤物，以及放下后选择朝向时，临时收起商店并放大棋盘。关闭后，拿起时既不改变商店的收起状态，也不缩放镜头。')}</p>` },
+    { id: 'autoSaveReplay', category: 'battle', render: () => html`
+      <${Toggle} setting="settings.autoSaveReplay" label=${t('自动保存战斗回放')} micro="AUTO SAVE REPLAY" value=${s.autoSaveReplay} onChange=${(v) => updateSettings({ autoSaveReplay: v })} />
+      <p class="set-hint">${t('对局结算时自动将各回合战斗回放保存到本机 IndexedDB（超出总量上限时自动清理最旧记录），可在「统计数据」的对局记录中重放或导出。')}</p>
+    ` },
     { id: 'shopFoldRewardHint', category: 'controls', render: () => {
       // The canvas shop only (a DOM-bar player has the reminder pill already); offered while a canvas theme is
       // selected, like the card-mark switches.

@@ -1,7 +1,7 @@
 // Browser check of 设置 →「文字大小」 (opt-in, needs Chrome, ~30 s):
 //   SP_E2E=1 CHROME_PATH=… node --test test/ui/text-scale.e2e.test.js
 //
-// A 844×390 landscape phone: 1rem is clamped at 40 px, so the .18rem body text is 7.2 CSS px. The setting steps the text
+// A 844×390 landscape phone: 1rem is clamped at 40 px, with a 13px minimum for settings labels. The setting steps the text
 // root `--t` (css/theme.css) instead of the layout root: the readable text grows, while `documentElement`'s font-size,
 // the modal's rem-sized box and — through the dev mock's 休整期 screen — the field host, the canvas and the shop bar stay
 // exactly where they were. Static counterpart: test/ui/text-scale.test.js.
@@ -52,6 +52,13 @@ describe('文字大小 on a phone (headless Chrome)', { skip: !ENABLED && 'set S
   }
 
   /** What the settings modal shows at this step: the roots, a readable label, its Latin micro label, the box. */
+  const showTextSize = async page => {
+    const tab = '[data-settings-tab="interface"]';
+    await page.waitForSelector(tab, { visible: true, timeout: 15000 });
+    await page.click(tab);
+    await page.waitForSelector('[data-testid="text-size"]', { visible: true });
+  };
+
   const modalMetrics = (page) => page.evaluate(() => {
     const px = (sel, prop = 'fontSize') => {
       const el = document.querySelector(sel);
@@ -69,8 +76,8 @@ describe('文字大小 on a phone (headless Chrome)', { skip: !ENABLED && 'set S
     return {
       root: parseFloat(getComputedStyle(document.documentElement).fontSize),
       // a row's label (round 72 put the section captions — also .set-row__label — above the first row)
-      label: px('.set-row .set-row__label'),
-      micro: px('.set-row .set-row__label .micro'),
+      label: px('[data-setting-id="textSize"] .set-row__label'),
+      micro: px('[data-setting-id="textSize"] .set-row__label .micro'),
       modalWidth: box ? Math.round(box.width) : null,
       bodyOverflowX: body ? body.scrollWidth - body.clientWidth : null,
       outRight: Math.round(outRight),
@@ -86,13 +93,13 @@ describe('文字大小 on a phone (headless Chrome)', { skip: !ENABLED && 'set S
     await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /开始/.test(b.textContent))?.click());
     await page.waitForSelector('.lobby-screen', { timeout: 15000 });
     await page.click('.lobby-screen [data-testid="settings-btn"]');
-    await page.waitForSelector('.modal .set-list', { timeout: 5000 });
+    await showTextSize(page);
     await sleep(200);
 
     const small = await modalMetrics(page);
     assert.equal(small.step, '小', 'the default is the design\'s own sizes');
     assert.equal(small.root, 40, 'a landscape phone clamps the layout root at 40 px');
-    assert.ok(Math.abs(small.label - 0.18 * 40) < 0.1, `the body text starts at the reported 7.2 px (${small.label})`);
+    assert.ok(small.label === 13, `the phone label respects the 13px floor (${small.label})`);
     assert.ok(small.hint && /棋盘/.test(small.hint), 'the row says the layout is not touched');
 
     const step = async (name) => {
@@ -109,8 +116,8 @@ describe('文字大小 on a phone (headless Chrome)', { skip: !ENABLED && 'set S
     const xl = await step('特大');
     assert.equal(md.step, '中');
     assert.equal(xl.step, '特大', 'the pick sticks');
-    assert.ok(md.label > small.label * 1.5 && lg.label > md.label && xl.label > lg.label,
-      `the readable text grows step by step (${[small.label, md.label, lg.label, xl.label].join(' → ')})`);
+    assert.ok(md.label === 13 && Math.abs(lg.label - 0.18 * 76) < 0.1 && xl.label > lg.label,
+      `labels grow once the scaled size clears the 13px floor (${[small.label, md.label, lg.label, xl.label].join(' → ')})`);
     assert.ok(Math.abs(xl.label - 0.18 * 88) < 0.2, `特大 reaches the 88 px text root (${xl.label})`);
     assert.ok(xl.micro > small.micro * 1.9, `the 4.4 px micro labels follow (${small.micro} → ${xl.micro})`);
     for (const m of [md, lg, xl]) {
@@ -125,7 +132,7 @@ describe('文字大小 on a phone (headless Chrome)', { skip: !ENABLED && 'set S
     await page.reload({ waitUntil: 'networkidle0' });
     await page.waitForSelector('.lobby-screen', { timeout: 15000 });
     await page.click('.lobby-screen [data-testid="settings-btn"]');
-    await page.waitForSelector('.modal .set-list', { timeout: 5000 });
+    await showTextSize(page);
     const again = await modalMetrics(page);
     assert.equal(again.step, '特大', 'the choice survives a reload');
     assert.equal(again.root, 40);
@@ -137,7 +144,7 @@ describe('文字大小 on a phone (headless Chrome)', { skip: !ENABLED && 'set S
     const measure = async (textSize) => {
       const { page, problems } = await open(`${base}/dev/game-mock.html?shot=1&phase=PREP&variant=settings`, textSize);
       await page.waitForFunction(() => !!document.querySelector('.screen:not(.gload)'), { timeout: 15000 });
-      await sleep(900);
+      await showTextSize(page);
       const m = await page.evaluate(() => {
         const box = (sel) => {
           const el = document.querySelector(sel);
@@ -150,7 +157,7 @@ describe('文字大小 on a phone (headless Chrome)', { skip: !ENABLED && 'set S
           field: box('.gm__field'),
           canvas: box('.gm__field canvas'),
           shopbar: box('.gm__hud .shopbar'),
-          label: (() => { const el = document.querySelector('.set-row__label'); return el ? parseFloat(getComputedStyle(el).fontSize) : null; })(),
+          label: (() => { const el = document.querySelector('[data-setting-id="textSize"] .set-row__label'); return el ? parseFloat(getComputedStyle(el).fontSize) : null; })(),
         };
       });
       return { ...m, problems, page };
@@ -164,7 +171,7 @@ describe('文字大小 on a phone (headless Chrome)', { skip: !ENABLED && 'set S
     assert.deepEqual(big.field, small.field, 'the field host (host.clientWidth / clientHeight) is unchanged');
     assert.deepEqual(big.canvas, small.canvas, 'and so is the canvas the renderer resizes to it');
     assert.deepEqual(big.shopbar, small.shopbar, 'the shop bar is a fixed HUD box: still the design\'s size');
-    assert.ok(big.label > small.label * 1.9, `while the dialog's readable text grows (${small.label} → ${big.label})`);
+    assert.ok(small.label === 13 && Math.abs(big.label - 0.18 * 88) < 0.1, `while the dialog's readable text grows (${small.label} → ${big.label})`);
     assert.deepEqual(small.problems, []);
     assert.deepEqual(big.problems, []);
     await small.page.close();

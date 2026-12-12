@@ -1,7 +1,7 @@
 // Real-server browser E2E — spectator seats (community report #26, a remake feature: the official room has none). The
 // lobby's 观战 takes a spectator seat; the room lists it under 观战席 (the host's ✕ frees one — that spectator is told
 // room.closed {kicked}); the spectator's room view has 观战中 instead of the ready button; in the match it has no shop,
-// no ready toggle, no emote wheel and reads 观战中 (never "你已被淘汰"), is shown the first player's board in 休整期 by
+// no ready toggle, no sending and reads 观战中 (never "你已被淘汰"), is shown the first player's board in 休整期 by
 // itself and the first field in battle, never holds an m.private, sends nothing but g.watch (plus its own room.spectate /
 // room.loadout), gets its seat back after a reload, and 离开观战 returns it to the lobby.
 // Server side: test/lobby.test.js, test/match/spectator.test.js, test/match/lobby-integration.test.js.
@@ -18,6 +18,18 @@ import { TestClient } from '../helpers/wsClient.js';
 
 const ENABLED = process.env.SP_E2E === '1' && hasChrome() && existsSync(path.join(ROOT, 'public/assets'));
 const ALLOWED = new Set(['room.spectate', 'room.loadout', 'g.watch', 'g.leave', 'room.leave']);
+
+// Spectators can read chat when enabled, but cannot send messages or emotes.
+async function checkReadOnlyCommunication(page) {
+  const button = await page.$('.ewheel__btn:enabled');
+  if (!button) return;
+  await button.click();
+  await page.waitForSelector('.ewheel__dialog');
+  assert.ok(await page.$('.ewheel__item:disabled'));
+  assert.equal(await page.$('.ewheel__item:enabled, .echat__send:enabled'), null);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.ewheel__dialog', { hidden: true });
+}
 
 /** The spectator's own view of the store: still a spectator, never a private view. */
 const specState = (c) => c.page.evaluate(() => {
@@ -41,22 +53,25 @@ describe('spectator seats (community report #26, real server)', { skip: !ENABLED
       await host.open();
       await host.enter('凯尔希');
       const room = await host.createCoop();
-      await host.click('.seat--empty button', '添加 AI 队友');
+      await host.click('[data-testid="add-bot"]', '添加 AI 队友');
 
       // the lobby's 观战 entry
       await spec.open();
       await spec.hookRequests();
       await spec.enter('阿米娅');
-      await spec.click('.mode-card', '同盟模拟');
-      await spec.click('.join-row input');
+      await spec.click('.hub-entry', '同盟模拟');
+      await spec.click('.ally-key input');
       await spec.page.keyboard.type(room.code);
-      await spec.click('.join-row button', '观战');
-      await spec.page.waitForSelector('.room-screen .specbar__who.is-me', { timeout: 10000 });
+      await spec.page.waitForFunction(code => document.querySelector('.ally-key input')?.value === code &&
+        document.querySelector('.ally-key__spec:enabled'), {}, room.code);
+      await spec.page.focus('.ally-key__spec');
+      await spec.page.keyboard.press('Enter');
+      await spec.page.waitForSelector('.room-screen .specbar__who.is-me', { timeout: 20000 });
       const roomView = await spec.page.evaluate(() => ({
-        bar: document.querySelector('.room-bar__right .rs-go')?.textContent || '',
-        barDisabled: !!document.querySelector('.room-bar__right .rs-go')?.disabled,
-        status: document.querySelector('.room-bar__status')?.textContent || '',
-        seats: [...document.querySelectorAll('.seat__name')].map((e) => e.textContent),
+        bar: document.querySelector('.rs-foot__right .rs-go')?.textContent || '',
+        barDisabled: !!document.querySelector('.rs-foot__right .rs-go')?.disabled,
+        status: document.querySelector('.rs-hint')?.textContent || '',
+        seats: [...document.querySelectorAll('.rseat__name')].map((e) => e.textContent),
       }));
       assert.match(roomView.bar, /观战中/);
       assert.equal(roomView.barDisabled, true);
@@ -75,7 +90,7 @@ describe('spectator seats (community report #26, real server)', { skip: !ENABLED
       await host.page.waitForFunction(() => document.querySelectorAll('.specbar__who').length === 1, { timeout: 8000 });
 
       // the match: a spectator is no player to wait for
-      await host.click('.room-bar__right button', '开始模拟', { timeout: 20000 });
+      await host.click('.rs-foot__right button', '开始模拟', { timeout: 20000 });
       for (const c of [host, spec]) await c.waitFor((s) => s.phase === 'INFO_CHECK', 'briefing', 30000);
       assert.match(await spec.page.evaluate(() => document.querySelector('.brief__foot .btn--primary')?.textContent || ''), /观战中/);
       await host.click('.brief__foot .btn--primary', '准备就绪');
@@ -91,7 +106,7 @@ describe('spectator seats (community report #26, real server)', { skip: !ENABLED
         }
         await sleep(300);
       }
-      // 休整期: the first player's board by itself, read-only; no shop / ready / 交流
+      // 休整期: the first player's board by itself, read-only; no shop / ready / sending
       await spec.waitFor((s) => s.phase === 'PREP', 'spectator in prep', 30000);
       await spec.page.waitForSelector('.gm__watching', { timeout: 10000 });
       await spec.page.waitForSelector('.gm__dead--spectator', { timeout: 10000 });
@@ -101,13 +116,13 @@ describe('spectator seats (community report #26, real server)', { skip: !ENABLED
         pill: document.querySelector('.gm__dead')?.textContent || '',
         shop: !!document.querySelector('.shopbar, .shopbar-tab'),
         ready: !!document.querySelector('.readybtn'),
-        emote: !!document.querySelector('.ewheel'),
       }));
       assert.match(prep.watching, /凯尔希/, 'the host\'s board is shown');
       assert.equal(prep.back, 0, 'no 返回自己 — a spectator has no board');
       assert.match(prep.pill, /观战中/);
       assert.doesNotMatch(prep.pill, /淘汰/);
-      assert.deepEqual([prep.shop, prep.ready, prep.emote], [false, false, false]);
+      assert.deepEqual([prep.shop, prep.ready], [false, false]);
+      await checkReadOnlyCommunication(spec.page);
       const sp1 = await specState(spec);
       assert.deepEqual([sp1.spectating, sp1.priv], [true, false]);
       assert.equal(sp1.field?.prep, true);
@@ -125,15 +140,17 @@ describe('spectator seats (community report #26, real server)', { skip: !ENABLED
       const hud = await spec.page.evaluate(() => ({
         text: document.querySelector('.chud')?.textContent || '',
         back: !!document.querySelector('.chud__back'),
-        emote: !!document.querySelector('.ewheel'),
       }));
       assert.match(hud.text, /凯尔希/);
       assert.doesNotMatch(hud.text, /淘汰/);
-      assert.deepEqual([hud.back, hud.emote], [false, false]);
+      assert.equal(hud.back, false);
+      await checkReadOnlyCommunication(spec.page);
       await sleep(1500);
       await spec.shot('battle');
 
       // a reload: the seat comes back with the match
+      // Let the battle's texture and FX requests settle before deliberately unloading it.
+      await spec.page.waitForNetworkIdle({ idleTime: 500, timeout: 30000 });
       await spec.page.reload({ waitUntil: 'domcontentloaded' });
       await spec.page.waitForFunction(() => !!globalThis.__SP__ && !!globalThis.__SP__.store.get().match.public, { timeout: 30000 });
       const sp3 = await specState(spec);

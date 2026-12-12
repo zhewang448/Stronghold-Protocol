@@ -311,6 +311,38 @@ test('the built-in look adds no CSS; a pack writes blob URLs and a default frame
   assert.deepEqual(props, {});
 });
 
+test('offsets persist and clear on theme switches', async () => {
+  const offsets = { center: { x: .1, y: -.15 }, right: { x: -.2, y: .25 } };
+  const open = memoryOpen();
+  const lib = library({ openDb: open });
+  const json = JSON.stringify(manifest({ offsets }));
+  assert.equal((await lib.importEntries([entry('theme.json', json)], json.length)).ok, true);
+  const reloaded = library({ openDb: open });
+  await reloaded.boot();
+  assert.deepEqual(reloaded.get('iron-fan').offsets, offsets);
+
+  const props = {};
+  const root = { style: { setProperty(k, v) { props[k] = v; }, removeProperty(k) { delete props[k]; } }, dataset: {} };
+  applyThemeTo(root, reloaded.get('iron-fan'));
+  assert.equal(root.dataset.spOffset, 'true');
+  for (const key of ['--sp-offset-center-x', '--sp-offset-center-y', '--sp-offset-right-x', '--sp-offset-right-y']) {
+    assert.ok(props[key], key);
+  }
+
+  applyThemeTo(root, { id: 'partial-fan', offsets: { right: { x: 0 } } });
+  assert.equal(root.dataset.spOffset, 'true');
+  assert.ok(props['--sp-offset-right-x']);
+  assert.equal(props['--sp-offset-right-y'], undefined);
+  assert.equal(props['--sp-offset-center-x'], undefined);
+  assert.equal(props['--sp-offset-center-y'], undefined);
+
+  applyThemeTo(root, { id: 'ac_n_initial' });
+  assert.equal(root.dataset.spOffset, undefined);
+  for (const key of ['--sp-offset-center-x', '--sp-offset-center-y', '--sp-offset-right-x', '--sp-offset-right-y']) {
+    assert.equal(props[key], undefined, key);
+  }
+});
+
 test('theme paint rules are gated, and device adaptations load after theme decorations', () => {
   const css = read('public/css/ui-theme.css');
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -327,7 +359,18 @@ test('theme paint rules are gated, and device adaptations load after theme decor
   for (const [, selector, body] of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!/border-image[^;}]*\bfill\b/.test(body)) continue;
     // …and the own avatar frame laid OVER the portrait (§37.455: 可露希尔's ranking frame, its window interior see-through)
-    for (const one of selector.split(',')) assert.match(one.trim(), /::before$|\[data-sp-own-around~="own_avatar_frame"\]\S* \.team \.pavatar::after$|^html\[data-sp-theme="ac_n_initial"\]\[data-sp-slice~="(?:prep_ready|coop|round_result|battleEnd|perfect)"\] /, one.trim());
+    for (const one of selector.split(',')) {
+      const target = one.trim();
+      // The side and corner controls reserve ::before for their icons. Their filled
+      // ::after frame must stay behind the label and never intercept a click.
+      if (/^html\[data-sp-match\]\[data-sp-slice~="own_side_button"\] \.effect::after$/.test(target) ||
+          /^html\[data-sp-match\]\[data-sp-slice~="own_menu_button"\] (?:\.gm__corner \.(?:gm__gear|ewheel__btn:not\(\.has-sprite\))|\.gm \.fsbtn)::after$/.test(target)) {
+        assert.match(body, /z-index:\s*-1;/);
+        assert.match(body, /pointer-events:\s*none;/);
+        continue;
+      }
+      assert.match(target, /::before$|\[data-sp-own-around~="own_avatar_frame"\]\S* \.team \.pavatar::after$|^html\[data-sp-theme="ac_n_initial"\]\[data-sp-slice~="(?:prep_ready|coop|round_result|battleEnd|perfect)"\] /, target);
+    }
   }
   // a theme portrait never makes the 盟约 shop row taller than its cards (§37.233: the empty band under them)
   const hasChar = /\.shopbar:not\(\.shopbar--reg\) \.funds\.has-char\s*\{([^{}]*)\}/.exec(clean);

@@ -836,7 +836,7 @@ function applyUiVariants() {
       store.set((s) => ({ emotes: [...s.emotes, ...Array.from({ length: 10 }, (_, i) => ({ seq: now + i, playerId: 'p3', id: ids[i % ids.length], at: now, watch: ME, count: 10 }))] }));
     }, 600);
   }
-  if (VARIANTS.has('settings')) clickSel('.gm__gear', 400);
+  if (VARIANTS.has('settings')) clickSel('[data-testid="settings-btn"]', 400);
   if (VARIANTS.has('collapsed')) clickSel('.funds__collapse', 400);
   // the first tap on a shop card selects it and opens its detail (there is no ⓘ corner)
   if (VARIANTS.has('detail')) clickSel('.shopbar__cards .scard:not(.scard--sold)', 500);

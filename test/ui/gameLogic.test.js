@@ -806,6 +806,9 @@ describe('keyboard & settings', () => {
   });
   test('sanitizeSettings', () => {
     assert.deepEqual(sanitizeSettings(null), { ...DEFAULT_SETTINGS });
+    assert.equal(sanitizeSettings({}).autoSaveReplay, true, 'older profiles default to recording local battle replays');
+    assert.equal(sanitizeSettings({ autoSaveReplay: false }).autoSaveReplay, false);
+    assert.equal(sanitizeSettings({ autoSaveReplay: 0 }).autoSaveReplay, true);
     assert.deepEqual(sanitizeSettings({ bgm: 3, sfx: -1, voice: 2, muted: 'yes', damageNumbers: false, quality: 'ultra' }),
       { ...DEFAULT_SETTINGS, bgm: 1, sfx: 0, voice: 1, damageNumbers: false, keys: { ...DEFAULT_SETTINGS.keys } },
       'a saved profile without `keys` (before 0.2.0) gets the default key map (test/ui/feedback5-hotkeys.test.js)');

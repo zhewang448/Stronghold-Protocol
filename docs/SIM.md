@@ -754,7 +754,8 @@ hpRegenRatio spCostFlat moveFlat massFlat blockRadiusScale` (重量 levels: 失�
 `blockRadiusScale` = 阻挡半径倍率 − 1, the air-block radius of §1.2; `artsAttackAddition` = 法术攻击加算, added to an arts
 hit's attack at the target's calculation, design/engine.md §5.5);
 multiplicative: `atkMul defMul hpMul resMul moveMul dmgDealtMul dmgTakenMul physTakenMul artsTakenMul trueTakenMul
-elemTakenMul elementalTakenMul healingDealtMul healingTakenMul spRecoveryMul redeployMul atkScaleMul physDealtMul artsDealtMul`.
+elemTakenMul elementalTakenMul healingDealtMul healingTakenMul hpRegenMul spRecoveryMul redeployMul atkScaleMul physDealtMul artsDealtMul`
+(`hpRegenMul` scales the whole 生命回复速度 — flat, max-HP ratio and the base stat —, a 回复 cut such as 引星棘刺 S2's; DESIGN §37.505).
 A `rangeExtend` on a `persist` never-expiring buff is **permanent**: it also widens the initial range (§7.1). It widens
 a running skill's range too, unless that skill's range ignores 攻击距离 (`targeting.noRangeExtend`; PRTS 数值范围 "根据配置
 不同，任何范围都可以受/不受该属性影响" — 信仰搅拌机 S3 "此技能的攻击范围不受“攻击距离”属性影响").
@@ -1179,7 +1180,7 @@ flag alters movement or 失衡.
   `TAKE_DAMAGE` — ready and just hit (重装: "不受技能范围影响，受到伤害时释放技能"; in the data every MANUAL 重装 skill but
   the six of DESIGN §21.29 — 深巡 / 雷蛇 S2, 号角 S2 / S3, 灰毫 S1 / S2 — which are `DEFAULT`, a deliberate deviation (深巡
   S2 then `ACTIVE_RANGE` on its 3-2), and 余 S2 厚礼上宾, `SKILL_RANGE` on its own x-1 since DESIGN §22.10);
-  `SP_FULL` (`ALWAYS`) — immediately;
+  `SP_FULL` (`ALWAYS`) — immediately (the skill's own `castIf`, below, still applies);
   `CUSTOM_RANGE` — an enemy inside `trigger.customRangeGrid` (rotated by the unit direction like every grid); `SEARCH` — an
   enemy inside the INITIAL range, checked every tick (no attack needed: "不受基础策略影响，在初始攻击范围内存在敌人时释放技能");
   `GDGLOW_SKILL_2` — "全场存在可选目标时释放技能": a targetable enemy anywhere (a heal skill: an ally that needs healing),
@@ -1189,7 +1190,15 @@ flag alters movement or 失衡.
   enemy-camp summon) counts like an enemy for a skill that acts on it (`_allyTargetIn`, `allyTargetsOk` — the owner's rule
   of 2026-10-08: with the device alone in range such a skill opens and spends itself, its bullets included, on it): one
   acting through the unit's own attacks, or flagged `allyTargets` by its kit; [ASSUMED] one that picks enemies only waits.
-  Silence blocks activation. The automatic operations cool down (`constants.js AUTO_OP_COOLDOWN` 3 s,
+  A rule only says when to try. A skill's own cast condition, SkillSpec `castIf(ctx)`, has the last word: while it
+  returns false, `activate()` refuses every activation (the automatic ones and a kit's own call alike) and the SP and
+  charges stay. It stands for the client's SkillTrigger: a MANUAL skill whose prefab (`battle/prefabs/[uc]skills`) sets
+  `_useTriggerInManualMode` 1 with a `_minTargetNum` trigger cannot be opened, not even by hand, without that many targets
+  its selector accepts in its range; an AUTO skill's trigger always applies. Seven MANUAL skills carry one (DESIGN
+  §37.507): 陈 S3, 艾丽妮 S2 and 锏 S2 (ground targets); 赤刃明霄陈 S2, 艾丽妮 S3, 锏 S3 and 异客 S3 (ground or air). So
+  第三期's `ALWAYS` rows wait for a target there too. One AUTO skill does (DESIGN §37.508): 矩 S1, whose selector takes
+  only enemies at or below half HP and not 重伤 — the basic strategy would cast it on her next attack at anyone, and the
+  attack would then find nobody. Silence blocks activation. The automatic operations cool down (`constants.js AUTO_OP_COOLDOWN` 3 s,
   "自动操作具有3s冷却，在完成一次操作或作战开始时部署的单位将进入冷却"): a MANUAL skill is auto-cast no sooner than 3 s
   after its previous cast (a charged skill spends its charges 3 s apart) or after its battle-start deployment
   (`Battle._deploy` initial; `battle.flags.startOpCooldown`, default 3 — the test harness sets 0 unless told otherwise);
@@ -1395,6 +1404,7 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
   and the host of 假想敌：淤困, "受到的元素损伤提高至130%") it runs at priority 20, before the 损伤屏障 (菲莱 S1, 纯烬 S2 at −50:
   "损伤屏障于伤害计算前、第一天赋后处理"); the enemy-side amplifier 塑心 精神逆构 (×1.2 凋亡 in her range) has no ordering
   constraint (priority 0 — enemies carry no 损伤屏障).
+- Harold compares the largest filled gauge, including anger, for his healing priority and half-gauge resistance.
 - **Element attached to a damage** (a `damaged` hook: 迭代元素, 灼燃维式重锤, 炎佑, 妮芙 S2, 余 S3 火墙): the hook runs before
   `battle.kill`, so a killing blow still sees the target `alive` at 0 HP — these riders check HP left (attack.js `hasHp`,
   boss: pool HP; kits/shared/tier6.js `elementDmg`) and applyElement itself refuses such a target, so nothing bursts on the corpse.
@@ -1403,6 +1413,7 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
   absorbed after that still carried it [ASSUMED].
 - **盟约·辅助干员 迭代元素** (kits/ops/chess_char_1_15-pithst.js `pithst`): every damage she deals (HP damage > 0; "造成伤害时") attaches `ep_damage_ratio
   × ATK` of 神经, then 灼燃, then 凋亡 (`PITHST_ELEMENTS`); the element applied first bursts, so alone she bursts 神经.
+- Caleido's first and second skills apply ANGER. Her higher talent regeneration tier uses the active ANGER burst, while another element burst grants the ordinary tier.
 
 ### 7.3 SkillSpec schema
 
@@ -2033,6 +2044,8 @@ activation, but is excluded from highest-layer selection. [Official recordings](
 
 Covenant versions retain hidden permanent and temporary balances, highest-layer targeting, totals and helper
 ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noStack` targets.
+
+ANGER uses a separate gauge. Against an enemy it grants 20 ASPD for 15 seconds and deals one source-less elemental hit per second (290 through 2110). Against an operator it grants 50 ASPD and deals 100 true damage per second, gaining 50 per attack up to 600. Burst recovery shortens the lock and the time available for ticks.
 
 ## 规程 v0.4.1 的战斗行为
 

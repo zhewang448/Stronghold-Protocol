@@ -17,7 +17,7 @@ export function newTraining({ version, cs, scenario = newScenario() }) {
 export function trainingScenario(doc, side) {
   oneOf(side, TRAINING_SIDES, 'side');
   const { fields: _fields, ...environment } = doc.environment;
-  return { ...newScenario(), ...environment, players: doc.plans[side] };
+  return { ...newScenario(), ...environment, version: doc.version, players: doc.plans[side] };
 }
 
 export function validateTraining(doc) {

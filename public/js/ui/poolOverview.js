@@ -1,3 +1,4 @@
+import { poolRows } from './gameLogic/poolOverview.js';
 import { useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Modal } from './components.js';
 import { data } from '../data.js';
@@ -30,24 +31,14 @@ export function PoolOverviewEntry({ onOpen, open, collapsed, canvas }) {
     aria-label=${t('卡池总览')} onClick=${onOpen}><span class="btn pool-overview__entry-face"><${Icon} name="search" />${t('卡池总览')}</span></button>`;
 }
 
-export function PoolOverview({ shop, scope, onClose }) {
+export function PoolOverview({ priv, scope, onClose }) {
   const [kind, setKind] = useState('chess');
   const [query, setQuery] = useState('');
   const [available, setAvailable] = useState(false);
   const [tier, setTier] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [byStock, setByStock] = useState(false);
-  const counts = kind === 'chess' ? shop.chessStock : shop.itemStock;
-  const needle = query.trim().toLowerCase();
-  const rows = Object.entries(counts || {}).flatMap(([id, count]) => {
-    const card = data.lookup(kind === 'chess' ? 'chess' : 'items', id);
-    if (!card || available && count === 0) return [];
-    if (needle && ![card.name, card.appellation, id].some(value => value?.toLowerCase().includes(needle))) return [];
-    return [{ id, card, name: card.name || id, tier: card.tier, count }];
-  }).sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name));
-  const tiers = [...new Set(rows.map(row => row.tier))];
-  const visible = tier ? rows.filter(row => String(row.tier) === tier) : rows;
-  if (byStock) visible.sort((a, b) => (a.count ?? Infinity) - (b.count ?? Infinity));
+  const { tiers, visible } = poolRows(priv, { kind, query, available, tier, byStock });
   const selected = visible.find(row => row.id === selectedId);
   const groups = byStock ? [[null, visible]] : tiers.map(value => [value, visible.filter(row => row.tier === value)]);
   const changeKind = value => { setKind(value); setTier(''); setSelectedId(null); };

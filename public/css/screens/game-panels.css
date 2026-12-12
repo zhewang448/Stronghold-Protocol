@@ -280,7 +280,7 @@
 .match-bond-dialog .bpop__head { padding-right: var(--match-bond-close); }
 .match-bond-dialog .bpop__name { font-size: max(calc(.28 * var(--t)), 20px); }
 .match-bond-dialog .bpop__facts { flex-wrap: wrap; }
-.match-bond-dialog .bpop__facts b { font-size: max(calc(.18 * var(--t)), 14px); }
+.match-bond-dialog .bpop__facts b, .match-bond-dialog .bpop__population:not(.is-inactive) .bpop__cap { font-size: max(calc(.18 * var(--t)), 14px); }
 .match-bond-dialog .bpop__sec h4 { font-size: max(calc(.16 * var(--t)), 13px); }
 .match-bond-dialog .bpop__desc { font-size: max(calc(.16 * var(--t)), 12px); }
 .match-bond-dialog :is(.bpop__facts, .bpop__off) { font-size: max(calc(.15 * var(--t)), 12px); }
@@ -1052,7 +1052,7 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .pool-overview__list { min-height: 0; max-height: 48vh; overflow: auto; overscroll-behavior: contain; }
 .pool-overview__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 92px), 1fr)); gap: 6px; padding: 2px; }
 .pool-overview__card { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; padding: 6px;
-  border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text-hi); font-size: max(.13rem, 12px); overflow-wrap: anywhere; }
+  border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text-hi); font-size: max(calc(.13 * var(--t)), 12px); overflow-wrap: anywhere; }
 .pool-overview__card[aria-pressed="true"] { border-color: var(--mint-400); }
 .pool-overview__count { position: absolute; inset: 4px 4px auto auto; min-width: 1.5em; padding: 2px 4px; text-align: center;
   background: var(--bg-ink); color: var(--mint-400); font-size: 15px; }
@@ -1072,7 +1072,9 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 @media (max-height: 430px) {
   .pool-overview { --pool-card-unit: clamp(64px, 1.8rem, 76px); }
   .pool-overview__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--pool-card-unit)), 1fr)); gap: .10rem; }
-  .pool-overview__card { min-height: 44px; padding: .10rem; gap: .06rem; }
+  .pool-overview__card { font-size: max(calc(.16 * var(--t)), 12px); min-height: 44px; padding: .10rem; gap: .06rem; }
+  .pool-overview__detail { min-height: min(20vh, 72px); }
+  .pool-overview__detail :is(h4, p) { margin: 0; }
   .pool-overview__card .uthumb { --ut: calc(var(--pool-card-unit) * .52); }
   .pool-overview__count { inset: .06rem .06rem auto auto; font-size: clamp(12px, .28rem, 15px); }
 }

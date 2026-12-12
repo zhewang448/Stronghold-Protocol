@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { poolRows } from '../../public/js/ui/gameLogic/poolOverview.js';
 import { data } from '../../public/js/data.js';
 import { cardModelFromSlot } from '../../public/js/ui/shop/adapter/model.js';
 import { withContent as withContentSet } from '../helpers/contentSet.js';
@@ -55,5 +56,33 @@ test('a stand-in chess draws the stand-in body while keeping the chess identity'
     assert.equal(model.tier, base.tier);
     assert.equal(model.price, base.price);
     assert.ok(model.portraitFile);
+  });
+});
+
+test('pool search and details use the match pick while stock belongs to the slot', () => {
+  withContent(() => {
+    const priv = { shop: { chessStock: { [SLOT_ID]: 3 } }, diy: { [SLOT_ID]: { charId: PICK_ID, skillIndex: 1 } } };
+    const query = BACKUPS.units[PICK_ID].name;
+    const { visible } = poolRows(priv, { kind: 'chess', query });
+    assert.equal(visible.length, 1);
+    const [row] = visible;
+    assert.equal(row.name, query);
+    assert.equal(row.id, SLOT_ID);
+    assert.equal(row.count, 3);
+    assert.deepEqual(row.card.bonds, BACKUPS.diy.operators[PICK_ID].bonds);
+  });
+});
+
+test('pool tiers stay selectable across searches and depleted stock', () => {
+  withContent(() => {
+    const id = 'chess_char_1_01_a';
+    const priv = { shop: { chessStock: { [id]: null, [SLOT_ID]: 0 } } };
+    for (const filter of [{ query: CHESS[id].name }, { available: true }]) {
+      const options = { kind: 'chess', ...filter };
+      const result = poolRows(priv, { ...options, tier: '6' });
+      assert.deepEqual(result.tiers, [1, 6]);
+      assert.deepEqual(result.visible, []);
+      assert.deepEqual(poolRows(priv, options).visible.map(row => row.id), [id]);
+    }
   });
 });

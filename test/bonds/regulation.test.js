@@ -47,7 +47,7 @@ function close(a, b, msg, eps = 0.05) {
 }
 function gauges(u) {
   const e = u.elem || {};
-  return (e.burn || 0) + (e.neural || 0) + (e.necrosis || 0) + (e.apoptosis || 0) + (e.erosion || 0);
+  return (e.burn || 0) + (e.neural || 0) + (e.necrosis || 0) + (e.apoptosis || 0) + (e.erosion || 0) + (e.anger || 0);
 }
 function abnormal(u) {
   const f = u.s?.flags || {};
@@ -320,7 +320,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     close(hp0 - e.hp, 100, 'yan phys');
     close(gauges(e), 0.06 * u.s.atk, 'yan element');
     // act3autochess_bond_eff_yan_power: RandomSetter element_type over [1, 6) floored → 1..5, one fifth each
-    // (神经, 侵蚀, 灼燃, 凋亡, 狂躁 — necrosis stands in for 狂躁). The top fifth of the roll is not 神经 again.
+    // (神经, 侵蚀, 灼燃, 凋亡, 狂躁). The top fifth of the roll is not 神经 again.
     const rng = h.b.rng;
     const rolled = [];
     for (const r of [0.1, 0.3, 0.5, 0.7, 0.9]) {
@@ -330,7 +330,7 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
       h.b.rng = rng;
       rolled.push(Object.keys(t5.elem || {}).find((k) => t5.elem[k] > 0));
     }
-    assert.deepEqual(rolled, ['neural', 'erosion', 'burn', 'apoptosis', 'necrosis']);
+    assert.deepEqual(rolled, ['neural', 'erosion', 'burn', 'apoptosis', 'anger']);
     const lock = h.b.addBuff(e, { key: 'lock', duration: 10, flags: { burstLock: true } });
     const left0 = (lock && lock.timeLeft) || e.findBuff('lock').timeLeft;
     h.run(0.55);
@@ -2904,8 +2904,29 @@ describe('规程·序列Ⅰ bonds', { concurrency: 1 }, () => {
     hk.step();
     const op = hk.unit('reg_ind');
     hk.b.dealDamage({ source: null, target: op, amount: 1e9, type: 'true' });
+    hk.step();
     assert.equal(op.alive, true);
     assert.equal(living(hk, 'reg_ind_b').length, 0);
+  });
+
+  // PR #1069 defers the 不屈 revive to the redeploy phase with the timer at 0; 突袭 used to recognise a revive only by a
+  // timer still in the future, so the post-revive jump was never armed (DESIGN §37.491).
+  test('突袭 + 不屈: the deferred 不屈 stand-up still counts as a revive for 突袭\'s jump', (t) => {
+    const h = fight(t, {
+      bonds: { raidShip: bond(1, 0, 1), indomShip: bond(1, 205, 1) },
+      spawns: [{ key: 'reg_tank', pos: [9, 8], time: 0 }],
+      pieces: [piece('reg_ri', ['raidShip', 'indomShip'], { row: 12, col: 3 })],
+    });
+    h.step();
+    const u = h.unit('reg_ri');
+    const seen = [];
+    h.b.on('deploy', (c) => { if (c.unit === u && !c.initial) seen.push({ seq: u.deploySeq, raid: u.mem.raidReviveSeq }); });
+    h.b.dealDamage({ source: null, target: u, amount: 1e9, type: 'true' });
+    h.step();
+    h.step();
+    assert.equal(u.alive, true, '不屈 stood the member up');
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].raid, seen[0].seq, 'the stand-up armed the post-revive jump');
   });
 
   test('协防 reduces phys and arts, not true; 独行 and 绝技 buff the season numbers', (t) => {

@@ -101,13 +101,13 @@ describe('规程 official prefab HUD (headless Chrome)', { skip: !ENABLED && 'se
           ring: ring.backgroundImage,
           tint: ring.filter,
           coreTint: core.filter,
-          fallback: getComputedStyle(el.querySelector('.bond__ring')).visibility,
+          fallback: !!el.querySelector('.bond__ring'),
         };
       });
       assert.doesNotMatch(layers.ring, /^none$|bg_active/);
       assert.match(layers.tint, /hue-rotate/);
       assert.equal(layers.coreTint, layers.tint);
-      assert.equal(layers.fallback, 'hidden');
+      assert.equal(layers.fallback, false, 'shared sprites do not render the theme SVG ring');
       await page.evaluate(async () => {
         const M = globalThis.__MOCK__;
         M.mutate((s) => { s.pub.round = 4; s.priv.funds = 13; }); M.pushPublic();

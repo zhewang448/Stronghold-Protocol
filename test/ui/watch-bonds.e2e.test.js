@@ -54,7 +54,7 @@ const stripOf = (c) => c.page.evaluate(() => {
   return {
     owner: el.getAttribute('data-owner'), other: el.classList.contains('is-other'),
     bonds: [...el.querySelectorAll('.bslot')].map((s) => s.getAttribute('data-bond')).sort(),
-    counts: Object.fromEntries([...el.querySelectorAll('.bslot')].map((s) => [s.getAttribute('data-bond'), s.querySelector('.bslot__count')?.firstChild?.textContent ?? null])),
+    counts: Object.fromEntries([...el.querySelectorAll('.bslot')].map((s) => [s.getAttribute('data-bond'), s.querySelector('.bond')?.title.match(/ (\d+)\//)?.[1] ?? null])),
     tag: tag ? tag.textContent.trim() : null,
     tagFont: tag ? parseFloat(getComputedStyle(tag.querySelector('.micro')).fontSize) : null,
     pill: document.querySelector('.chud__layers .vswitch__label')?.textContent?.trim() ?? null,
@@ -167,10 +167,9 @@ async function coopMatch(P, base, { bots = 1, prefix }) {
     await host.click('button', '添加 AI 队友');
     await sleep(600);
   }
-  await guest.open(`?room=${room.code}`);
-  await guest.page.setViewport({ width: 756, height: 366, hasTouch: true, isMobile: true });
-  await guest.page.reload({ waitUntil: 'domcontentloaded' });
-  await guest.page.waitForFunction(() => !!globalThis.__SP__ && !!document.querySelector('.screen'), { timeout: 30000 });
+  // Set touch emulation before navigation. Changing it afterwards reloads the
+  // page and cancels in-flight startup requests before the test can use them.
+  await guest.open(`?room=${room.code}`, { mobile: true });
   await guest.enter('阿米娅');
   await guest.waitFor((s) => s.room?.code === room.code, 'guest joined');
   await startCoopRoom(host, guest);

@@ -618,14 +618,25 @@ test('1_19 野鬃: 夹枪冲锋 wider range, ATK +atk, pushes targets away; elit
   const h2 = run({ units: [{ chessId: idb, row: 9, col: 4 }, { chessId: 'chess_char_1_12_a', row: 9, col: 6 }], flags: { dpInit: 99 } });
   h2.step();
   const wm = h2.unit(idb), est = h2.unit('chess_char_1_12_a');
-  const cost0 = est.base.cost;
+  const catalog = est.def.raw.stats.cost;
+  // the 近卫 placed after her (column-major opening) was undeployed when she came: −1, kept through its free placement
+  assert.equal(est.base.cost, catalog + t.value, 'the free opening placement does not consume the discount (round 107)');
   h2.b.kill(est, null);
   h2.b.kill(wm, null);
   h2.b.redeploy(wm);
-  assert.equal(est.base.cost, cost0 + t.value, 'undeployed 近卫 costs 1 less');
+  assert.equal(est.base.cost, catalog + 2 * t.value, 'her redeploy cuts the undeployed 近卫 again (elite: up to 5)');
   h2.b.redeploy(est);
-  assert.equal(est.base.cost, cost0, 'the discount is consumed by the deployment');
+  assert.equal(est.base.cost, catalog, 'the paid deployment consumes the discount');
   done(h2);
+  // a 【移动】 (moveRedeploy) pays nothing: the discount the guard kept through its free opening placement survives it (round 107 review)
+  const h3 = run({ units: [{ chessId: idb, row: 9, col: 4 }, { chessId: 'chess_char_1_12_a', row: 9, col: 6 }], flags: { dpInit: 99 } });
+  h3.step();
+  const est3 = h3.unit('chess_char_1_12_a');
+  assert.equal(est3.base.cost, catalog + t.value);
+  assert.ok(h3.b.moveRedeploy(est3, 9, 7), 'moved');
+  h3.step();
+  assert.equal(est3.base.cost, catalog + t.value, 'a move neither spends nor restores the discount');
+  done(h3);
 });
 
 test('1_20 雷蛇: 反击电弧 arts on up to 3 enemies, self-stun `stun` s afterwards; 战术防御 SP on hits; elite 雷抗', () => {
@@ -793,19 +804,19 @@ test('2_05 哈洛德: 重症优先 heals the heaviest element load first with ×
   done(h);
 });
 
-test('2_05 哈洛德 (user playtest #5 #3): 侵蚀 counts as element damage for 重症优先 and 我即军营', () => {
+for (const element of ['erosion', 'anger']) test('Harold counts ' + element + ' for target priority and resistance', () => {
   const id = 'chess_char_2_05_a', t = tal(id);
   const h = run({ units: [{ chessId: id, row: 10, col: 4, carryState: READY }, { chessId: 'chess_char_1_02_a', row: 10, col: 5 }, { chessId: 'chess_char_1_10_a', row: 11, col: 5 }] });
   const u = h.unit(id), low = h.unit('chess_char_1_02_a'), eroded = h.unit('chess_char_1_10_a');
   h.step();
   low.hp = low.s.maxHp * 0.3;
-  eroded.elem.erosion = 900;
+  eroded.elem[element] = 900;
   h.step();
   const first = h.hooksOf('attack').find((c) => c.attacker === u);
   assert.equal(first.targets[0], eroded, 'the eroded ally is the heaviest element load');
-  const e0 = eroded.elem.erosion;
-  h.b.dealDamage(null, eroded, { type: 'element', element: 'erosion', amount: 100 });
-  approx(eroded.elem.erosion - e0, 100 * (1 - t.ep_damage_resistance), '我即军营 on an eroded ally over half');
+  const e0 = eroded.elem[element];
+  h.b.dealDamage(null, eroded, { type: 'element', element, amount: 100 });
+  approx(eroded.elem[element] - e0, 100 * (1 - t.ep_damage_resistance), '我即军营 on an eroded ally over half');
   done(h);
 });
 

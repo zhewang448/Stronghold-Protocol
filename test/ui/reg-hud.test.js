@@ -562,7 +562,7 @@ test('regulation card faces follow each theme prefab, including star angles and 
   assert.equal(profession.type, 'span', 'profession tint belongs to a transparent mask, never an img background');
   assert.equal(profession.props.style.maskImage, profession.props.style.WebkitMaskImage);
   assert.equal(profession.props.style.backgroundColor, closure6.profession.color);
-  assert.match(chessNodes.find(node => hasClass(node, 'scard__name')).props.style.fontSize, /12px/);
+  assert.equal(chessNodes.find(node => hasClass(node, 'scard__name')).props.style.fontSize, String(closure6.name.fontSize) + 'rem');
   assert.equal(chessNodes.some((node) => hasClass(node, 'scard__class')), false, 'the face shows profession mark and name only');
   const itemCard = ItemCard({ slot: { kind: 'item', id: 'item_x', price: 2 }, idx: 0, reg: true,
     faceModel: item, facePack: pack, onBuy() {}, onDetail() {} });

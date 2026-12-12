@@ -46,6 +46,7 @@ export const CLIENT_PREFERENCE_FIELDS = Object.freeze([
   bool('settings.themeOwnUi', '自制界面跟随主题', true, settings),
   choice('settings.cursorTheme', '骷髅手指光标', 'system', ['system', 'arknights'], settings),
   choice('settings.cursorSize', '鼠标大小', DEFAULT_CURSOR_SIZE, [DEFAULT_CURSOR_SIZE, ...CURSOR_SIZES], settings),
+  bool('settings.autoSaveReplay', '自动保存战斗回放', true, settings),
   bool('settings.watchDuringBattle', '作战中查看队友', true, settings),
   bool('settings.teamFlyoutHover', '悬停展开队友速查', false, settings),
   { key: 'settings.preloadVoiceLang', label: '预载语音语言', default: ['cn', 'jp'], type: 'voiceLanguages', group: settings },

@@ -90,6 +90,7 @@ import { MoteRing } from './motes.js';
 import { UF, ANIM } from '../../../shared/constants.js';
 import { SpineActor } from './spine.js';
 import { skillAttackMode } from './skillAttack.js';
+import { attackVarietyOf, varietyClips } from './attackVariety.js';
 import { MANIFOLD, isManifold, manifoldCopyForm, manifoldAttackForm } from './manifold.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, hudRings, ringArc, ringStep, RING_STEPS, officialRings, EP_PREFAB, downLabel, HUD_DISC, ELEMENT_RING, itemIconTexture, ITEM_ICON } from './textures.js';
 import { COLORS, TIER_COLORS, ENEMY_FRAME, UNIT, PROJ, BENCH_UNIT, statusIconKey, statusIconSuppressed, BENCH_ITEM } from './style.js';
@@ -1036,6 +1037,12 @@ export class UnitView {
       try {
         actor = new SpineActor(data, entry);
         actor.setSkillIndex(this.skillIndex ?? undefined);
+        // §37.495: the operator's official swing choices (random / in-turn pools, the blow while it blocks); seeded by the
+        // unit id, so its picks do not depend on frame timing
+        if (this.info.kind === 'op') {
+          actor.setVariety(attackVarietyOf(this.info.diy?.charId || this.info.spine || this.info.defId), this.id);
+          actor.blockedNow = () => !!(this.flags & UF.BLOCKED);
+        }
         // Query at attack time: late index loads, skill slots and facing changes need no new model or request.
         actor.skillAttackMode = () => {
           // §34.31 / §35.20 verify operator mappings only; enemy abilities and token controllers keep their roles.
@@ -1062,6 +1069,8 @@ export class UnitView {
       const swap = !!this.actor;
       const deployed = swap && this.alive ? this.actor.deployElapsed() : this._pendingDeployElapsed;
       this._pendingDeployElapsed = null;
+      // §37.495: the official swing choices go on (pool positions, last picks, the random stream, the swing in flight)
+      if (swap) actor.adoptVariety(this.actor);
       if (swap) this._dropActor();
       this.actor = actor;
       this._actorEntry = entry;
@@ -1088,7 +1097,8 @@ export class UnitView {
         // single snapshot while the Front model is only being loaded now (剑雨's clip is 2.17 s), and a model built after
         // the flag dropped used to stand in its idle on the Front model: the turn happened, the skill animation did not
         if (this.flags & UF.SKILL || (this._faceHold > 0 && this._skillFacesFront())) {
-          this.actor.setSkill(true);
+          // a swap's new model restores the skill the old one already had on: its in-turn pools go on (§37.495)
+          this.actor.setSkill(true, { restored: swap });
           // a late Front model starts the clip from its beginning: keep it on screen for the clip's own length (and its
           // End) instead of the window the flag left
           const d = this._skillFaceDur(false) + this._skillFaceDur(true);
@@ -1101,6 +1111,8 @@ export class UnitView {
         // the Front ⇄ Back swap of an attack turn (DESIGN §37.329) in the middle of that attack: the new model goes on with it
         if (swap && req === this._turnReq) this._resumeAttack();
       }
+      // a swing that was not resumed leaves no carried clip for a later swing (§37.495)
+      this.actor.resumeSwing = null;
     }, () => {
       if (req === this._spineReq) { this._spineBusy = false; this._stuckAt = 0; }
       this._releaseEntry(entry);
@@ -2766,6 +2778,8 @@ export class UnitView {
       for (const [name, once] of playedClips(anims, FORMS[this.info.spine || this.info.defId] || null)) {
         if (a.has(name)) out.set(name, out.has(name) ? out.get(name) && once : once);
       }
+      // §37.495: a swing may play an official alternative (render/attackVariety.js) — sized like the attack clip
+      for (const name of varietyClips(a.variety)) if (a.has(name)) out.set(name, false);
       if (!anims.die && a.has('Die')) out.set('Die', false);
     }
     this._clipsOf = a;

@@ -128,7 +128,7 @@ Base stats (from data): `maxHp, atk, def, res` (0–100), `aspd` (100 base), `ba
 | `heal` | `{ source, target, amount }` | before application (mutable amount) |
 | `fatal` | `{ unit, source, credit, dmg, amount, prevented }` | HP would reach 0 — fired by every HP loss of a unit without a boss pool (hits of any type, element bursts, 无来源 damage, `loseHp`); set `prevented`. Order: kits' own savers (10 … −60) → items' 不死 (坚固维式重锤, once per deployment) `PRIO_REVIVE` −100; a running 坚固 window's hook sits at `PRIO_UNDYING_HELD` −99, before a 傀儡师's switch to its 替身 (−100, ahead of the lock — a 本体 holding 不死 does not switch, §22.11). The 复活 are no `fatal` savers since 0.2.0: they answer the knock-out (`death`, below) |
 | `kill` | `{ killer, victim }` | victim hp reached 0; a `killed` ability that keeps the enemy alive (a knock-out into a 重生 / form change, §21.4) hides it from every later handler, the kill count, credit and the bounty |
-| `death` | `{ unit }` | unit removed (ops may redeploy later); the `die` event and the death hooks fire only on removal. Knock-out revives redeploy the operator at once inside it, free, where it lies (PRTS "“复活”的实现方式为：…下次部署的再部署时间和费用归零": the 被击倒时 and 部署时 effects both run, a deploy-timed skill (`activateOnDeploy`) started anew: §25.17.5): items' 复活 (M3茧甲) `PRIO_RESPAWN` 13 → 埃芒加德 `PRIO_BAND_REVIVE` 12 (both `items/battle.js reviveNow`, ctx `revivedBy`) → 阿戈尔 5's first-knock-out revive 11 (a knock-out by the battle-start devour waits for the last devour pass, then the knocked-out members go by board position: §25.22.5) → 不屈 10 |
+| `death` | `{ unit }` | unit removed (ops may redeploy later); the `die` event and the death hooks fire only on removal. Knock-out revives redeploy the operator at once inside it, free, where it lies (PRTS "“复活”的实现方式为：…下次部署的再部署时间和费用归零": the 被击倒时 and 部署时 effects both run, a deploy-timed skill (`activateOnDeploy`) started anew: §25.17.5): items' 复活 (M3茧甲) `PRIO_RESPAWN` 13 → 埃芒加德 `PRIO_BAND_REVIVE` 12 (both `items/battle.js reviveNow`, ctx `revivedBy`) → 阿戈尔 5's first-knock-out revive 11 (a knock-out by the battle-start devour waits for the last devour pass, then the knocked-out members go by board position: §25.22.5) → 不屈 10, which does not stand the operator up inside `death`: it banks a free deploy (`indomFreeDeploy`), sets the respawn timer to 0 and claims the death (`revivedBy`), and the redeploy phase of the same tick stands it up where it lies (the official card buff `UNTIL_NEXT_SPAWN`, respawn time and cost 0), so a second lethal hit in the same tick rolls again (§37.491) |
 | `skillStart` / `skillEnd` | `{ unit, skill }` | |
 | `ammoUsed` | `{ unit, left }` | per ammo consumed |
 | `spGain` | `{ unit, amount }` | mutable |
@@ -361,7 +361,8 @@ the hook-depth guard on scaled hit-count HP; the guard remains unchanged for oth
 ### Community corrections (2026-10-10, §28.25)
 
 - A normal enemy attack's post-hit status belongs to the target's deployment at the strike. If lethal damage
-  immediately redeploys the target (不屈), that old attack cannot stun the new deployment.
+  revives the target (不屈 stands it up in the redeploy phase of the same tick, §37.491), that old attack cannot stun the
+  new deployment.
 - Bard continuous regeneration, including 浊心斯卡蒂's replacement trait, continues through stun; leaving the field
   stops refreshing its aura. Stun still prevents attacks and skill use.
 - 黄沙罗盘 SP ignores both an active skill's recovery lock and `noSp`, including the caster and other 萨尔贡 recipients
@@ -423,6 +424,7 @@ Sources: [伤判效果](https://prts.wiki/w/伤判效果), [伤害分类](https:
 | Consumer | Rule and reference |
 |---|---|
 | Defense/counters | Each held effect owns its injury filter, priority and lifetime. Enemy-source filters inspect actual source, not credit or counter/reflect tags. Ordinary reflection observers may run after cancellation; success-only effects may not. Template examples: `inverse_damage`, `bubble_s_2`, `judge_t_2`, `hsgma2_s_1`. |
+| Eyjafjalla the Hvít Aska | Her module grants its attack speed while a unit in range has any gauge filled, including anger. |
 | Profession healing | Musha uses source output; reaper output admits up to block count in a 0.05 s window and delivers heals at 0.12 s intervals. Incantationmedic uses successful HP damage amount, not actual HP removed; HP loss and gauge intake do not qualify. Templates: `helage_trait`, `excu2_trait[heal_fake]/[heal]`, `vendla_tr/reed2_tr/titi_tr`. |
 | [纯烬艾雅法拉](https://prts.wiki/w/纯烬艾雅法拉) S2 | Reapplication from one source resets its shared elemental pool and duration; different sources keep independent pools. Absorption has priority −2000. |
 | [浊心斯卡蒂](https://prts.wiki/w/浊心斯卡蒂) S1 | Priority −2000; reserve a share after the patient's barriers, then apply HP loss to Skadi. Ordinary HP loss cannot be transferred again. |
@@ -481,11 +483,13 @@ suppress these death talents. Sources, exact ids and retained placement assumpti
 
 ### Regulation death-spawn accounting
 
-Sarkaz, sand-beast, rock-spider and giant rock-spider death spawns use their spawned enemy record for `counted`.
+Walking runtime children use their spawned enemy record for `counted`: death replacements, the parasite's nearby-death
+summon, giant rock spiders' recurring SummonToken, breeders' weighted death spawn, and the 集养者 self-split.
 During normal rounds each counted leak costs 1 LP if it survives 联防 or nobody intercepts it. Leader rounds use
-the enemy's `lpr`. The giant rock spider's recurring SummonToken skill creates uncounted children. The wave counter
-uses the original spawn schedule, and 联防 bills surviving leaks brought in from the normal field.
-See [§37.444](../history/0.4.0.md#37444-规程亡语子体计入漏怪pr-1035).
+the enemy's `lpr`. The scheduled wave counter remains unchanged, and 联防 bills surviving leaks brought in from the
+normal field. Client result validation recognizes explicit same-key splits and periodic SummonToken offspring.
+See [§37.444](../history/0.4.0.md#37444-规程亡语子体计入漏怪pr-1035) and
+[§37.496](../history/0.4.0.md#37496-规程移动召唤子体计入漏怪).
 
 ### Regulation companion abilities
 
@@ -529,6 +533,8 @@ receipts; effective layers stay 0. This applies to normal, boss, hidden and unit
 Covenant versions retain hidden permanent and temporary balances, highest-layer targeting, totals and helper
 ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noStack` targets.
 
+The Yan bond maps the fifth client RandomSetter interval to ANGER, with the same RNG draw and eligible hit filters as the other four elements.
+
 ### Temporary bond layers
 
 Battle owns a temporary-layer ledger keyed by player and bond, separate from the permanent count in
@@ -557,6 +563,17 @@ unconverted remainder is then discarded. Each new personal battle starts with an
 a carried ledger.
 
 ### 规程 v0.4.1 的领袖、技能与弹道
+
+MAP10's fixed enemy-side cannon retains its stage stats and −1 taunt. It holds at most one selectable ground
+enemy of weight ≤3 within 1.1 tiles (Eat radius 1.0 plus enemy collision radius 0.1). A speed-5 point projectile
+hits the landing tile's 3×3 grid and releases the passenger within a ±0.2 square onto the device's original
+extraRoute; reboarding is blocked for 0.1 seconds. The first lethal hit leaves 1 HP. The next hit destroys an empty
+cannon without operator kill credit, or fires a final shot and waits for that final shot to land or be removed.
+Only final-projectile cancellation kills the passenger. [ASSUMED] An ordinary cancelled shot leaves the passenger
+inside Eat for the next shot. Excluding sleeping enemies from boarding and clearing displacement unbalance on
+release are also [ASSUMED]. See the [source notes](../research/cannon-projectile-20261120.md).
+
+The ANGER element uses the shared 1000 / leader 2000 thresholds and all-gauge burst lock. Its target-side effects follow the enemy and operator records on the PRTS Caleido page. The legacy necrosis gauge remains available for existing content.
 
 矩兽的规程关卡没有后兽条目。矩兽保留践踏和退场效果，后兽自身的技能仍供直接生成的场景使用。暴躁铁皮 S1 根据上游 #1007 的国服截图按 `DEFAULT` 在有射程内目标时释放，职业策略原始值仍记录为 `TAKE_DAMAGE`。自制投石机用 `lob` 事件选择普通投石弹道，保留原有三段伤害及结算间隔。见 [本库第 92–94 轮记录](../history/0.4.0.md#本库跟进上游-v041-第-9294-轮)。
 

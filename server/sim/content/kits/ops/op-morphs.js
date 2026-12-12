@@ -161,7 +161,9 @@ export default {
         key: CRASH_KEY, source: unit, duration: dur, interval: every, refresh: 'keep', tags: ['talent'],
         onTick: ({ battle: btl, unit: tgt }) => {
           if (!tgt.alive || !up(unit)) return;
-          btl.dealDamage(unit, tgt, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'morphs:crash'] });
+          // PRTS 备注 「随机撞击…产生的伤害为法术普通伤害，来源于莫菲丝，可以伤害沉睡单位」 (round 109: it reached a sleeper only while
+          // her profile had hitSleep)
+          btl.dealDamage(unit, tgt, { amount: unit.s.atk * scale, type: 'arts', ignoreSleep: true, tags: ['talent', 'morphs:crash'] });
         },
       });
     };
@@ -277,9 +279,12 @@ export default {
             },
           },
           onStart({ battle, unit }) {
+            // 「技能期间……可以攻击沉睡的敌人」: only while S3 runs (S2 does the same with its own cast)
+            unit.profile.hitSleep = true;
             const n = Math.max(0, Math.floor(num(b3.spawn_cnt_start)));
             if (n > 0) summonNow(battle, unit, n);
           },
+          onEnd({ unit }) { unit.profile.hitSleep = false; },
         },
       },
       talents: [
@@ -323,8 +328,9 @@ export default {
         } },
       ],
       install(battle, unit) {
-        // [ASSUMED] S1's 可攻击沉睡 and S3's 可攻击处于沉睡的敌人 hold for the whole time that skill is selected, not only during S3's duration.
-        if (unit.skill?.id === S1 || unit.skill?.id === S3) unit.profile.hitSleep = true;
+        // S1's 「可以攻击沉睡的敌人」 is the skill's own damage (PRTS 备注 「携带此技能时，自身由技能直接或间接输出的伤害均可以伤害
+        // 沉睡的单位」): its onStart reaches sleepers, her normal attacks do not (round 109: they did while S1 was selected).
+        // S3's sits inside 「技能期间」 and is set by its onStart / onEnd.
         const blockedKeys = () => {
           if (!up(unit)) return [];
           const keys = [];

@@ -19,6 +19,7 @@ import { t } from '../../../shared/i18n.js';
 import { serverNow } from '../store.js';
 import { data, useData, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
+import { bondPhased } from './gameLogic/bonds.js';
 import { bondRimKey, useBondRim } from './bondTheme.js';
 import { PixBot } from './pixbots.js';
 import { playerSeatColor } from './playerSeries.js';
@@ -220,33 +221,87 @@ export function TierChip({ tier, golden = false, size = 'md', class: cls, overla
 }
 
 /**
- * Bond disc: round glyph disc with segmented tier ring, stack count and name.
- * @param {{ name?: string, icon?: string, count?: number, layers?: number, tier?: number, maxTier?: number,
- *   active?: boolean, disabled?: boolean, layersDisabled?: boolean, size?: 'sm'|'md'|'lg', showName?: boolean,
- *   onClick?: Function, class?: string, title?: string, cross?: boolean, tag?: any,
- *   theme?: ReturnType<typeof import('./bondTheme.js').bondThemeFromPack>, stage?: number|null, boardSprite?: boolean,
- *   splitBoardSprite?: boolean }} props
- *   cross: the red ✕ corner (default: when disabled); tag: a corner mark drawn in its place, on the disc's box (the
- *   briefing's official 阵容不完整 corner, ui/matchInfo.js BondLackTag)
+ * The official bond board sprite a disc draws (`bondBoardIcon/<key>`), and whether it is one of the 77-unit sprites with
+ * the glow (1_1 and the full N_N; the others are 65 units).
+ * An active bond (not disabled) draws a full, lit ring at every tier; the disc never shows the tier. Which ring depends on
+ * the version (`phased`: gameLogic bondPhased):
+ * - 规程 (phased): the unbroken 1_1. In the official screenshot (PR #923 comment, round 11) the strip's 灵巧 Ⅱ, 精准 Ⅰ,
+ *   不屈 Ⅱ and 绝技 Ⅰ have the same centre and the same unbroken ring (§37.340); the numeral above it is the phase level
+ *   (§37.341).
+ * - the 盟约 periods: N_N, N = the bond's first threshold (1 → 1_1, so 调和 and 独行 too), split into N segments at every
+ *   tier — 维多利亚 [3,6] at 7 members wears 3_3, 迅捷 [2] wears 2_2 (§37.342; recordings of all four periods, e.g.
+ *   BV1yyC9BPEXV 1600 s, BV1X6wRzhEVU 840 s). No numeral there.
+ * `split` overrides that choice for one disc: the bond popup's header disc passes true, so an active 规程 bond wears N_N
+ * there too — in the same official 规程 screenshot the open 不屈 card ([2,3], 3 members) draws 2_2 while its strip disc is
+ * unbroken (§37.342 review). The strip, the briefing and the banned groups keep the version's rule.
+ * The segmented N_k rings are the member count toward activation (inactive progress: k of N members); disabled
+ * (本局禁用) or no count → 1_0. Downward bonds exceeding maxCount use 1_0 instead. N is at most 4 (the sprites stop at 4_4; no official bond starts higher).
+ * @param {{ active?: boolean, disabled?: boolean, members?: number, minCount?: number, maxCount?: number|null, phased?: boolean, split?: boolean }} [props]
+ *   split: the lit ring is N_N by the first threshold (default: a 盟约 period, !phased)
+ * @returns {{ key: string, lit: boolean, progress: boolean, filled: number, full: boolean }}
+ */
+export function bondFrame({ active = false, disabled = false, members = 0, minCount = 0, maxCount = null, phased = false, split = !phased } = {}) {
+  const lit = !!active && !disabled;
+  const progress = !active && !disabled && minCount > 0 && (maxCount == null || members <= maxCount);
+  const n = Math.max(1, Math.min(4, minCount | 0 || 1));
+  const filled = progress ? Math.max(0, Math.min(n, members | 0)) : 0;
+  const key = lit ? (split ? `${n}_${n}` : '1_1') : progress ? `${n}_${Math.max(1, filled)}` : '1_0';
+  return { key: `bondBoardIcon/${key}`, lit, progress, filled, full: lit || (progress && filled === n) };
+}
+
+// The CN asset pack's six partial overlays share the top-left origin of a 55x55 ring.
+// Match their native dimensions so that packs containing complete board sprites still draw as supplied.
+const CROPPED_BOND_ARCS = {
+  'bondBoardIcon/2_1': [27, 55],
+  'bondBoardIcon/3_1': [27, 40], 'bondBoardIcon/3_2': [51, 55],
+  'bondBoardIcon/4_1': [27, 27], 'bondBoardIcon/4_2': [27, 55], 'bondBoardIcon/4_3': [55, 55],
+};
+
+/**
+ * Bond disc: round glyph disc in the official ring (full once active, member progress before it: bondFrame), stack
+ * count and name.
+ * @param {{ name?: string, icon?: string, count?: number, layers?: number, members?: number, minCount?: number, maxCount?: number|null,
+ *   tier?: number, active?: boolean, disabled?: boolean, layersDisabled?: boolean, size?: 'sm'|'md'|'lg',
+ *   showName?: boolean, onClick?: Function, class?: string, title?: string, cross?: boolean, tag?: any, phased?: boolean,
+ *   split?: boolean, theme?: ReturnType<typeof import('./bondTheme.js').bondThemeFromPack>, stage?: number|null, themeTiers?: number }} props
+ *   minCount: the bond's first threshold (the progress segments, and the lit ring's in a 盟约 period); tier: the reached
+ *   tier, kept on the element as data-tier (the ring does not show it; in 规程 the bond strip draws the official phase
+ *   level above the disc: bondStrip BondStage, §37.341; the 盟约 periods draw no numeral, §37.342); cross: the red ✕
+ *   corner (default: when disabled); tag: a corner mark drawn in its place, on the disc's box (the briefing's official
+ *   阵容不完整 corner, ui/matchInfo.js BondLackTag); phased: the version's ring rule (default: the loaded config,
+ *   gameLogic bondPhased); split: the lit ring N_N by the first threshold whatever the version (bondFrame; the bond
+ *   popup's header disc)
  */
 export function BondDisc({
-  name = '', icon, count, layers, tier = 0, maxTier = 3, active = false, disabled = false, layersDisabled = false,
-  size = 'md', showName = true, onClick, class: cls, title, cross = disabled, tag = null, theme = null, stage = null, boardSprite = false, splitBoardSprite = true,
+  name = '', icon, count, layers, members = 0, minCount = 0, maxCount = null, tier = 0, active = false, disabled = false, layersDisabled = false,
+  size = 'md', showName = true, onClick, class: cls, title, cross = disabled, tag = null, phased = bondPhased(data.get('config')),
+  split = !phased, theme = null, stage = null, themeTiers = 3,
 }) {
   // Remember which URL failed (a per-URL flag can't race a reset effect).
   const [badSrc, setBadSrc] = useState(null);
   const imgOk = !!icon && badSrc !== icon;
-  const n = Math.max(1, Math.min(8, maxTier | 0 || 3));
-  const filled = Math.max(0, Math.min(n, tier | 0));
-  const lit = active && !disabled;
-  const displayTier = stage ?? filled;
-  const frameKey = theme ? bondRimKey(n, lit ? Math.max(1, filled) : 0) : null;
-  const spriteCount = Math.min(4, n);
-  const spriteMembers = Math.min(spriteCount, Math.max(0, stage ?? 0));
-  const spriteKey = lit ? (splitBoardSprite ? `${spriteCount}_${spriteCount}` : '1_1') : disabled || !spriteMembers ? '1_0' : `${spriteCount}_${spriteMembers}`;
-  const frameUrl = boardSprite ? uiUrl(data.get('assets'), `bondBoardIcon/${spriteKey}`) : null;
+  const { key, lit, progress, filled, full } = bondFrame({ active, disabled, members, minCount, maxCount, phased, split });
   const [badFrame, setBadFrame] = useState(null);
-  const boardFrame = badFrame === frameUrl ? null : frameUrl;
+  const [croppedFrame, setCroppedFrame] = useState(null);
+  const frameUrl = theme ? null : uiUrl(data.get('assets'), key);
+  const frame = badFrame === frameUrl ? null : frameUrl;
+  const arc = progress && !full ? CROPPED_BOND_ARCS[key] : null;
+  const cropped = arc && frame && croppedFrame === frame;
+  // The probe's size, from `load` or — for a picture already in the cache — from the ref: older WebKit can fire `load`
+  // before the listener is attached (src is set first), so `complete` is checked when the node mounts (DESIGN §37.492).
+  // Setting the same frame again is a no-op, so the ref called on each render does not loop.
+  const measureArc = (img) => setCroppedFrame(img.naturalWidth === arc[0] && img.naturalHeight === arc[1] ? frame : null);
+  let frameStyle = `--bond-frame: ${frame ? `url("${frame}")` : 'none'}; --bond-frame-size: calc(var(--disc) * ${full ? .815 / .52 : .688 / .52})`;
+  if (cropped) {
+    const track = uiUrl(data.get('assets'), 'bondBoardIcon/1_0');
+    frameStyle += `; --bond-arc-size: ${100 * arc[0] / 65}% ${100 * arc[1] / 65}%; --bond-track: ${track ? `url("${track}")` : 'none'}`;
+  }
+
+  // A pack with its own backplate and tier rims supplies the whole frame.
+  const n = Math.max(1, Math.min(8, themeTiers | 0 || 3));
+  const tierFill = Math.max(0, Math.min(n, tier | 0));
+  const displayTier = stage ?? tierFill;
+  const frameKey = theme ? bondRimKey(n, lit ? Math.max(1, tierFill) : 0) : null;
   const rim = useBondRim(frameKey ? uiUrl(data.get('assets'), frameKey) : null);
   const themeStyle = theme ? {
     '--bond-root-size': String(theme.rootWidth), '--bond-icon-ratio': String(theme.iconRatio),
@@ -266,17 +321,18 @@ export function BondDisc({
   const glyph = (name || '?').trim().charAt(0) || '?';
   const Tag = onClick ? 'button' : 'div';
   return html`<${Tag} type=${onClick ? 'button' : undefined}
-      class=${cx('bond', `bond--${size}`, active && 'is-active', disabled && 'is-disabled', layersDisabled && 'is-frozen',
-        onClick && 'is-clickable', theme && 'bond--official', rim && 'has-native-rim', boardFrame && 'is-sprite', cls)}
-      data-theme=${theme?.id || undefined} style=${boardFrame ? { '--bond-frame': `url("${boardFrame}")`, '--bond-frame-size': lit ? 'calc(var(--disc) * .815 / .52)' : 'calc(var(--disc) * .688 / .52)' } : themeStyle} onClick=${onClick} title=${title || name}>
+      class=${cx('bond', !theme && 'is-sprite', !theme && !frame && 'is-frame-missing', theme && 'bond--official', rim && 'has-native-rim', cropped && 'has-cropped-arc', full && 'is-full', !theme && progress && !filled && 'is-empty-progress', `bond--${size}`, active && 'is-active', disabled && 'is-disabled', layersDisabled && 'is-frozen', onClick && 'is-clickable', cls)}
+      data-theme=${theme?.id || undefined} style=${theme ? themeStyle : frameStyle} onClick=${onClick} title=${title || name} data-tier=${lit && tier > 0 ? tier : undefined}>
     <span class="bond__disc">
-      ${boardFrame ? html`<img src=${boardFrame} alt="" hidden onError=${() => setBadFrame(boardFrame)} />` : null}
-      ${theme ? html`<span class="bond__theme-layer bond__theme-back" aria-hidden="true"></span>` : null}
+      ${frame ? html`<img key=${frame} src=${frame} alt="" hidden onError=${() => setBadFrame(frame)}
+        ref=${arc ? (img) => { if (img && img.complete && img.naturalWidth) measureArc(img); } : undefined}
+        onLoad=${arc ? ({ currentTarget: img }) => measureArc(img) : undefined} />` : null}
+      ${theme ? html`<span class="bond__theme-layer bond__theme-back" aria-hidden="true"></span>
       <svg class="bond__ring" viewBox="-50 -50 100 100" aria-hidden="true">
         ${Array.from({ length: n }, (_, i) => html`<circle key=${i} r=${R}
-          class=${i < filled ? 'on' : 'off'} stroke-dasharray=${`${seg} ${C - seg}`}
+          class=${i < tierFill ? 'on' : 'off'} stroke-dasharray=${`${seg} ${C - seg}`}
           stroke-dashoffset=${-(i * C) / n - gap / 2} transform="rotate(-90)" />`)}
-      </svg>
+      </svg>` : null}
       ${rim ? html`
         <span class="bond__theme-layer bond__theme-track" aria-hidden="true"></span>
         ${lit ? html`<span class="bond__theme-layer bond__theme-halo" aria-hidden="true"></span>

@@ -32,6 +32,64 @@ describe('the empty slot of the shop bar', { skip: !ENABLED && 'set SP_E2E=1 (an
     await srv?.close();
   });
 
+  test('pool overview resolves a DIY pick and retains the selected tier on a search miss', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.setViewport({ width: 1600, height: 900 });
+      await page.goto(`${base}/dev/game-mock.html?phase=PREP&render=fallback`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.shopbar__cards .scard');
+      await page.evaluate(() => globalThis.__MOCK__.mutate(({ priv }) => {
+        priv.diy = { chess_char_6_diy1_a: { charId: 'char_003_kalts', skillIndex: 1 } };
+        priv.shop.chessStock = { chess_char_6_diy1_a: 3, chess_char_1_01_a: 2 };
+      }));
+      const entry = '.pool-overview__entry[data-positioned]';
+      await page.$eval('.mockbar', el => el.classList.add('hidden'));
+      await page.waitForFunction(selector => {
+        const button = document.querySelector(selector);
+        if (!button) return false;
+        const r = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }, {}, entry);
+      await page.click(entry);
+      const select = '.pool-overview__filters select';
+      const search = '.pool-overview__filters input[type=search]';
+      await page.waitForSelector(select);
+      await page.select(select, '6');
+      await page.type(search, 'no-match');
+      await page.waitForSelector('.pool-overview__list [role=status]');
+      assert.equal(await page.$eval(select, el => el.value), '6');
+      await page.focus(search);
+      await page.keyboard.press('Home');
+      await page.keyboard.down('Shift');
+      await page.keyboard.press('End');
+      await page.keyboard.up('Shift');
+      await page.keyboard.sendCharacter('凯尔希');
+      const card = '.pool-overview__grid button';
+      await page.waitForSelector(card);
+      await page.click(card);
+      await page.waitForSelector('.pool-overview__detail');
+      assert.match(await page.$eval('.pool-overview__detail', el => el.textContent), /凯尔希.*盟约/s);
+
+      await page.setViewport({ width: 640, height: 360 });
+      const sizes = await page.evaluate(async () => {
+        const { settingsStore } = await import('/js/ui/settings.js');
+        const measure = async textSize => {
+          settingsStore.set({ textSize });
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const el = document.querySelector('.pool-overview__card');
+          return { font: parseFloat(getComputedStyle(el).fontSize), overflow: el.scrollWidth - el.clientWidth };
+        };
+        const previous = settingsStore.get().textSize;
+        try { return [await measure('sm'), await measure('xl')]; }
+        finally { settingsStore.set({ textSize: previous }); }
+      });
+      assert.ok(sizes[0].font >= 12 && sizes[1].font > sizes[0].font);
+      assert.ok(sizes.every(size => size.overflow <= 1));
+    } finally {
+      await page.close();
+    }
+  });
+
   const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.shopbar__cards .scard')].map((el) => ({
     empty: el.classList.contains('scard--empty'), sold: el.classList.contains('scard--sold'), text: el.textContent.replace(/\s+/g, ' ').trim(),
     title: el.getAttribute('title') || '',

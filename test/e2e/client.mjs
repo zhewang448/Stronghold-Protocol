@@ -234,13 +234,13 @@ export class Client {
     Object.assign(this, { puppeteer, base, label, w, h, prefix, lobbyVersion, loadoutView, problems: [], log: [], shots: [] });
   }
 
-  async open(query = '') {
+  async open(query = '', { mobile = false } = {}) {
     mkdirSync(OUT, { recursive: true });
     this.browser = await this.puppeteer.launch({ executablePath: CHROME, headless: true, args: CHROME_ARGS, protocolTimeout: PROTOCOL_TIMEOUT_MS });
     const [first] = await this.browser.pages();
     const page = first || await this.browser.newPage();
     this.page = page;
-    await page.setViewport({ width: this.w, height: this.h });
+    await page.setViewport({ width: this.w, height: this.h, hasTouch: mobile, isMobile: mobile });
     page.on('console', (m) => {
       if (m.type() === 'error') this.problems.push(`console: ${m.text()} @ ${m.location()?.url || ''}`);
     });

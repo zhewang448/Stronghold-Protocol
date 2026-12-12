@@ -20,6 +20,21 @@ test('keys normalize safely; event arguments never become a room key',()=>{asser
 test('recent keys deduplicate and never auto-join',()=>{rememberRoom('AB12');rememberRoom('CD34');rememberRoom('AB12');assert.deepEqual(recentRooms().slice(0,2),['AB12','CD34']);});
 test('recruiting uses the actual expanded capacity and excludes started/full rooms',()=>{const rows=recruitingRooms([{code:'A',humans:7,maxSeats:8},{code:'B',humans:19,maxSeats:20},{code:'C',humans:4,maxSeats:4},{code:'D',humans:2,maxSeats:8,inMatch:true}]);assert.deepEqual(rows.map(r=>r.code),['B','A']);});
 
+test('spectating retries one explicit rate rejection only while still in the lobby', async () => {
+  const { requestSpectatorSeat } = await import('../../public/js/screens/lobby.js');
+  const check = async (code, active, expected) => {
+    const calls = [];
+    const request = requestSpectatorSeat('AB12', () => active, async (type, key) => {
+      calls.push([type, key]);
+      throw Object.assign(new Error(code), { code });
+    });
+    if (code === 'RATE' && !active) assert.equal(await request, undefined);
+    else await assert.rejects(request, { code });
+    assert.deepEqual(calls, Array(expected).fill(['room.spectate', 'AB12']));
+  };
+  await Promise.all([check('RATE', true, 2), check('RATE', false, 1), check('TIMEOUT', true, 1)]);
+});
+
 test('directory and recruiting share AI occupancy and server reservation rules', () => {
   const rows = [{ code: 'FULL', humans: 1, bots: 3, maxSeats: 4 }, { code: 'FREE', humans: 1, bots: 2, maxSeats: 4 }, { code: 'HELD', humans: 1, maxSeats: 4, joinable: false }];
   assert.deepEqual(recruitingRooms(rows).map(r => r.code), ['FREE']);

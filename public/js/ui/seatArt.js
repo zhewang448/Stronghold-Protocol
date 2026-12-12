@@ -1,7 +1,7 @@
 // 名片干员: the portrait a doctor shows on the room's seat card (screens/room.js) and on the strategy draft's name-card rows
 // (screens/bandDraft.js) — the operator the player picked (room.card; room.state seats[].card), else one of the 5★/6★
 // operators chosen by the player id, the same on every client.
-import { CARD_PERIOD_ORDER, isCardChess, parseCardRoster } from '../../../shared/cardRoster.js';
+import { CARD_PERIOD_ORDER, cardEntries, isCardChess, parseCardRoster } from '../../../shared/cardRoster.js';
 import { chessPortraitUrl } from './assetUrls.js';
 import { createStore, loadPref, savePref } from '../store.js';
 import { ownerSkin } from './skins.js';
@@ -29,6 +29,11 @@ export function cardOperators(chessList, catalogue = null, manifest = null, skin
     if (!isCardChess(c)) continue;
     const prev = by.get(c.charId);
     if (!prev || (c.isGolden && !prev.isGolden)) by.set(c.charId, c);
+  }
+  if (catalogue?.diy) {
+    for (const [charId, rec] of cardEntries(null, catalogue)) {
+      if (!by.has(charId)) by.set(charId, { ...rec, charId, isGolden: rec.golden });
+    }
   }
   for (const c of Object.values(catalogue?.chars || {})) {
     const prev = by.get(c.charId);
@@ -107,13 +112,24 @@ export function setCard(charId, skinId = '') {
  * client orders it the same). `extra` (#877): the cross-period records (rosterOperators) — they resolve a pick, never
  * the default pool, and a charId of the room's list keeps the room's record (a plugin's redefinition included).
  * @param {any[]} list cardOperators()
- * @param {{ pending?: boolean, extra?: any[] }} [opts]
+ * @param {{ pending?: boolean, extra?: any[] } | any[]} [options]
  */
-export function cardContext(list, extra = []) {
+export function cardContext(list, options = []) {
+  const extra = Array.isArray(options) ? options : options.extra || [];
   return {
+    pending: options.pending === true,
     byChar: new Map([...extra, ...list].map((c) => [c.charId, c])),
     pool: list.filter((c) => (c.rarity ?? 0) >= 5).sort((a, b) => (a.charId < b.charId ? -1 : a.charId > b.charId ? 1 : 0)),
   };
+}
+
+/** Add selectable operators from other periods, leaving the room's own cards in charge. */
+export function rosterOperators(raw, list = [], manifest = null, skins = null) {
+  const roster = parseCardRoster(raw);
+  if (!roster) return [];
+  const existing = new Set(list.map(c => c.charId));
+  const candidates = [...roster.byChar.values()].filter(c => !existing.has(c.charId));
+  return cardOperators(candidates.map(c => ({ ...c, isGolden: c.golden })), null, manifest, skins);
 }
 
 /**
@@ -127,14 +143,6 @@ export function cardContext(list, extra = []) {
  * @param {string} roomVersion the room's version id (versions.js roomVersion)
  * @returns {{ key: string, version: string, ops: any[] }[]}
  */
-export function rosterOperators(raw, list, manifest, skins) {
-  const roster = parseCardRoster(raw);
-  if (!roster) return [];
-  const existing = new Set(list.map(c => c.charId));
-  const candidates = [...roster.byChar.values()].filter(c => !existing.has(c.charId));
-  return cardOperators(candidates.map(c => ({ ...c, isGolden: c.golden })), null, manifest, skins);
-}
-
 export function cardGroups(list, others, roomVersion) {
   const room = Array.isArray(list) ? [...list] : [];
   /** @type {Map<string, any[]>} */
@@ -191,11 +199,12 @@ export function cardSkinPlayers(players, roomSeats, matchOps = null) {
  * @param {{ myId?: any, myCard?: string }} [own]
  * @returns {{ chess: any, picked: boolean } | null}
  */
-export function seatOperator(seat, { byChar, pool }, { myId, myCard } = {}) {
+export function seatOperator(seat, { byChar, pool, pending = false }, { myId, myCard } = {}) {
   if (!seat || seat.playerId == null || seat.isBot) return null;
   const pick = (seat.playerId === myId ? myCard : seat.card) || '';
   const rec = pick && byChar ? byChar.get(pick) : null;
   if (rec) return { chess: rec, picked: true };
+  if (pick && pending) return null;
   if (!Array.isArray(pool) || !pool.length) return null;
   return { chess: pool[hash32(seat.playerId) % pool.length], picked: false };
 }

@@ -27,12 +27,13 @@ test('all bonds remain reachable by mouse drag, wheel, keyboard and native scrol
       });
       await page.waitForFunction(n => document.querySelectorAll('.bslot').length === n, {}, count);
       const disc = await page.$eval('.bslot', slot => ({
-        ring: slot.querySelectorAll('.bond__ring circle').length,
-        plate: getComputedStyle(slot.querySelector('.bond__core')).backgroundImage,
-        badgePosition: getComputedStyle(slot.querySelector('.bslot__count')).position,
+        ring: getComputedStyle(slot.querySelector('.bond__disc'), '::before').backgroundImage,
+        plate: getComputedStyle(slot.querySelector('.bond__core'), '::before').backgroundImage,
+        title: slot.querySelector('.bond').title,
       }));
-      assert.ok(disc.ring > 0 && disc.plate !== 'none');
-      assert.equal(disc.badgePosition, 'absolute');
+      assert.match(disc.ring, /bondBoardIcon/);
+      assert.match(disc.plate, /bondBoardIcon/);
+      assert.match(disc.title, / 1\//);
       const bounds = await page.$eval('.bstrip', el => ({
         width: el.clientWidth, all: el.scrollWidth, scrollbar: getComputedStyle(el).scrollbarWidth,
       }));

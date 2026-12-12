@@ -23,17 +23,16 @@ export function flyOpRec(unit, lookup = (id) => data.lookup('chess', id)) {
 }
 
 /** Upstream board discs include the bond name and stack count, without a stage numeral. */
-function FlyBonds({ bonds, ownerId, onBond, layersDisabled }) {
+export function FlyBonds({ bonds, ownerId, onBond, layersDisabled }) {
   const manifest = data.get('assets');
-  return visibleStripBonds(bonds)
-    .filter((bond) => !bond.off)
+  return visibleStripBonds(bonds, true)
     .map((bond) => {
-      const { record: rec, thresholds, count, tier, total, tempLayers } = bondDisplay(bond.bondId, bond);
+      const { record: rec, thresholds, count, tier, phased, total, tempLayers } = bondDisplay(bond.bondId, bond);
       const name = rec?.name || bond.bondId;
       const title = `${name} ${count}/${thresholds[0] ?? '-'}${bond.harmony > 0 ? t('（含调和 +{harmony}）', { harmony: bond.harmony }) : ''}`;
       return html`<${BondDisc} key=${bond.bondId} name=${name} icon=${bondIconUrl(manifest, bond.bondId)}
-        layers=${rec?.noStack ? undefined : total} tier=${tier} class=${tempLayers > 0 ? 'team__fly-temp-bond' : undefined}
-        maxTier=${thresholds[0] || 1} stage=${count} boardSprite=${true} splitBoardSprite=${data.get('config')?.version?.family !== 'regulation'}
+        layers=${rec?.noStack ? undefined : total} tier=${tier} class=${tempLayers > 0 ? 'has-temp-layers' : undefined}
+        members=${count} minCount=${thresholds[0] ?? 0} maxCount=${rec?.maxCount} phased=${phased}
         active=${!!bond.active} size="sm"
         layersDisabled=${layersDisabled} title=${title} onClick=${onBond ? () => onBond(bond.bondId, ownerId) : undefined} />`;
     });

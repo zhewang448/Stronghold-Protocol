@@ -363,6 +363,17 @@ export async function joinKnown(type, key) {
   }
 }
 
+// Welcome sync and the room directory can consume the first heavy requests.
+// Retry only an explicitly rejected spectator request, never an ambiguous timeout.
+export async function requestSpectatorSeat(key, stillInLobby, join = joinKnown) {
+  try { return await join('room.spectate', key); }
+  catch (err) {
+    if (err?.code !== ERR.RATE) throw err;
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    if (stillInLobby()) return join('room.spectate', key);
+  }
+}
+
 const FALLBACK_TIPS = [
   N_('联合模拟在选择策略时可以进行一次跳过'),
   N_('调度中心即使冻结，依然可以主动刷新'),
@@ -1327,8 +1338,13 @@ export function LobbyScreen() {
     // same guard as join: `onClick=${spectate}` passes the click event, not a code
     const k = codeArg(c, code);
     if (!k) { toast(t('同盟密钥为 {ROOM_CODE_LEN} 位字母或数字', { ROOM_CODE_LEN }), 'warn'); return; }
-    run('spectate', () => joinKnown('room.spectate', k).catch((err) => {
-
+    const playerId = store.get().me?.playerId;
+    const stillInLobby = () => {
+      const state = store.get();
+      return alive.current && !state.room && state.session.entered && state.connection.status === 'online' &&
+        state.me?.playerId === playerId;
+    };
+    run('spectate', () => requestSpectatorSeat(k, stillInLobby).catch((err) => {
       // Clearer than the bare ERR_TEXT: the usual cause is a code that is not the host's (a remembered one from an
       // earlier room, or another machine's) — the server can only answer "no such room".
       if (err?.code === ERR.ROOM_NOT_FOUND) {

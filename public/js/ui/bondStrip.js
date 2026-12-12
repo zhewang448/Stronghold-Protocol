@@ -45,10 +45,10 @@ export function forecastSourceName(src) {
 
 import { cloneElement } from '../../vendor/preact.module.js';
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, BondDisc, Icon, MicroLabel, Tooltip } from './components.js';
+import { html, BondDisc, bondFrame, Icon, MicroLabel, Tooltip } from './components.js';
 import { RichText, SquareOperatorThumb, BondGlyph, GIcon, Sprite, Img } from './gameComponents.js';
-import { bondStage } from './gameLogic/bonds.js';
-import { sortBonds, bondMembers, nextThreshold, bondTier, harmonyMembers, HARMONY_BOND, memberHeadCount, briefingBondTip, diyGetter, diyRecordFor, memberStandIn, standInForText } from './gameLogic.js';
+import { bondStage, bondPhased, bondCountCap } from './gameLogic/bonds.js';
+import { sortBonds, bondMembers, bondTier, harmonyMembers, HARMONY_BOND, memberHeadCount, briefingBondTip, diyGetter, diyRecordFor, memberStandIn, standInForText } from './gameLogic.js';
 import { formatBondEffect } from './richText.js';
 import { bondEffectRecord } from './bondEffect.js';
 import { bondIconUrl, uiUrl } from './assetUrls.js';
@@ -180,7 +180,7 @@ function uiBackground(key) {
 
 const stageNumeral = (stage) => ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ'][stage - 1] || stage;
 
-function BondStage({ tier: stage }) {
+function BondStage({ stage }) {
   if (!(stage > 0)) return null;
   const numeral = stageNumeral(stage);
   const label = t('阶段 {tier}', { tier: numeral });
@@ -201,16 +201,15 @@ export function bondDisplay(bondId, entry) {
   const thresholds = !effectId && Array.isArray(entry?.thresholds) && entry.thresholds.length
     ? entry.thresholds : record?.thresholds || [];
   const tier = !effectId && entry?.tier != null ? entry.tier : bondTier(count, thresholds, record?.maxCount);
-  const regulation = data.get('config')?.version?.family === 'regulation';
-  const stage = regulation ? bondStage({ ...entry, count, tier, layers, tempLayers }, record) : tier;
-  return { record, count, thresholds, tier, layers, tempLayers, total, stage,
-    countCap: regulation ? thresholds[0] : nextThreshold(count, thresholds) };
+  const phased = bondPhased(data.get('config'));
+  const stage = bondStage({ active: entry ? !!entry.active : tier > 0, tier, count, layers, tempLayers }, record, phased);
+  return { record, count, thresholds, tier, stage, phased, layers, tempLayers, total, countCap: bondCountCap(thresholds) };
 }
 
 /** Share the visible order with the popup's previous and next buttons. @param {any[]} bonds */
-export function visibleStripBonds(bonds) {
+export function visibleStripBonds(bonds, flyout = false) {
   const lookup = (id) => data.lookup('bonds', id);
-  return sortBonds(bonds, lookup).filter(b => b.off ? b.count > 0
+  return sortBonds(bonds, lookup).filter(b => b.off ? !flyout && b.count > 0
     : b.active || b.count > 0 || (!lookup(b.bondId)?.noStack && (b.layers > 0 || b.tempLayers > 0)));
 }
 
@@ -219,7 +218,7 @@ export function visibleStripBonds(bonds) {
  *   owner?: string|null, forecast?: any, theme?: ReturnType<typeof import('./bondTheme.js').bondThemeFromPack> }} props
  *   owner: the watched teammate's name (null = your own bonds)
  */
-export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null, owner = null, forecast = null, theme = null, upstreamStyle = false }) {
+export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null, owner = null, forecast = null, theme = null }) {
   const sorted = visibleStripBonds(bonds);
   if (!sorted.length) {
     return html`<div class=${cx('bstrip', 'bstrip--empty', owner && 'is-other')} data-owner=${owner || null}>
@@ -227,33 +226,33 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
   }
   const m = data.get('assets');
   const shown = sorted;
-  const regulation = data.get('config')?.version?.family === 'regulation';
-  const strip = html`<div tabindex="0" class=${cx('bstrip', upstreamStyle && 'bstrip--upstream', layersDisabled && 'is-frozen', owner && 'is-other')} role="list"
+  const strip = html`<div tabindex="0" class=${cx('bstrip', !theme && 'bstrip--upstream', layersDisabled && 'is-frozen', owner && 'is-other')} role="list"
       aria-label=${owner ? t('{owner} 的盟约', { owner }) : t('我的盟约')} data-owner=${owner || null}>
     ${owner ? html`<${OwnerTag} owner=${owner} />` : null}
     ${shown.map((b) => {
-      const { record: rec, count, thresholds: th, tier, tempLayers, total, stage, countCap } = bondDisplay(b.bondId, b);
+      const { record: rec, thresholds: th, count, tier, stage, phased, countCap, tempLayers, total } = bondDisplay(b.bondId, b);
+      // the disc's sprite (the full ring once active, at every tier): the stage numeral sits on its rim (规程 only)
+      const { full } = bondFrame(b.off ? { disabled: true } : { active: !!b.active, members: count, minCount: th[0] ?? 0, maxCount: rec?.maxCount, phased });
+      const frameStyle = `--bond-frame-size: ${full ? '.815' : '.688'}rem; --bond-rim-top: ${full ? 13 / 77 : 8 / 65}`;
       if (b.off) {
         // a bond the mode never activates, with members: the briefing's grey ✕ disc, no stack count, 本局禁用 under it
         const name = rec?.name || b.bondId;
         return html`<div key=${b.bondId} role="listitem" data-bond=${b.bondId} data-off="1"
-            class=${cx('bslot', 'is-off', openId === b.bondId && 'is-open')}>
-          <${BondDisc} name=${name} icon=${bondIconUrl(m, b.bondId)} tier=${0} maxTier=${Math.max(1, th.length)} active=${false}
-            disabled=${true} size="sm" showName=${true} theme=${theme} boardSprite=${upstreamStyle} layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
+            class=${cx('bslot', 'is-off', openId === b.bondId && 'is-open')} style=${theme ? null : frameStyle}>
+          <${BondDisc} name=${name} icon=${bondIconUrl(m, b.bondId)} tier=${0} themeTiers=${Math.max(1, th.length)} active=${false}
+            disabled=${true} size="sm" showName=${true} theme=${theme} layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
             title=${t('{tip} · {n} 名成员', { tip: briefingBondTip(name, 'off'), n: b.count ?? 0 })} />
           <span class="bslot__count bslot__off">${t('本局禁用')}</span>
         </div>`;
       }
-      const next = nextThreshold(count, th);
       return html`<div key=${b.bondId} role="listitem" data-bond=${b.bondId} data-harmony=${b.harmony > 0 ? b.harmony : null}
-          class=${cx('bslot', b.active && 'is-active', tempLayers > 0 && 'has-temp-layers', openId === b.bondId && 'is-open')}>
+          class=${cx('bslot', b.active && 'is-active', tempLayers > 0 && 'has-temp-layers', full && 'is-full', openId === b.bondId && 'is-open')} style=${theme ? null : frameStyle}>
         <${BondDisc} name=${rec?.name || b.bondId} icon=${bondIconUrl(m, b.bondId)} layers=${rec?.noStack ? undefined : total}
-          tier=${tier} stage=${upstreamStyle ? count : stage} maxTier=${Math.max(1, upstreamStyle ? th[0] ?? 1 : th.length)}
-          active=${!!b.active} size="sm" showName=${true} theme=${theme} boardSprite=${upstreamStyle} splitBoardSprite=${!regulation}
+          tier=${tier} members=${count} minCount=${th[0] ?? 0} maxCount=${rec?.maxCount} active=${!!b.active} phased=${phased} size="sm" showName=${true}
+          theme=${theme} stage=${stage} themeTiers=${th.length || 1}
           layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
           title=${`${rec?.name || b.bondId} ${b.count ?? 0}/${countCap ?? th[th.length - 1] ?? '-'}${b.harmony > 0 ? t('（含调和 +{harmony}）', { harmony: b.harmony }) : ''}`} />
-        ${upstreamStyle ? null : html`<span class=${cx('bslot__count', 'num', next == null && 'is-max')}>${b.count ?? 0}<small>/${countCap ?? th[th.length - 1] ?? '-'}</small></span>`}
-        ${theme || (upstreamStyle && !regulation) ? null : html`<${BondStage} tier=${b.active ? stage : 0} />`}
+        ${theme ? null : html`<${BondStage} stage=${stage} />`}
         ${!layersDisabled && !owner && forecast?.bonds?.[b.bondId]?.n > 0 ? html`<span class="bslot__forecast num">+${forecast.bonds[b.bondId].n}</span>` : null}
       </div>`;
     })}
@@ -283,7 +282,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
  *   `entry.harmony` (the server's bond views: the +1 调和 added to `count`): 在场 n（含调和 +1） and the 调和 row
  */
 export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onClose, onMember, place = null, over = false, beside = null, owner = null, ownerId, off = false, coreAbsent = false, modal = false, dimUnowned = true, forecast = null, morphMode = 'official', onPrevious = null, onNext = null }) {
-  const { record: b, count, layers, tempLayers, total, thresholds: th, tier: reachedTier, stage: reachedStage, countCap } = bondDisplay(bondId, entry);
+  const { record: b, count, layers, tempLayers, total, thresholds: th, tier: reachedTier, stage: reachedStage, phased, countCap } = bondDisplay(bondId, entry);
   if (!b) return null;
   // A greyed regulation core must not use `off`: that sentence is the opposite of "its operators cannot appear".
   // [ASSUMED] the card still shows 当前效果, 在场 and 成员; only the note changes. No official card settles the rest.
@@ -298,7 +297,7 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
   // 补位: the stand-in a row shows (a 自选 row — a member, or one through 变形同构体 with its record `rec` — is its operator already)
   const rawChess = (id) => data.lookup('chess', id);
   const siOf = (mb) => (mb.diy || mb.rec ? null : memberStandIn(priv, rawChess(mb.id), data.get('backups'), rawChess));
-  const stage = active && data.get('config')?.version?.family === 'regulation' ? reachedStage : 0;
+  const stage = active ? reachedStage : 0;
   const countsHand = entry?.countsHand ?? b.countsHand;
   const hasNow = !modeOff && !!(b.effectDescRaw || b.effectDesc);
   const at = place || (beside === 'left' ? 'beside' : 'left');
@@ -318,7 +317,7 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
   <header class=${cx('bpop__head', active && 'is-active')}>
     <div class="bpop__disc">
       <${BondDisc} name=${b.name} icon=${bondIconUrl(data.get('assets'), bondId)} tier=${tier}
-        maxTier=${th[0] ?? 1} active=${active} disabled=${modeOff || coreAbsent} boardSprite=${true} stage=${count} showName=${false} />
+        members=${count} minCount=${th[0] ?? 0} maxCount=${b.maxCount} active=${active} disabled=${modeOff || coreAbsent} phased=${phased} split=${true} showName=${false} />
     </div>
     <div class="bpop__titles">
       ${owner ? html`<span class="bpop__owner"><${GIcon} name="eye" />${tParts('{owner} 的盟约', { owner: html`<b>${owner}</b>` })}</span>` : null}

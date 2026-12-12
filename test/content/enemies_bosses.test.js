@@ -141,12 +141,14 @@ test(`${nm('enemy_1404_msnip')}: 直击 — 1.4 s after the cast a unit in line 
   assert.ok(e.findBuff('ab:revealed') && e.s.flags.noMove, 'cast: revealed, standing');
   h.run(1.2);                                               // 1.3 s into the skill: still charging
   assert.equal(w.stats.taken, 0, 'no bolt before the 1.4 s charge');
-  h.run(0.8);                                               // 2.1 s in: the bolt (4 tiles at 12/s) has landed
+  h.run(0.7);                                               // 2.0 s in: the bolt (projectile_enemy_msnip, 5 tiles/s) is in flight
+  assert.equal(w.stats.taken, 0, 'four tiles at 5 tiles/s take 0.8 s');
+  h.run(0.3);                                               // 2.3 s in: it has landed
   assert.equal(statuses(h, w.id, 'stun').length, 1);
   approx(statuses(h, w.id, 'stun')[0].duration, s.bb.stun);
   approx(w.stats.taken, e.s.atk * s.bb.atk_scale * (1 - 0 / 100));
-  assert.ok(e.findBuff('ab:revealed'), 'still revealed at 2.1 s');
-  h.run(0.5);                                               // 2.6 s in: the skill is over
+  assert.ok(e.findBuff('ab:revealed'), 'still revealed at 2.3 s');
+  h.run(0.3);                                               // 2.6 s in: the skill is over
   assert.ok(!e.findBuff('ab:revealed') && !e.s.flags.noMove, 'skill over after 2.5 s');
   // stunned during the charge: no bolt
   const h2 = arena({ units: [{ chessId: 't_wall', row: 9, col: 4 }] });
@@ -665,6 +667,18 @@ test(`${nm('enemy_1160_hvyslr')}: silenced, its stun attack (SILENCE-flagged) ne
   assert.equal(statuses(h, h.unit('t_wall').id, 'stun').length, 0);
 });
 
+test(`${nm('enemy_1160_hvyslr')}: temporary silence does not halt attack-SP charging; next unsilenced strike once charged stuns`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], hooks: ['statusApplied'] });
+  h.step();
+  const e = put(h, 'enemy_1160_hvyslr', [9, 5]);
+  // Silence across attacks 1-3 (bat 3.5 s): attack SP still fills to 3, so attack 4 after silence ends stuns immediately.
+  h.b.applyStatus(e, 'silence', { duration: 10 });
+  h.runUntil(() => e.stats.attacks >= 3, 30);
+  assert.equal(statuses(h, h.unit('t_wall').id, 'stun').length, 0);
+  h.runUntil(() => e.stats.attacks >= 4, 20);
+  assert.equal(statuses(h, h.unit('t_wall').id, 'stun').length, 1);
+});
+
 for (const key of ['enemy_1161_tidmag', 'enemy_1161_tidmag_2', 'enemy_1162_magmot']) {
   test(`${nm(key)}: attack hits the target and the 4 neighbouring tiles, adding erosion to each`, () => {
     const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall2', row: 10, col: 5 }, { chessId: 't_wall3', row: 11, col: 5 }] });
@@ -709,15 +723,24 @@ test(`${nm('enemy_1275_dwlock_2')}: apoptosis on hit; DeathEye channels arts dam
 });
 
 for (const key of ['enemy_1439_dslntf', 'enemy_1439_dslntf_2']) {
-  test(`${nm(key)}: first damage ⇒ combat state (move ×${tb(key, '0.move_speed')}) and a neural pulse around it every s`, () => {
+  // round 109 (DESIGN §37.508): the prefab's Default mode has no attack (EmptyActiveAbility), its 临战 mode a MeleeAttack
+  test(`${nm(key)}: no normal attack in 待命; first damage ⇒ 临战 (move +${tb(key, '0.move_speed') * 100} %, a MULTIPLIER), a neural pulse around it every s, and it melees its blocker`, () => {
     const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
     h.step();
     const e = put(h, key, [10, 7], { move: true });
     const v0 = e.s.moveSpeed;
+    assert.equal(e.profile.noAttack, true, '「初始处于【待命】状态：不进行普通攻击」');
+    h.run(4);
+    assert.equal(e.stats.attacks ?? 0, 0, 'no normal attack in 待命, blocked or not');
     h.b.dealDamage(null, e, { amount: 1, type: 'true' });
-    approx(e.s.moveSpeed, v0 * tb(key, '0.move_speed'));
+    assert.equal(e.profile.noAttack, false, '临战 = the MeleeAttack mode');
+    approx(e.s.moveSpeed, v0 * (1 + tb(key, '0.move_speed')));
+    const wall = h.unit('t_wall');
+    const n0 = wall.elem.neural;
     h.run(1.05);
-    approx(h.unit('t_wall').elem.neural, e.s.atk * tb(key, '1.ep_damage_ratio'), 1e-6);
+    approx(wall.elem.neural - n0, e.s.atk * tb(key, '1.ep_damage_ratio'), 1e-6);
+    h.run(6);
+    assert.ok((e.stats.attacks ?? 0) >= 1, `melee attacks in 临战 (${e.stats.attacks ?? 0})`);
   });
 }
 
@@ -1929,14 +1952,17 @@ test(`${nm('enemy_1509_mousek')}: 【唱沙】 ${skb('enemy_1509_mousek', 'Drift
   checkInvariants(h.b);
 });
 
-test(`${nm('enemy_1511_mdrock')}: stacking ATK on attacks; barrier raises max HP and ASPD while it holds`, () => {
+test(`${nm('enemy_1511_mdrock')}: +60 % ATK per attack (the hit that earns it included, max 6 stacks); barrier raises max HP and ASPD while it holds`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
   h.step();
   const e = put(h, 'enemy_1511_mdrock', [9, 5]);
   h.run(0.3);
   assert.equal(e.s.aspd, 100 + tb('enemy_1511_mdrock', 'shield.attack_speed'));
+  const per = tb('enemy_1511_mdrock', 'charge.attack@enemy_mdrock_s_1[charge].atk');
   h.runUntil(() => e.stats.attacks >= 2, 20);
-  approx(e.s.atk, E.enemy_1511_mdrock.stats.atk * (1 + 2 * tb('enemy_1511_mdrock', 'charge.attack@enemy_mdrock_s_1[charge].atk') / 6));
+  approx(e.s.atk, E.enemy_1511_mdrock.stats.atk * (1 + 2 * per));
+  h.runUntil(() => e.stats.attacks >= 8, 60);
+  approx(e.s.atk, E.enemy_1511_mdrock.stats.atk * (1 + 6 * per), 1e-6, 'six stacks at most');
 });
 
 test(`${nm('enemy_1513_dekght')} + ${nm('enemy_1513_dekght_2')}: plus-shaped hits / two targets; each rages when the other dies`, () => {

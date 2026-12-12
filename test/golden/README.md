@@ -186,3 +186,55 @@ The six corpora live under `<versionSlug>/`; root JSON files remain the default.
 - `act3autochess-v3_1_1/matches.json`（3）：`coop3-ABYSS-5`、`coop4-ABYSS-7`、`coop2-NORMAL-8-serverrun`
 - `act3autochess-v3_1_1/roster.json`（12）：`roster-003`、`roster-010`、`roster-012`、`roster-017`、`roster-024`、`roster-032`、`roster-036`、`roster-039`、`roster-046`、`roster-053`、`roster-055`、`roster-061`
 - `act3autochess-v3_1_1/standins.json`（1）：`standin-03`
+
+## 本库第 104–110 轮 golden 变化
+
+同步 [上游第 110 轮](https://github.com/sganggs/Stronghold-Protocol/commit/296bcc21e38ea93e803dcefe797ece1478d13ff7)，从第 103 轮基线重算六版共 1580 个场景，368 个结果发生变化，场景 ID 未增删。默认版本在同一进程中正序、倒序各计算一次，其余五版写出后分别启动新进程校验。
+
+两库共有 1512 个同名场景，另有 68 个本库场景。对照两端同步前后的完整场景结果，原来一致的 1294 个仍全部一致，同步后有 1323 个相同。仍有 189 个原有差异分布在整局（86）、自选（43）、阵容（32）、战场（14）、补位（8）和盟约（6）。本库独有的 68 个场景均为自选。此处按同名场景比较完整结果，未逐一判定原有差异的具体原因。
+
+主要变化来自出怪顺序、生命倍率、狂躁与复活判定（§37.482–491），规程子体、敌人光环与攻击回技力（§37.496–499），各期干员和敌人的技能、选敌和触发条件（§37.502–508），以及卫戍能力叠加、简易通讯机和魔王轨道（§37.509）。依据和各轮修订见[同步记录](../../docs/history/0.4.0.md#本库跟进上游第-104110-轮)。
+
+| 版本 | 总场景 | 结果变动 |
+| --- | ---: | ---: |
+| `act1autochess` | 231 | 52 |
+| `act1autochess@V1_1` | 229 | 53 |
+| `act2autochess` | 303 | 31 |
+| `act2autochess@V2_1` | 280 | 43 |
+| `act3autochess@V3_1` | 268 | 96 |
+| `act3autochess@V3_1_1` | 269 | 93 |
+
+- `act1autochess-v1_1/bonds.json`（9）`bond-egirShip-low`、`bond-emptyShip-low`、`bond-emptyShip-high`、`bond-indomShip-high`、`bond-lateranoShip-low`、`bond-skillfulShip-low`、`bond-steadShip-high`、`bond-visiShip-low`、`bond-yanShip-high`
+- `act1autochess-v1_1/diy.json`（5）`diy-020`、`diy-039`、`diy-059`、`diy-100`、`diy-103`
+- `act1autochess-v1_1/fields.json`（5）`boss-boss_1-solo`、`boss-boss_3-pair`、`boss-boss_6-pair`、`hidden-boss_8-pair`、`unite-2`
+- `act1autochess-v1_1/matches.json`（7）`coop2-HARD-4`、`coop4-FUNNY-6`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-70-diy`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-5-coverage-diy`、`coop2-NORMAL-1-unowned-roster`
+- `act1autochess-v1_1/roster.json`（22）`roster-004`、`roster-005`、`roster-006`、`roster-007`、`roster-008`、`roster-009`、`roster-011`、`roster-012`、`roster-013`、`roster-017`、`roster-018`、`roster-019`、`roster-020`、`roster-021`、`roster-022`、`roster-023`、`roster-027`、`roster-029`、`roster-032`、`roster-034`、`roster-036`、`roster-037`
+- `act1autochess-v1_1/standins.json`（5）`standin-02`、`standin-05`、`standin-06`、`standin-08`、`standin-11`
+- `act1autochess/bonds.json`（9）`bond-egirShip-low`、`bond-emptyShip-low`、`bond-emptyShip-high`、`bond-indomShip-high`、`bond-lateranoShip-low`、`bond-skillfulShip-low`、`bond-steadShip-high`、`bond-visiShip-low`、`bond-yanShip-high`
+- `act1autochess/diy.json`（4）`diy-020`、`diy-039`、`diy-100`、`diy-103`
+- `act1autochess/fields.json`（5）`boss-boss_1-solo`、`boss-boss_3-pair`、`boss-boss_6-pair`、`hidden-boss_8-pair`、`unite-2`
+- `act1autochess/matches.json`（8）`solo-HARD-2`、`coop2-HARD-4`、`coop4-FUNNY-6`、`solo-HARD-9-boosted`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-70-diy`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-5-coverage-diy`
+- `act1autochess/roster.json`（21）`roster-004`、`roster-005`、`roster-006`、`roster-007`、`roster-008`、`roster-009`、`roster-011`、`roster-013`、`roster-018`、`roster-019`、`roster-020`、`roster-021`、`roster-022`、`roster-023`、`roster-027`、`roster-028`、`roster-029`、`roster-032`、`roster-034`、`roster-036`、`roster-037`
+- `act1autochess/standins.json`（5）`standin-02`、`standin-05`、`standin-06`、`standin-08`、`standin-11`
+- `act2autochess-v2_1/bonds.json`（6）`bond-indomShip-high`、`bond-investShip-high`、`bond-kjeragShip-low`、`bond-lateranoShip-high`、`bond-skillfulShip-high`、`bond-suntShip-high`
+- `act2autochess-v2_1/diy.json`（4）`diy-046`、`diy-047`、`diy-100`、`diy-129`
+- `act2autochess-v2_1/fields.json`（5）`boss-boss_1-solo`、`boss-boss_3-solo`、`boss-boss_6-pair`、`hidden-boss_8-pair`、`hidden-boss_10-pair`
+- `act2autochess-v2_1/matches.json`（5）`coop2-HARD-4`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-70-diy`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-1-unowned-roster`
+- `act2autochess-v2_1/roster.json`（23）`roster-004`、`roster-009`、`roster-010`、`roster-014`、`roster-015`、`roster-016`、`roster-017`、`roster-020`、`roster-022`、`roster-023`、`roster-024`、`roster-025`、`roster-027`、`roster-028`、`roster-029`、`roster-032`、`roster-033`、`roster-034`、`roster-035`、`roster-036`、`roster-039`、`roster-043`、`roster-044`
+- `act3autochess-v3_1/bonds.json`（7）`bond-arcaneShip-low`、`bond-indomShip-high`、`bond-miraShip-high`、`bond-soloShip-high`、`bond-suntShip-high`、`bond-visiShip-high`、`bond-yanShip-high`
+- `act3autochess-v3_1/diy.json`（14）`diy-004`、`diy-008`、`diy-009`、`diy-020`、`diy-031`、`diy-042`、`diy-043`、`diy-045`、`diy-063`、`diy-064`、`diy-082`、`diy-083`、`diy-089`、`diy-093`
+- `act3autochess-v3_1/fields.json`（19）`boss-boss_1-pair`、`boss-boss_2-pair`、`boss-boss_2-solo`、`boss-boss_3-solo`、`boss-boss_4-solo`、`boss-boss_6-solo`、`boss-boss_7-pair`、`hidden-boss_8-pair`、`hidden-boss_9-pair`、`hidden-boss_10-pair`、`boss-boss_11-pair`、`boss-boss_12-pair`、`boss-boss_13-pair`、`hidden-boss_14-pair`、`hidden-boss_14-solo`、`hidden-boss_15-pair`、`hidden-boss_15-solo`、`hidden-boss_16-solo`、`boss-boss_17-solo`
+- `act3autochess-v3_1/matches.json`（14）`solo-FUNNY-1`、`solo-FUNNY-2`、`coop2-NORMAL-3`、`coop2-HARD-4`、`coop3-ABYSS-5`、`coop4-FUNNY-6`、`coop4-ABYSS-7`、`coop2-NORMAL-8-serverrun`、`coop2-ABYSS-10-boosted`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-70-diy`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-5-coverage-diy`、`coop2-NORMAL-1-unowned-roster`
+- `act3autochess-v3_1/roster.json`（38）`roster-001`、`roster-002`、`roster-003`、`roster-004`、`roster-005`、`roster-006`、`roster-009`、`roster-010`、`roster-015`、`roster-017`、`roster-018`、`roster-019`、`roster-020`、`roster-021`、`roster-022`、`roster-023`、`roster-024`、`roster-025`、`roster-026`、`roster-028`、`roster-029`、`roster-031`、`roster-034`、`roster-035`、`roster-037`、`roster-041`、`roster-042`、`roster-043`、`roster-044`、`roster-045`、`roster-047`、`roster-048`、`roster-049`、`roster-053`、`roster-055`、`roster-057`、`roster-060`、`roster-061`
+- `act3autochess-v3_1/standins.json`（4）`standin-02`、`standin-07`、`standin-08`、`standin-11`
+- `act3autochess-v3_1_1/bonds.json`（9）`bond-arcaneShip-low`、`bond-arcaneShip-high`、`bond-emptyShip-high`、`bond-indomShip-high`、`bond-skillfulShip-low`、`bond-skillfulShip-high`、`bond-suntShip-high`、`bond-visiShip-high`、`bond-yanShip-high`
+- `act3autochess-v3_1_1/diy.json`（14）`diy-008`、`diy-009`、`diy-022`、`diy-031`、`diy-039`、`diy-042`、`diy-043`、`diy-063`、`diy-064`、`diy-078`、`diy-079`、`diy-083`、`diy-084`、`diy-088`
+- `act3autochess-v3_1_1/fields.json`（19）`boss-boss_1-pair`、`boss-boss_1-solo`、`boss-boss_2-pair`、`boss-boss_3-solo`、`boss-boss_4-solo`、`boss-boss_6-solo`、`boss-boss_7-pair`、`hidden-boss_8-pair`、`hidden-boss_9-pair`、`hidden-boss_9-solo`、`hidden-boss_10-pair`、`boss-boss_12-pair`、`boss-boss_13-pair`、`hidden-boss_14-pair`、`hidden-boss_14-solo`、`hidden-boss_15-pair`、`hidden-boss_16-solo`、`boss-boss_17-pair`、`boss-boss_17-solo`
+- `act3autochess-v3_1_1/matches.json`（13）`solo-FUNNY-1`、`coop2-NORMAL-3`、`coop2-HARD-4`、`coop3-ABYSS-5`、`coop4-FUNNY-6`、`coop4-ABYSS-7`、`coop2-NORMAL-8-serverrun`、`coop2-ABYSS-10-boosted`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-70-diy`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-5-coverage-diy`、`coop2-NORMAL-1-unowned-roster`
+- `act3autochess-v3_1_1/roster.json`（35）`roster-001`、`roster-002`、`roster-003`、`roster-004`、`roster-005`、`roster-007`、`roster-013`、`roster-017`、`roster-018`、`roster-019`、`roster-020`、`roster-021`、`roster-022`、`roster-023`、`roster-024`、`roster-026`、`roster-027`、`roster-028`、`roster-031`、`roster-034`、`roster-035`、`roster-036`、`roster-039`、`roster-041`、`roster-042`、`roster-043`、`roster-044`、`roster-045`、`roster-047`、`roster-050`、`roster-051`、`roster-054`、`roster-056`、`roster-057`、`roster-060`
+- `act3autochess-v3_1_1/standins.json`（3）`standin-06`、`standin-10`、`standin-11`
+- `bonds.json`（1）`bond-indomShip-high`
+- `diy.json`（8）`diy-046`、`diy-047`、`diy-049`、`diy-103`、`diy-118`、`diy-153`、`diy-154`、`diy-155`
+- `fields.json`（3）`boss-boss_2-pair`、`boss-boss_3-solo`、`hidden-boss_9-solo`
+- `matches.json`（9）`solo-HARD-1`、`solo-ABYSS-1`、`solo-ABYSS-2`、`coop2-HARD-4`、`coop3-ABYSS-5`、`coop4-ABYSS-7`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-1-unowned-roster`
+- `roster.json`（10）`roster-006`、`roster-008`、`roster-015`、`roster-017`、`roster-018`、`roster-019`、`roster-022`、`roster-029`、`roster-033`、`roster-046`

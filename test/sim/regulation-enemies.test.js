@@ -1207,7 +1207,7 @@ test('神勇的帕拉杜利斯 冲锋: with an ally ahead in its row it marks th
   assert.equal(h.b.errors.length, 0);
 });
 
-test('诡核 / 异光体集养者: below half HP after a hit, one split of its own key around its tile centre with its HP ratio, uncounted and unable to split; silence waits; once (PRTS)', () => {
+test('诡核 / 异光体集养者: below half HP after a hit, one split of its own key around its tile centre with its HP ratio, counted outside the wave and unable to split; silence waits; once (PRTS)', () => {
   for (const key of ['enemy_1436_dsdivi', 'enemy_1436_dsdivi_2']) {
     const rec = V.enemies[key];
     assert.equal(rec.talents.bb['0.hp_ratio'], 0.5, key);
@@ -1224,7 +1224,7 @@ test('诡核 / 异光体集养者: below half HP after a hit, one split of its o
     assert.equal(k.defId, key);
     assert.ok(Math.abs(k.x - 8) <= 0.3 + 1e-9 && Math.abs(k.y - 9) <= 0.3 + 1e-9, `${key}: ${k.x}, ${k.y}`);
     assert.ok(near(k.hpRatio, e.hpRatio), `${key}: ${k.hpRatio}`);
-    assert.equal(k.counted, false);
+    assert.deepEqual([k.counted, k.inTotal], [true, false]);
     h.b.dealDamage(null, k, { amount: 1, type: 'true' });
     h.b.dealDamage(null, e, { amount: 1, type: 'true' });
     assert.equal(h.enemies().length, 2, `${key}: neither splits again`);
@@ -1241,4 +1241,92 @@ test('诡核 / 异光体集养者: below half HP after a hit, one split of its o
   s.b.dealDamage(null, e, { amount: 1, type: 'true' });
   assert.equal(s.enemies().length, 2, 'the next hit after the silence splits it');
   assert.equal(s.b.errors.length, 0);
+});
+
+test('炫目刀技厨师: ground enemies within 2.5 (including self) gain +50 ASPD and +25 RES, stackable, not silenceable, flyers and out-of-range skipped', () => {
+  const h = fight({ defs: { enemies: V11.enemies, chess: CHESS } });
+  const chef = put(h, 'enemy_10229_agactr_2', [9, 8]);
+  const nearGround = put(h, 'enemy_1000_gopro_2', [9, 10]); // dist 2.0 <= 2.5
+  const farGround = put(h, 'enemy_1000_gopro_2', [9, 5]);   // dist 3.0 > 2.5
+  const flyer = put(h, 'enemy_1005_yokai_2', [9, 8], 'FLY');
+  h.run(0.3);
+  assert.ok(near(chef.s.aspd, V11.enemies.enemy_10229_agactr_2.stats.aspd + 50));
+  assert.ok(near(chef.s.res, V11.enemies.enemy_10229_agactr_2.stats.res + 25));
+  assert.ok(near(nearGround.s.aspd, V11.enemies.enemy_1000_gopro_2.stats.aspd + 50));
+  assert.ok(near(nearGround.s.res, V11.enemies.enemy_1000_gopro_2.stats.res + 25));
+  assert.ok(near(farGround.s.aspd, V11.enemies.enemy_1000_gopro_2.stats.aspd));
+  assert.ok(near(flyer.s.aspd, V11.enemies.enemy_1005_yokai_2.stats.aspd));
+  // format NORMAL: silence does not suppress the aura
+  h.b.applyStatus(chef, 'silence', { duration: 2 });
+  h.run(0.5);
+  assert.ok(near(nearGround.s.aspd, V11.enemies.enemy_1000_gopro_2.stats.aspd + 50));
+  // stackable across two chefs
+  const chef2 = put(h, 'enemy_10229_agactr_2', [9, 8.5]);
+  h.run(0.3);
+  assert.ok(near(nearGround.s.aspd, V11.enemies.enemy_1000_gopro_2.stats.aspd + 100));
+  assert.ok(near(nearGround.s.res, V11.enemies.enemy_1000_gopro_2.stats.res + 50));
+  // killing both clears buffs immediately
+  h.b.kill(chef, null);
+  h.b.kill(chef2, null);
+  assert.ok(near(nearGround.s.aspd, V11.enemies.enemy_1000_gopro_2.stats.aspd));
+  assert.ok(near(nearGround.s.res, V11.enemies.enemy_1000_gopro_2.stats.res));
+  assert.equal(h.b.errors.length, 0);
+});
+
+// PRs #1084 (【责罚】's damage) and #1085 (charging under silence), merged by hand (DESIGN §37.498 / §37.499): the charged
+// attack turn casts the skill in the strike's place — PRTS 「自身半径1.0范围内存在我方单位时可触发：对范围内的我方单位造成
+// 4s晕眩与攻击力100%的物理伤害」, 「大多数技能自动触发会占用攻击间隔」
+const wall2 = () => chessRec({ id: 't_wall2', profession: 'TANK', stats: { atk: 0, maxHp: 1e7, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });
+function punishField(key) {
+  const h = fight({
+    defs: { enemies: V11.enemies, chess: { ...CHESS, t_wall2: wall2() } },
+    units: [{ chessId: 't_wall', row: 9, col: 8, uid: 1 }, { chessId: 't_wall2', row: 10, col: 8, uid: 2 }],
+    timeLimit: 60,
+  });
+  h.step(1);
+  const w1 = h.allies().find((u) => u.uid === 1);
+  const w2 = h.allies().find((u) => u.uid === 2);
+  const e = put(h, key, [9, 8]);
+  return { h, w1, w2, e, taken: (u) => u.s.maxHp - u.hp };
+}
+
+test('萨卡兹子裔责罚者 / 惩戒者: the charged 4th attack turn casts 【责罚】 instead of striking — 100% ATK physical skill damage and the stun to every ally within 1.0, the struck one once', () => {
+  for (const key of ['enemy_1362_dfat', 'enemy_1362_dfat_2']) {
+    const { h, w1, w2, e, taken } = punishField(key);
+    const atk = e.s.atk;
+    h.runUntil(() => e.stats.attacks >= 3, 25);
+    assert.equal(taken(w2), 0, `${key}: no splash before the skill`);
+    assert.ok(near(taken(w1), atk * 3), `${key}: three strikes on the blocker`);
+    assert.ok(h.runUntil(() => taken(w2) > 0, 15), `${key}: the skill is cast`);
+    assert.equal(e.stats.attacks, 3, `${key}: the cast took the 4th turn's strike`);
+    assert.ok(near(taken(w1), atk * 4), `${key}: the blocker takes the skill hit, no strike beside it`);
+    assert.ok(near(taken(w2), atk), `${key}: the ally 1.0 away takes 100% ATK physical`);
+    assert.ok(w1.s.flags.stun && w2.s.flags.stun, `${key}: both stunned`);
+    assert.equal(h.b.errors.length, 0, key);
+  }
+});
+
+test('萨卡兹子裔责罚者: silence blocks the cast, not the charging — silenced strikes fill the bar, a charged attack under silence is a plain strike, the first turn after it casts', () => {
+  const { h, w1, w2, e, taken } = punishField('enemy_1362_dfat');
+  const atk = e.s.atk;
+  // silence over strikes 1–4 (bat 4 s): the bar fills by strike 3, strike 4 is still a strike (no splash, no stun)
+  h.b.applyStatus(e, 'silence', { duration: 13 });
+  h.runUntil(() => e.stats.attacks >= 4, 30);
+  assert.ok(near(taken(w1), atk * 4), 'four plain strikes');
+  assert.equal(taken(w2), 0, 'no splash while silenced');
+  assert.ok(!w1.s.flags.stun && !w2.s.flags.stun, 'no stun while silenced');
+  assert.ok(h.runUntil(() => taken(w2) > 0, 15), 'the first attack turn after the silence casts');
+  assert.equal(e.stats.attacks, 4, 'that turn is the skill, not a strike');
+  assert.ok(w1.s.flags.stun && w2.s.flags.stun, 'both stunned');
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('萨卡兹子裔责罚者: a silence over the first two strikes does not delay the skill (attack SP keeps charging)', () => {
+  const { h, w1, e } = punishField('enemy_1362_dfat');
+  h.b.applyStatus(e, 'silence', { duration: 7 });
+  h.runUntil(() => e.stats.attacks >= 3, 25);
+  assert.ok(!w1.s.flags.stun, 'no stun before the charged turn');
+  assert.ok(h.runUntil(() => w1.s.flags.stun, 6), 'the 4th attack turn casts and stuns');
+  assert.equal(e.stats.attacks, 3);
+  assert.equal(h.b.errors.length, 0);
 });

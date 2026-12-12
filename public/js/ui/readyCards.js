@@ -6,10 +6,9 @@
 import { html, Icon } from './components.js';
 import { PlayerAvatar } from './gameComponents.js';
 import { chessPortraitUrl } from './assetUrls.js';
-import { cardOperators, cardContext, seatOperator, rosterOperators, seatPortrait, useSeatArt, cardStore, CARD_KEY, CARD_SKIN_KEY } from './seatArt.js';
+import { seatPortrait, useSeatArt } from './seatArt.js';
+import { entryCardAppearance, useEntryCardOptions } from './entryCardArt.js';
 import { useEffect, useState } from '../../vendor/hooks.module.js';
-import { data, useData } from '../data.js';
-import { useStore } from '../store.js';
 import { useCustomIllust } from './customIllust.js';
 import { CardArtImage } from './cardArt.js';
 import { cardArtKey, sharedCardArt } from '../../../shared/cardArt.js';
@@ -42,13 +41,15 @@ export function regulationDoctors(players, groups, myId) {
 function ReadyPortrait({ seat, portraits }) {
   const custom = useCustomIllust(seat.playerId);
   const [badCustom, setBadCustom] = useState(null);
-  const source = seatPortrait(seat, portraits);
+  const appearance = entryCardAppearance(seat, portraits, portraits);
+  const skin = appearance?.skinId;
+  const charId = appearance?.chess.charId;
+  const source = appearance && (appearance.chess.choices?.find(c => c.id === skin)?.portrait ||
+    chessPortraitUrl(portraits.m, appearance.chess, { skin }));
   const fallback = seatPortrait({ ...seat, cardSkin: null }, { ...portraits, mySkin: '' });
   const art = useSeatArt([source, fallback], seat.playerId);
   const useCustom = custom && custom !== badCustom;
   const own = seat.playerId === portraits.myId;
-  const charId = seatOperator(seat, portraits, portraits)?.chess?.charId;
-  const skin = own ? portraits.mySkin : seat.cardSkin;
   const key = useCustom ? (own ? 'custom' : 'custom:' + seat.playerId) : cardArtKey(charId, skin);
   const frame = own ? undefined : sharedCardArt(seat.cardArt, useCustom ? 'custom' : key);
   const src = useCustom || art.src;
@@ -84,15 +85,10 @@ export function ReadyCards({ players, seats = null, groups = null, myId = null, 
     const id = setTimeout(() => setOn(false), READY_MS);
     return () => clearTimeout(id);
   }, [on]);
-  useData('seat-art', 'skins', 'card-roster');
-  const myCard = useStore(s => s[CARD_KEY], Object.is, cardStore);
-  const mySkin = useStore(s => s[CARD_SKIN_KEY], Object.is, cardStore);
+  const { portraits: ctx, own } = useEntryCardOptions(players, seats, myId);
   if (!on) return null;
-  const m = data.get('assets');
-  const skins = data.get('skins');
-  const cards = cardOperators(data.list('chess'), data.get('seat-art'), m, skins);
-  const ctx = cardContext(cards, rosterOperators(data.get('card-roster'), cards, m, skins));
-  const portraits = { ...ctx, pool: ctx.pool.filter(card => card.assets), m, myId, myCard, mySkin };
+  const portraits = { ...ctx, ...own };
+  const m = ctx.m;
   const list = regulationDoctors(players, groups, myId).slice(0, 4);
   const fallbackUrls = [...new Set(portraits.pool.map(card => chessPortraitUrl(m, card) || card.choices?.[0]?.portrait).filter(Boolean))];
   return html`<div class="rcards" role="status" aria-label=${t('准备就绪！')} data-testid="ready-cards">

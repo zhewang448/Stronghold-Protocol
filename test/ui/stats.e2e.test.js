@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client, sleep, startRealServer, hasChrome, OUT } from '../e2e/client.mjs';
+import { sampleReplay } from '../helpers/replayFixture.js';
 import { buildRecord, buildQuitRecord, createLiveMatch, observeMatch, STATS_VERSION } from '../../public/js/ui/stats.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -94,17 +95,38 @@ describe('统计数据 page (real server, headless Chrome)', { skip: !ENABLED &&
   }
   const texts = (c, sel) => c.page.$$eval(sel, (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
   const stored = (c) => c.page.evaluate(() => { const r = localStorage.getItem('sp.pref.stats'); return r ? JSON.parse(r) : null; });
-  /** 统计数据: in the lobby through the 成就统计 card → its window → 查看完整统计; else the given entry (统计). */
+  /** 统计数据: in the lobby through 本机账号 → 统计数据; else the given entry (统计). */
   const openStats = async (c, from = null) => {
     if (from) await c.click(from, '统计');
     else {
-      await c.click('.lobby-screen .hub-ach, .lobby-screen .hub-plate--ach'); // the plate on a short phone screen
-      await c.click('.modal__box.achv .achv__more', '查看完整统计');
+      await c.click('.lobby-screen .me-chip.stats-entry');
+      await c.click('.lacct__btns .btn--primary');
     }
     await c.page.waitForSelector('.st .st-tab', { visible: true, timeout: 15000 });
   };
   const toast = (c) => c.page.waitForFunction(() => document.querySelector('.toast')?.textContent || false, { timeout: 8000 }).then((h) => h.jsonValue());
   const noProblems = (c) => assert.deepEqual(c.problems, [], 'no console errors / failed requests');
+
+  test('a standalone battle replay opens again on a device with no match statistics', async () => {
+    const c = await open();
+    await openStats(c);
+    await c.click('[data-testid="stats-import-replay"]');
+    await c.page.waitForSelector('.st-imp-replay__ta');
+    await c.page.$eval('.st-imp-replay__ta', (input, replay) => {
+      input.value = JSON.stringify(replay);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }, sampleReplay());
+    await c.click('.st-imp-replay__acts .btn--primary');
+    await c.page.waitForSelector('[data-testid="replay-back"]');
+    await c.click('[data-testid="replay-back"]');
+    await c.click('.st-tab[data-tab="history"]');
+    await c.page.waitForSelector('.st-imported-box .st-replay-btn');
+    assert.equal((await stored(c))?.records?.length ?? 0, 0);
+    await c.click('.st-imported-box .st-replay-btn');
+    await c.page.waitForSelector('[data-testid="replay-controls"]');
+    await c.click('[data-testid="replay-back"]');
+    noProblems(c);
+  });
 
   test('current nickname follows the active session rather than saved history', async () => {
     const env = seed(1);

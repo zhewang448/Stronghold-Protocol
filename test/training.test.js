@@ -78,11 +78,13 @@ test('bad documents, stale content and illegal placement never compile a partial
   assert.throws(() => buildTraining(doc, 'C', service(raw)));
 });
 
-test('all five official versions build and run deterministic unit exercises without changing their data', async () => {
+test('all registered versions build and run deterministic unit exercises without changing their data', async () => {
   for (const version of VERSIONS) {
     const data = version.dir ? readStudioData(path.join(root, 'data', version.dir)) : raw;
     const doc = exercise(data, version.id); doc.environment.seconds = 30;
     const before = JSON.stringify(doc), hp = data.enemies.enemy_1007_slime?.stats.maxHp;
+    assert.equal(trainingScenario(doc, 'A').version, version.id);
+    assert.equal(trainingScenario(doc, 'B').version, version.id);
     const built = buildTraining(doc, 'A', service(data));
     const one = await simulate(built, data), two = await simulate(built, data);
     assert.deepEqual(one, two, version.id);

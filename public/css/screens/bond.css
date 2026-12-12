@@ -177,9 +177,6 @@
   position: absolute; top: .14rem; right: .02rem; font-size: .13rem; font-weight: 700; color: var(--text-hi);
   background: rgba(8, 11, 10, .92); background: color-mix(in srgb, var(--bg-ink) 92%, transparent); border: 1px solid var(--line-2); padding: 0 .04rem; line-height: 1.35;
 }
-.bslot__count small { color: var(--text-dim); font-size: .11rem; }
-.bslot__count.is-max { border-color: var(--mint-700); color: var(--mint-400); }
-.bslot.is-active .bslot__count { border-color: var(--mint-700); }
 .bslot.is-open .bond__core { box-shadow: 0 0 0 2px var(--mint-400), 0 0 .2rem rgba(23, 249, 183, .60); box-shadow: 0 0 0 2px var(--mint-400), 0 0 .2rem color-mix(in srgb, var(--mint-glow) 60%, transparent); }
 /* a bond the mode never activates, with members (the server's `off` entry): the briefing's grey ✕ disc, the chips'
    struck name, 本局禁用 under it instead of the count */
@@ -188,19 +185,6 @@
   position: static; margin-top: .02rem; font-size: .11rem; font-weight: 500; color: var(--text-dim); white-space: nowrap;
   background: rgba(8, 11, 10, .85); background: color-mix(in srgb, var(--bg-ink) 85%, transparent); border: 1px dashed rgba(255, 255, 255, .25);
 }
-
-/* Keep every bond reachable without shrinking its disc or extending over the right HUD. */
-.bstrip-scroll { display: flex; align-items: center; min-width: 0; gap: .04rem; }
-/* Let the padding protect rings/counts from clipping without lowering the discs and names into the board. */
-.gm__bonds .bstrip-scroll .bstrip { min-width: 0; overflow-x: auto; overflow-y: hidden; padding: .08rem 0; margin: -.08rem 0;
-  pointer-events: auto; touch-action: pan-x; scrollbar-width: thin; }
-.bstrip-scroll .bslot { flex: none; }
-.gm__bonds .bstrip-scroll__arrow { flex: none; width: 44px; height: 44px; padding: 0;
-  background: rgba(8, 11, 10, .70); background: color-mix(in srgb, var(--bg-ink) 70%, transparent); color: var(--mint); border: 1px solid var(--line-2); cursor: var(--sp-cursor-pointer, pointer); pointer-events: auto; }
-.bstrip-scroll__arrow:disabled { opacity: .3; cursor: var(--sp-cursor-default, default); }
-.gm.is-pen .gm__bonds .bstrip-scroll *, .gm.has-sp .gm__bonds .bstrip-scroll * { pointer-events: none; }
-
-.gm__bond-list > .tt-anchor { display: block; max-width: 100%; }
 
 /* Stage mark above each bond disc (the official phase level Ⅰ–Ⅲ, centred on the ring's top rim); stack counts stay on the disc. */
 .bslot__stage {
@@ -217,7 +201,7 @@
 }
 
 /* Extracted from game-panels.css; original rule order retained. */
-.bslot.has-temp-layers .bond__count, .bpop__facts .bpop__temporary, .team__fly-temp-bond .bond__count { color: var(--gold-2); }
+.bslot.has-temp-layers .bond__count, .bpop__facts .bpop__temporary { color: var(--gold-2); }
 
 /* Keep navigation outside the scrolling card and clear of the viewport edges. */
 .bpop.bpop--center, .bpop-nav {
@@ -346,7 +330,6 @@
 }
 .bond--official.is-disabled .bond__disc { filter: grayscale(1) brightness(.55); }
 .bond--official.is-disabled .bond__core { filter: none; }
-.gm__bonds--pf .bslot__count:not(.bslot__off) { display: none; }
 .gm__bonds--pf .bslot__off { margin-top: .04rem; }
 .gm__bonds--pf .bslot.is-open .bond--official { filter: brightness(1.08); }
 
@@ -368,9 +351,20 @@
   background: var(--bond-frame) center / calc(var(--bond-frame-size) * 1.08) calc(var(--bond-frame-size) * 1.08) no-repeat;
   clip-path: circle(46% at 50% 50%);
 }
+/* Place the 55-unit arc canvas at the centre of the 65-unit board. A trimmed arc keeps
+   that canvas's top-left origin even when it contains only a quarter of the circle. */
+.bond.has-cropped-arc .bond__disc::before {
+  --bond-arc-inset: calc(var(--bond-frame-size) * 5 / 65);
+  background: var(--bond-frame) var(--bond-arc-inset) var(--bond-arc-inset) / var(--bond-arc-size) no-repeat,
+    var(--bond-track) center / contain no-repeat;
+}
+.bond.has-cropped-arc .bond__core::before { background-image: var(--bond-track); }
 .bond.is-sprite.is-active:not(.is-disabled) .bond__core::before { background-color: var(--mint-400); }
 .bond.is-sprite .bond__core > .bond__icon, .bond.is-sprite .bond__core > .bond__glyph { position: relative; }
-.bond.is-sprite .bond__ring { visibility: hidden; }
+/* Missing or failed frame images retain a readable disc without requesting guessed URLs. */
+.bond.is-frame-missing .bond__core { background: #29332f; border: 2px solid #718079; }
+.bond.is-frame-missing.is-active .bond__core { border-color: var(--mint-400); }
+.bond.is-frame-missing.is-active:not(.is-disabled) .bond__core { background: var(--mint-400); }
 
 /* Shared board sprites take the match tint. Native rings already use their own pack palette. */
 html[data-sp-match] .bond.is-sprite .bond__disc::before,
@@ -378,7 +372,13 @@ html[data-sp-match] .bond.is-sprite .bond__core::before { filter: var(--sp-own-t
 html[data-sp-match] .bond.is-sprite.is-active:not(.is-disabled) .bond__core::before { background-color: var(--sp-own-tint-base, var(--mint-400)); }
 html[data-sp-match] .bond.is-sprite.is-disabled .bond__disc::before { filter: grayscale(1) brightness(.55); }
 html[data-sp-match] .bond.is-sprite.is-disabled .bond__core::before { filter: none; }
-.bstrip--upstream .bslot__stage { top: calc(.44rem - .815rem * (0.5 - 13 / 77)); }
+
+/* With no members, retain every segment but light none of them. */
+.bond.is-empty-progress .bond__disc::before,
+.bond.is-empty-progress .bond__core::before,
+html[data-sp-match] .bond.is-sprite.is-empty-progress .bond__disc::before,
+html[data-sp-match] .bond.is-sprite.is-empty-progress .bond__core::before { filter: grayscale(1) brightness(.6); }
+.bstrip--upstream .bslot__stage { top: calc(.44rem - var(--bond-frame-size) * (0.5 - var(--bond-rim-top))); }
 
 /* Scale all active theme layers to the upstream board sprite footprint. */
 .gm__bonds .bslot.is-active .bond--official { --disc: .52rem; }

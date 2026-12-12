@@ -230,6 +230,7 @@
 .gtop__clock { display: flex; align-items: flex-start; gap: .14rem; }
 
 /* solo pause / resume (ui/hud.js PauseButton, official battle pause: two bars on a dark square) */
+.gm__pause { position: absolute; right: .3rem; bottom: .24rem; }
 .pausebtn {
   display: grid; place-items: center; width: .6rem; height: .6rem; flex: none;
   background: rgba(10, 14, 12, .88); border: 2px solid rgba(242, 242, 242, .75); color: #fff;
@@ -1484,7 +1485,6 @@
 @media (max-width: 720px) {.gtop__net { flex-direction: column; align-items: flex-start; gap: 2px; }}
 @media (max-width: 720px) {.gtop__net .ping { height: max(.32rem, 16px); font-size: min(calc(.18 * var(--t)), 12px); padding-inline: .04rem; gap: 2px; }}
 @media (max-width: 720px) {.gtop__net .fps-pill__unit { font-size: min(calc(.11 * var(--t)), 9px); }}
-.gtop__half .lp--lg:not(.lp--danger):not(.lp--team) .lp__val { color: #eef2f2; }
 .gtop__cap .capsule { position: relative; z-index: 1; isolation: isolate; justify-content: center; height: .54rem; min-width: 2.12rem; padding: 0 .28rem 0 .2rem;
   border: 0; border-radius: 0; box-shadow: none; background: var(--cap);
   clip-path: polygon(.15rem 0, calc(100% - .15rem) 0, 100% .15rem, 100% calc(100% - .15rem), calc(100% - .15rem) 100%, .15rem 100%, 0 calc(100% - .15rem), 0 .15rem); }
@@ -1841,6 +1841,7 @@
 .team__fly-cell.is-dragging { cursor: grabbing; user-select: none; }
 .team__fly-cell:focus-visible { outline: 2px solid var(--mint-400); outline-offset: -2px; }
 .team__fly-track { display: flex; align-items: center; gap: .1rem; width: max-content; flex: none; }
+.team__fly-bonds .bond.has-temp-layers .bond__count { color: var(--gold-2); }
 .team__fly-bonds .bond { --disc: min(.44rem, calc(var(--fly-cell) * .53)); flex: none; gap: 2px; }
 .team__fly-bonds .bond__name { font-size: max(.13rem, 9px); font-weight: 500; line-height: 1; text-shadow: 0 1px 3px #000; }
 .team__fly-ops .team__fly-track { gap: 6px; }
