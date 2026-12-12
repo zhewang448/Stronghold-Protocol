@@ -306,6 +306,14 @@ without a core bond — a lit core never loses a member) for both preset and 自
 Counts, evidence and assumptions are in [design/match.md §6.5](design/match.md#65-waves-wavesjs).
 The [official 初雪 counterexample](research/regulation-core-ban-video-20261114.md) confirms that a lit add-on cannot retain an operator whose core is grey.
 
+### 服务端休整期恢复
+
+`server/recovery.js` 的格式 2 保存房间模式、实际 `modeId`、玩法 `cs`、插件选择与设置。恢复指纹包含发行版本、格式、服务端规则、本局版本和 `cs`。服务端用当前插件策略重新合成内容，检查版本、模式、难度和内容后才登记房间。格式 1 也必须通过兼容性校验。非根版旧档还需要能核对原局玩法内容的记录。模式或盟约选择有歧义时保留原档。
+
+控制台回放单独校验浏览器战斗运行器、本局版本和玩法 `cs`。其他期独有的玩法表更新不影响本局。旧指纹或当前缺少对应内容时，回放标记为不兼容，保留原有的尝试播放入口。
+
+版本宿主和玩法插件宿主在成功返回休整期后发送 `restored`。确认前禁止覆盖原档。宿主启动失败、超时或异常中断时释放房间、插件引用和本次登记的离线会话，主机控制台显示失败原因。重连令牌仅留在大厅。沙箱脚本宿主不传输二进制恢复快照。操作说明见[部署指南](DEPLOY.md)。
+
 ### 1.4 Watching fields
 Client-side combat (the default, DESIGN §14 Spectating; `Match._watchClient`): `g.watch` answers with the field's
 `b.start` (a display replica fast-forwarded to the field clock). Living players may view an existing teammate's normal field while their own battle continues, or the other pair's boss / hidden field. Viewing never transfers authority; eliminated players retain their existing spectating permissions.
@@ -1352,6 +1360,8 @@ and replay records keep full frames.
 The host’s pre-match `room.setAiTakeover {on}` opts a co-op room in; default off. Original-content PREP supports requests, including a non-default official version (the version match host answers eligibility and the seat mutation; the lobby keeps the vote). Gameplay-plugin matches stay unsupported. Online, non-autoplay humans throughout the room vote by strict majority; if none qualify, the online host decides. The 30-second request is bound to match/round/electorate and is cancelled on membership/eligibility/phase changes. A successful handover preserves the AI seat’s resources and rebinds the spectator token, cancels that seat’s old rehearsal, and resynchronizes its unchanged delta capability. Inherited records retain `aiTakeoverRound` and previous AI metrics but grant no personal aggregates, titles, trophies or reward. These are maintainer-approved remake-only rules [ASSUMED]; see [network](design/network.md) and [handover revision](history/0.3.2/ai-handover.md).
 
 
+接替 AI 后若同盟从单真人变为多人，本轮休整从接替成功时按房规完整计时。已有倒计时不延长，显式不限时及测试暂停计时仍生效。回档保留当前席位身份。若回到接替前，战报以回到的轮次为接替起点 [ASSUMED]。接替者本局及历史重算均不获得个人奖励、奖杯或每日进度。
+
 ### Room-local convenience choices (2026-10-25)
 
 shared/roomConvenience.js normalizes six room booleans. Lobby snapshots them into Match options and wireOptions preserves them for historical-version hosts. Match combines prepLoadout, unequip, morphPairing and equipHand with verified plugin rules (plugin wins); benchEquip bypasses only the historical bench target gate. A timed solo uses its existing soloUnlimited path. New-room defaults are three on, three off; standalone Match fixtures are unchanged. Recovery, journals and result metadata retain the choices. The owner-requested equipHand extension (2026-11-15) gives all four covenant versions the regulation equipment row without changing version data.
@@ -1399,6 +1409,8 @@ PR #24 新增自定义立绘显示配置后共有 19 项；图片经独立鉴权
 
 AI 策略保存在 AI 席位，开局时按本房数据再次检查；被占用时使用普通 AI 决策并提示房主。队友救援仅在真实联防后的 SETTLE 延迟淘汰，合格在线真人帮助者可在 15 秒内付 10 LP 救回本轮目标；`pendingRescue` 保留目标实体和库存，窗口结束清理未救玩家。待救者的 `m.private.pendingRescue` 与 `m.public.players[].pendingRescue` 同步，客户端在最终淘汰后才显示淘汰弹窗。主机控制台将救援对局归为自定义规则，包括已保存的救援结果。救援次数随玩家快照持久化；复盘、回档、恢复遵循正常休整期快照。观战席服务端配置 `SP_MAX_SPECTATORS` 范围 2–20，默认 2。
 
+每次联防和救援开启都分配新编号。客户端分别回传 `m.public.unite.skipVote.id` 与 `m.public.rescue.id`，具体字段见[同盟消息](design/network.md#扩展版同盟的可选消息)。同轮回档后旧请求失效。
+
 ## 预计叠层及开局候选扩展
 
 `layerForecast` 在存活本人 PREP 私有视图给出确定性 `onPrepEnd` 层数和来源，按真实派发顺序记账，前序预计层数供后续读取。隔离 RNG 和状态、不触发层奖励级联、不执行插件；随机、队友贡献和插件分别提示，异常隐藏结果并记录诊断。输入未变复用缓存，状态改变后重新预测。
@@ -1411,7 +1423,7 @@ AI 策略保存在 AI 席位，开局时按本房数据再次检查；被占用�
 默认内置策略沿原上游 dev 升级，来源及完整范围见 [适配记录](UPSTREAM-DEV-20261108.md)。每回合固定主盟约；采购和出阵保留其激活层级。职业队、层数交易、寻呼补员、首领阵容和装备使用当前玩家的数据与卡池。
 协作避让仅针对同卡池的存活队友；团队医疗仍按对局团队判断。离席者策略轮到时由 LEGACY_BOT 按团队规则选择，保留 0 LP，适配每组并行轮选。
 最终攻势预演优先比较扣除漏怪代价的首领伤害，普通场优先少漏，平局比较首领伤害、战斗叠层及击杀。候选包含首领身体/路线、分散布阵、重选输出和吞噬方案，上限 16；完成预演后不再执行会覆盖所选阵容的经济流程。
-策略 ID 与现有可选策略接口保留；启发式权重均为 ASSUMED，实际改动会更新四个版本的黄金结果。
+策略 ID 与现有可选策略接口保留；启发式权重均为 ASSUMED，实际改动需核对六个版本的黄金结果。
 
 
 ## 2026-11-12 规程选择自编与领袖榜
@@ -1452,3 +1464,9 @@ Highest-layer selection considers stacking bonds only. See [official recordings]
 
 Covenant versions retain hidden permanent and temporary balances, highest-layer targeting, totals and helper
 ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noStack` targets.
+
+## 同盟可选功能与结算互赞
+
+开局前在同盟设置的便利设置中启用手动卡池分组或联机投票加速，改动后其他真人需要重新准备。这两种设置均不参与公开搜寻。分组编辑器可拖放或依次点选两个不同组的席位，关闭手动分组恢复自动。对局中加速按钮显示当前同意票和所需总票，已投票时再次点击撤回。结算页按四席翻页，奖杯旁可给真人队友点赞，按钮数字为该队友本局获赞总数。
+
+实现入口为 `server/lobby.js`、`server/match/pool.js` 的 `createMatchPools` 和 `server/match/match/combat.js` 的 `speedVoteView`。开局重抽、禁用盟约切换与正常初始化共用库存构建器。客户端按[扩展消息](design/network.md#扩展版同盟的可选消息)识别服务端支持，具体规则见[同盟分池与战斗速度](design/match.md#扩展版同盟的卡池与战斗速度)。

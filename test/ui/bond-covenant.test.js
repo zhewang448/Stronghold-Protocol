@@ -46,6 +46,7 @@ const VERSIONS = {
   V1_2: versionFiles('act1autochess'),
   V2_1: versionFiles('act2autochess-v2_1'),
   V3_1: versionFiles('act3autochess-v3_1'),
+  V3_1_1: versionFiles('act3autochess-v3_1_1'),
 };
 /** Run `fn` with a version's bonds, effects and config in the data store, then the default files (第二期下半) again. */
 function withVersion(id, fn) {
@@ -157,7 +158,7 @@ test('盟约 no-stack bonds (调和, 协防干员, 独行, 绝技) draw no layer
     { bondId: 'soloShip', count: 1, tier: 1, active: true, layers: 9, thresholds: [1] },
     { bondId: 'suntShip', count: 2, tier: 1, active: true, layers: 9, thresholds: [2, 5] },
   ];
-  const check = (v, version) => {
+  const check = (version) => {
     for (const b of noStack) {
       if (!data.lookup('bonds', b.bondId)) continue;
       assert.equal(data.lookup('bonds', b.bondId).noStack, true, `${version} ${b.bondId}`);
@@ -166,8 +167,8 @@ test('盟约 no-stack bonds (调和, 协防干员, 独行, 绝技) draw no layer
       assert.equal(popupOf(b.bondId, b).layers, null, `${version} ${b.bondId}`);
     }
   };
-  eachCovenant((v) => check(v, v));
-  withVersion('V3_1', () => check('V3_1', 'V3_1'));
+  eachCovenant(check);
+  for (const version of ['V3_1', 'V3_1_1']) withVersion(version, () => check(version));
   // the first period has 协防干员 [3] and no 独行 / 绝技
   withVersion('V1_2', () => {
     assert.deepEqual([data.lookup('bonds', 'soloShip'), data.lookup('bonds', 'suntShip')], [null, null]);
@@ -297,7 +298,7 @@ test('BondDisc reads the version from the loaded config when no `phased` is pass
 // threshold, so an active 盟约 disc drew the unbroken 1_1 and an inactive one with members the empty 1_0, the stack count
 // left out the temporary layers and the tooltip read count / next threshold (round-84 integration review). Each flyout
 // disc is now the strip's disc for the same entry (m.public entries: no `thresholds`, the record's are used).
-test('同盟盟约速查: a flyout disc draws what the strip draws — ring, stack count with the temporary layers, count / first threshold — in all five versions', () => {
+test('同盟盟约速查: a flyout disc draws what the strip draws — ring, stack count with the temporary layers, count / first threshold — in all versions', () => {
   const rows = [
     { bondId: 'victoriaShip', count: 4, tier: 1, active: true, layers: 150, tempLayers: 5 },
     { bondId: 'yanShip', count: 7, tier: 2, active: true, layers: 40, tempLayers: 0 },
@@ -329,8 +330,10 @@ test('同盟盟约速查: a flyout disc draws what the strip draws — ring, sta
   assert.deepEqual([v22.maniShip.key, v22.maniShip.count], ['1_1', null]);
   for (const id of ['V1_1', 'V1_2', 'V2_1']) withVersion(id, () => check(id));
   // 规程: the strip's unbroken 1_1 (its numeral sits over the strip slot; the flyout row is icon only)
-  const v31 = withVersion('V3_1', () => check('V3_1'));
-  for (const [id, d] of Object.entries(v31)) if (id !== 'swiftShip') assert.equal(d.key, '1_1', `V3_1 ${id}`);
+  for (const version of ['V3_1', 'V3_1_1']) {
+    const discs = withVersion(version, () => check(version));
+    for (const [id, d] of Object.entries(discs)) if (id !== 'swiftShip') assert.equal(d.key, '1_1', `${version} ${id}`);
+  }
 });
 
 test('zero-member no-stack bonds with internal layers leave the strip, flyout and arrow navigation', () => {
@@ -373,6 +376,5 @@ test('独行: exceeding its maximum member count leaves a neutral disc on the st
   };
   eachCovenant(check);
   withVersion('V3_1', check);
-  data.setContent({ id: 'solo-disc-v3_1_1', values: versionFiles('act3autochess-v3_1_1') });
-  try { check(); } finally { data.setContent(null); }
+  withVersion('V3_1_1', check);
 });

@@ -137,6 +137,9 @@ export function TeamPanel({ pub, myId, watching, bubbles, emotes = [], emoteNow 
   const phaseKey = `${pub?.phase}:${pub?.round}`;
   useEffect(() => { setOpenPid(null); }, [phaseKey, watching, observe?.observing]);
   const sections = poolGroupSections(pub);
+  const groupHint = group => pub?.independentPools
+    ? t('{group}组', { group: group.label }) + ' · ' + t('个人独立卡池')
+    : t('{group}组 · 同组共享卡池', { group: group.label });
   const players = sections.flatMap((section) => section.players);
   const grouped = sections.some((section) => section.group);
   const many = players.length > 6;
@@ -184,7 +187,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, emotes = [], emoteNow 
     <div class="team__list">
     ${sections.map(({ group, players: members }) => html`<div key=${members[0].playerId}
       class=${cx('team__section', group && 'team__pool-group')} style=${group ? `--pool-group-color:${group.color}` : undefined}
-      role=${group ? 'group' : undefined} aria-label=${group ? t('{group}组 · 同组共享卡池', { group: group.label }) : undefined}>
+      role=${group ? 'group' : undefined} aria-label=${group ? groupHint(group) : undefined}>
     ${members.map((p) => {
       const self = p.playerId === myId;
       const status = p.alive === false ? 'dead' : p.status;
@@ -196,7 +199,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, emotes = [], emoteNow 
       const title = observe ? (self ? (observe.observing ? t('返回战场') : t('你自己')) : t('查看 {name} 的战场', { name: p.name })) : (self ? t('查看自己的阵地') : t('查看 {name} 的阵地', { name: p.name }));
       const lp = rowLp(p, pub, self ? selfLive : null, { uniteLocal, cap });
       const inTeam = team.has(p.playerId);
-      const groupTip = group ? t('{group}组 · 同组共享卡池', { group: group.label }) : null;
+      const groupTip = group ? groupHint(group) : null;
       const avatarTitle = [title, inTeam && !self && t('与你在同一战场'), groupTip, ...avatarBadgeTips(p)].filter(Boolean).join(' · ');
       const strategy = p.bandId ? data.lookup('bands', p.bandId) : null;
       const strategyText = strategy ? html`<b>${t('策略：{name}', { name: strategy.name })}</b>` : null;

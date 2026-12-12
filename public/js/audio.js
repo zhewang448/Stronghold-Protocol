@@ -100,6 +100,7 @@ import { downloadVoiceLanguages, voiceDownloadStore } from './voiceDownloads.js'
 import { PHASE } from '../../shared/constants.js';
 import { mediaUrl } from './media.js';
 import { unhashedUrl } from '../../shared/assetPaths.js';
+import { isLowMemDevice } from './deviceBudget.js';
 
 const MAX_VOICES = 8;
 // [ASSUMED] Remake anti-spam intervals, retained at high game speeds; not official audio pool parameters (#680).
@@ -128,12 +129,9 @@ const LEAK_SFX_GAP_MS = 1500;
 const BUFFER_CACHE = 180;
 /** Decoded-PCM budget of the buffer cache beside its entry count: a voice line decodes to 0.4–1.3 MB (see _buffer). */
 const BUFFER_BYTES = 64 * 1024 * 1024;
-/**
- * An idle buffer above this much PCM is a music track (≈ 44 s of 48 kHz stereo; a voice line is 0.4–1.3 MB): when the
- * budget is over, such tracks leave first, before the LRU walk would flush the small sounds older than them (_trimBuffers).
- * [ASSUMED] The line (a quarter of the budget) is a remake choice, no official counterpart.
- */
-const BIG_BUFFER = BUFFER_BYTES / 4;
+/** [ASSUMED] Tighter decoded-PCM cache caps on phones and <= 4 GB RAM devices. */
+export const LOW_MEM_BUFFER_CACHE = 72;
+export const LOW_MEM_BUFFER_BYTES = 20 * 1024 * 1024;
 /** Decoded PCM bytes of an AudioBuffer (float32 per channel). */
 const pcmBytes = (buf) => (buf?.length || 0) * (buf?.numberOfChannels || 1) * 4;
 /** The URL scheme of the player's own lobby track (setLobbyTrack): never fetched, the bytes come from this browser. */
@@ -757,7 +755,8 @@ function isAudioResponse(res) {
 }
 export class AudioManager {
   /**
-   * @param {{ getManifest?: () => any, win?: any, onFailed?: (url: string) => boolean }} [opts]
+   * @param {{ getManifest?: () => any, win?: any, onFailed?: (url: string) => boolean,
+   *           lowMem?: boolean, maxBuffers?: number, maxBufferBytes?: number }} [opts]
    *   onFailed: a sound did not load — whether that made the manifest fall back (a cosmetic plugin's file: see the header)
    */
   constructor(opts = {}) {
@@ -767,6 +766,9 @@ export class AudioManager {
     this.fellBack = new Set();
     this.random = typeof opts.random === 'function' ? opts.random : Math.random;   // a unit sound's chance (mix.p)
     this.win = opts.win ?? (typeof window !== 'undefined' ? window : null);
+    const lowMem = typeof opts.lowMem === 'boolean' ? opts.lowMem : isLowMemDevice(this.win ?? globalThis);
+    this.maxBuffers = Number.isInteger(opts.maxBuffers) && opts.maxBuffers > 0 ? opts.maxBuffers : (lowMem ? LOW_MEM_BUFFER_CACHE : BUFFER_CACHE);
+    this.maxBufferBytes = Number.isFinite(opts.maxBufferBytes) && opts.maxBufferBytes > 0 ? opts.maxBufferBytes : (lowMem ? LOW_MEM_BUFFER_BYTES : BUFFER_BYTES);
     this.ctx = null;
     this.master = null;
     this.bgmGain = null;
@@ -1124,7 +1126,7 @@ export class AudioManager {
    * the budget: one track alone can be past it (the official 190.9 s m_bat_kazimierz2_2_loop is ~73 MB of PCM at
    * 48 kHz stereo, the player's own lobby music up to ~140 MB), and before, such a track flushed every sound and then
    * itself on each start, as `bgm` is still null while it loads (#814 review) [ASSUMED: the half]. Over the budget,
-   * idle tracks (BIG_BUFFER) leave first, then the LRU walk.
+   * idle tracks above a quarter of the device's budget [ASSUMED] leave first, then the LRU walk.
    */
   _trimBuffers() {
     const keep = this._bgmInUse();
@@ -1134,8 +1136,11 @@ export class AudioManager {
       if (!this.buffers.has(url)) { this.bufBytes.delete(url); continue; } // never a size without its entry (see _buffer)
       if (keep.has(url)) kept += n; else bytes += n;
     }
-    const limit = Math.max(BUFFER_BYTES - kept, BUFFER_BYTES / 2);
-    if (this.buffers.size <= BUFFER_CACHE && bytes <= limit) return;
+    const maxBytes = this.maxBufferBytes;
+    const maxEntries = this.maxBuffers;
+    const bigBuffer = maxBytes / 4;
+    const limit = Math.max(maxBytes - kept, maxBytes / 2);
+    if (this.buffers.size <= maxEntries && bytes <= limit) return;
     const drop = (url) => {
       bytes -= this.bufBytes.get(url) || 0;
       this.buffers.delete(url);
@@ -1144,11 +1149,11 @@ export class AudioManager {
     if (bytes > limit) {
       for (const url of [...this.buffers.keys()]) {
         if (bytes <= limit) break;
-        if (!keep.has(url) && (this.bufBytes.get(url) || 0) > BIG_BUFFER) drop(url);
+        if (!keep.has(url) && (this.bufBytes.get(url) || 0) > bigBuffer) drop(url);
       }
     }
     for (const url of [...this.buffers.keys()]) {
-      if (this.buffers.size <= BUFFER_CACHE && bytes <= limit) break;
+      if (this.buffers.size <= maxEntries && bytes <= limit) break;
       // never evict the music in use (a voice keeps its own reference to its buffer)
       if (!keep.has(url)) drop(url);
     }

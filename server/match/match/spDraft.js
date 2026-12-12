@@ -67,7 +67,7 @@ export class MatchSpDraft {
     }
     this.prioritizeDraftOrder(g.order, g.idx);
     let available = g.cards.filter((c) => this.spCardAvailable(c, g)).map((c) => c.idx);
-    for (; this.independentPools && g.idx < g.order.length && !available.length;) {
+    for (; (this.independentPools || this.poolOrder) && g.idx < g.order.length && !available.length;) {
       (g.skipped ||= []).push(g.order[g.idx]);
       g.idx++;
       for (; g.idx < g.order.length; g.idx++) {

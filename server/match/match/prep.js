@@ -20,6 +20,7 @@ export class MatchPrep {
       try { this.opts.onPrepSnapshot(this, snap); } catch (e) { this.log.error?.('[recovery] snapshot failed', e); }
     }
     this.phase = PHASE.PREP;
+    if (this.speedVoteEnabled) this.gameSpeed = this.baseGameSpeed;
     this.sp = null;
     const alive = this.alivePlayers();
     for (const ps of alive) {
@@ -38,14 +39,17 @@ export class MatchPrep {
       }
       ps.recompute();
     }
-    // solo / single-human matches: untimed (soloUntimed); co-op: the round's prepTime, as the local console's 休整期
-    // setting adjusts it (hostSettings.js)
-    const secs = this.soloUntimed ? null : prepSeconds(this, this.gd.prepTime(this.round));
-    this.setDeadline(secs, () => this.prepDeadline());
+    this.armPrepDeadline();
     let i = 0;
     for (const ps of alive) if (ps.botControlled) this.scheduleBotPrep(ps, i++);
     this.markPublic();
     this.maybeEndPrep();
+  }
+
+  // An AI handover can make an already open single-human prep timed. Apply the same room and test settings.
+  armPrepDeadline() {
+    const secs = this.soloUntimed ? null : prepSeconds(this, this.gd.prepTime(this.round));
+    this.setDeadline(secs, () => this.prepDeadline());
   }
 
   /**

@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/training-battlefield.webp; original source SHA256 6972d11f3bf757a3e74bd7be41d93bb698709fbecf33c8e4a46b5ecc0cfc995a. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:31.083Z"
+  "source": "docs/img/features/training-battlefield.webp",
+  "sourceSha256": "f9cf8387c19c4e498ae5f2b27a9af99d24cca837fbe0c8a7042e1ee56db750be",
+  "sha256": "f9cf8387c19c4e498ae5f2b27a9af99d24cca837fbe0c8a7042e1ee56db750be",
+  "capturedOn": "2026-12-12",
+  "kind": "training-or-replay",
+  "rights": "NOTICE.md"
 }

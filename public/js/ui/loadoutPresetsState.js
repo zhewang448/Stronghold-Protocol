@@ -3,7 +3,7 @@ import { createStore, store } from '../store.js';
 import { data } from '../data.js';
 import { pageVersion } from '../content.js';
 import { PHASE } from '../../../shared/constants.js';
-import { VERSIONS } from '../../../shared/versions.js';
+import { DEFAULT_VERSION, VERSIONS } from '../../../shared/versions.js';
 import { ruleOption } from '../../../shared/plugins/rules.js';
 import { effectiveRoomRules } from '../../../shared/roomConvenience.js';
 import { loadoutStore, preparePresetLoadout, publishPresetLoadout, preparePresetOwnership, publishPresetOwnership } from './loadoutSync.js';
@@ -51,39 +51,51 @@ export function presetPermissions(app = store.get(), ls = loadoutStore.get()) {
   return { loadout: !((playing && phase && phase !== PHASE.INFO_CHECK && phase !== PHASE.LOBBY && !prep) || ls.sync === 'locked'),
     diy: !playing && ls.diySync !== 'locked', ownership: !playing && ls.ownSync !== 'locked' && ls.notOwnedChars != null };
 }
-const versionData = new Map();
+/** A welcome without a version list offers only the root data (server/versions.js). */
+export function presetVersions(list = store.get().versions) {
+  return VERSIONS.filter(v => list?.length ? list.some(entry => entry.id === v.id) : v.id === DEFAULT_VERSION);
+}
+async function readTable(version, name) {
+  try {
+    const response = await fetch('/data/' + version.dir + name + '.json');
+    if (!response.ok) throw presetError('data');
+    const table = await response.json();
+    if (!table || typeof table !== 'object' || Array.isArray(table)) throw presetError('data');
+    return table;
+  } catch { throw presetError('data'); }
+}
 let operatorRosters = null;
 /** Official selectable chess rosters only. DIY-only operators remain covered by the all-settings option. */
 export async function loadPresetRosters() {
-  if (operatorRosters) return operatorRosters;
-  const rows = await Promise.all(VERSIONS.map(async v => {
-    const response = await fetch('/data/' + v.dir + 'chess.json');
-    if (!response.ok) throw presetError('data');
-    const chess = await response.json();
-    if (!chess || typeof chess !== 'object' || Array.isArray(chess)) throw presetError('data');
+  const list = store.get().versions;
+  if (operatorRosters && operatorRosters.list === list) return operatorRosters.value;
+  const rows = await Promise.all(presetVersions(list).map(async v => {
+    const chess = await readTable(v, 'chess');
     const ids = [...new Set(rosterOf(Object.values(chess)).map(c => c.charId))];
     if (!ids.length) throw presetError('data');
     return [v.id, ids];
   }));
-  operatorRosters = Object.fromEntries(rows);
-  return operatorRosters;
+  if (list !== store.get().versions) throw presetError('stale');
+  operatorRosters = { list, value: Object.fromEntries(rows) };
+  return operatorRosters.value;
 }
-async function getDiyData(id) {
+const versionData = new Map();
+async function getVersionData(id, needBackups) {
   if (id === pageVersion()) {
-    if (!data.get('chess') || !data.get('backups')) throw presetError('loading');
+    if (!data.get('chess') || (needBackups && !data.get('backups'))) throw presetError('loading');
     return { chess: data.get('chess'), backups: data.get('backups') };
   }
-  const v = VERSIONS.find(v => v.id === id);
-  if (!v) throw presetError('invalid');
-  if (!versionData.has(id)) {
-    const result = await Promise.all(['chess', 'backups'].map(async table => {
-      const r = await fetch('/data/' + v.dir + table + '.json');
-      if (!r.ok) throw presetError('data');
-      return r.json();
-    }));
-    versionData.set(id, { chess: result[0], backups: result[1] });
+  const list = store.get().versions;
+  const v = presetVersions(list).find(v => v.id === id);
+  if (!v) throw presetError('unavailable');
+  let tables = versionData.get(id);
+  if (!tables || tables.list !== list) {
+    tables = { list, chess: await readTable(v, 'chess') };
+    if (store.get().versions !== list) throw presetError('stale');
+    versionData.set(id, tables);
   }
-  return versionData.get(id);
+  if (needBackups && !tables.backups) tables.backups = await readTable(v, 'backups');
+  return tables;
 }
 /** Preview may load other versions, but never changes pageVersion, preferences, room or store. */
 export async function inspectPreset(item, versions) {
@@ -91,7 +103,8 @@ export async function inspectPreset(item, versions) {
   for (const id of versions) {
     const raw = item.snapshot.diy[id];
     if (!raw) continue;
-    const tables = await getDiyData(id);
+    if (!presetVersions().some(v => v.id === id)) throw presetError('unavailable');
+    const tables = await getVersionData(id, true);
     const clean = sanitizeDiyPicks(raw, tables, loadoutStore.get().diyKitted);
     diy[id] = cleanPicks(raw);
     for (const [slot, pick] of Object.entries(raw)) {
@@ -110,10 +123,10 @@ export async function inspectPreset(item, versions) {
 export async function applyPreset(item, parts, versions, { skipInvalid = false, storage = globalThis.localStorage } = {}) {
   if (!loadoutStore.get().byChar) throw presetError('loading');
   if (parts.ownership && item.snapshot.ownership === undefined) throw presetError('invalid');
-  const shownVersion = pageVersion(), contentId = data.contentId();
+  const shownVersion = pageVersion(), contentId = data.contentId(), list = store.get().versions;
   const inspected = await inspectPreset(item, versions);
   if (parts.ownership && item.snapshot.ownership !== undefined) await validateOwnership(item.snapshot);
-  if (shownVersion !== pageVersion() || contentId !== data.contentId()) throw presetError('stale');
+  if (shownVersion !== pageVersion() || contentId !== data.contentId() || list !== store.get().versions) throw presetError('stale');
   if (inspected.dropped.length && !skipInvalid) return { needsConfirmation: inspected.dropped };
   const allowed = presetPermissions();
   if ((!allowed.loadout && ['skills', 'modules', 'potential', 'cultivate'].some(k => parts[k]))
@@ -164,20 +177,36 @@ export function applyTransferredSnapshot(snapshot, parts, storage = globalThis.l
   if (parts.ownership && snapshot.ownership !== undefined) publishPresetOwnership(next.notOwnedChars);
 }
 
+/** Resolve as much as possible on the page. A failed history request matters only
+ * if the remaining offered versions cannot establish every requested choice. */
+async function checkVersions(accept, needBackups) {
+  const current = pageVersion(), list = store.get().versions;
+  if (accept(await getVersionData(current, needBackups))) return;
+  let failed = false;
+  for (const v of presetVersions(list)) {
+    if (v.id === current) continue;
+    if (list !== store.get().versions || current !== pageVersion()) throw presetError('stale');
+    let table;
+    try { table = await getVersionData(v.id, needBackups); } catch (e) {
+      if (e.code !== 'data') throw e;
+      failed = true;
+      continue;
+    }
+    if (accept(table)) return;
+  }
+  throw presetError(failed ? 'data' : 'choice');
+}
+
 /** Keep valid explicit defaults, but never turn rejected choices into an empty replacement.
  * Historical-only choices may be valid in another official version and must remain stored. */
 export async function validateTransferChoices(snapshot, parts, sourceOps = []) {
-  const initialVersion = pageVersion(), initialContent = data.contentId();
-  const shown = { chess: data.get('chess'), backups: data.get('backups') };
-  if (!shown.chess || !shown.backups) throw presetError('loading');
+  const initialVersion = pageVersion(), initialContent = data.contentId(), list = store.get().versions;
+  if (!data.get('chess') || ((parts.potential || parts.cultivate) && !data.get('backups'))) throw presetError('loading');
   if (parts.ownership && snapshot.ownership !== undefined) await validateOwnership(snapshot);
-  const tables = [shown];
-  let historical = false;
   const allowed = snapshot.scope ? new Set(snapshot.scope.charIds) : null;
-  const entries = Object.entries(snapshot.loadout.byChar || {}).filter(([id]) => !allowed || allowed.has(id));
-  const ops = [...new Set([...Object.keys(snapshot.loadout.ops || {}), ...sourceOps])].filter(id => !allowed || allowed.has(id));
-  const validChoice = (id, entry, table) => {
-    const base = rosterOf(Object.values(table.chess)).find(c => c.charId === id);
+  let entries = parts.skills || parts.modules ? Object.entries(snapshot.loadout.byChar || {}).filter(([id]) => !allowed || allowed.has(id)) : [];
+  let ops = parts.potential || parts.cultivate ? [...new Set([...Object.keys(snapshot.loadout.ops || {}), ...sourceOps])].filter(id => !allowed || allowed.has(id)) : [];
+  const validChoice = (base, entry, table) => {
     if (!base) return false;
     const fields = {};
     if (parts.skills && entry.skill !== undefined) fields.skill = entry.skill;
@@ -185,29 +214,25 @@ export async function validateTransferChoices(snapshot, parts, sourceOps = []) {
     if (!Object.keys(fields).length) return true;
     return !!checkLoadout({ [base.chessId]: fields }, key => table.chess[key] || null).ok;
   };
-  const ensureHistory = async () => {
-    if (historical) return;
-    tables.push(...await Promise.all(VERSIONS.filter(v => v.id !== initialVersion).map(v => getDiyData(v.id))));
-    historical = true;
-  };
-  for (const [id, entry] of entries) {
-    if (!parts.skills && !parts.modules) break;
-    if (!tables.some(table => validChoice(id, entry, table))) await ensureHistory();
-    if (!tables.some(table => validChoice(id, entry, table))) throw presetError('choice');
-  }
-  for (const id of ops) {
-    if (!parts.potential && !parts.cultivate) break;
-    if (!tables.some(table => cultivationCharIds(table.chess, table.backups).has(id))) await ensureHistory();
-    if (!tables.some(table => cultivationCharIds(table.chess, table.backups).has(id))) throw presetError('choice');
-  }
-  if (pageVersion() !== initialVersion || data.contentId() !== initialContent) throw presetError('stale');
+  if (entries.length) await checkVersions(table => {
+    const roster = rosterOf(Object.values(table.chess));
+    entries = entries.filter(([id, entry]) => !validChoice(roster.find(c => c.charId === id), entry, table));
+    return !entries.length;
+  }, false);
+  if (ops.length) await checkVersions(table => {
+    const known = cultivationCharIds(table.chess, table.backups);
+    ops = ops.filter(id => !known.has(id));
+    return !ops.length;
+  }, true);
+  if (pageVersion() !== initialVersion || data.contentId() !== initialContent || list !== store.get().versions) throw presetError('stale');
 }
 
 async function validateOwnership(snapshot) {
-  if (!snapshot.ownership.length) return;
-  const tables = await Promise.all(VERSIONS.map(version => getDiyData(version.id)));
-  const known = new Set(tables.flatMap(table => Object.values(table.chess || {}).filter(isDroppableChess).map(char => char.charId)));
-  for (const char of Object.values(data.get('chess') || {})) if (isDroppableChess(char)) known.add(char.charId);
   const scope = snapshot.scope ? new Set(snapshot.scope.charIds) : null;
-  if (snapshot.ownership.some(id => (!scope || scope.has(id)) && !known.has(id))) throw presetError('choice');
+  const missing = new Set(snapshot.ownership.filter(id => !scope || scope.has(id)));
+  if (!missing.size) return;
+  await checkVersions(({ chess }) => {
+    for (const char of Object.values(chess)) if (isDroppableChess(char)) missing.delete(char.charId);
+    return !missing.size;
+  }, false);
 }

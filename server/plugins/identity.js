@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { APP_VERSION } from '../../shared/constants.js';
+import { versionById } from '../../shared/versions.js';
 import { CONTENT_HASH_VERSION, contentHashOf, simHashOf } from '../../shared/plugins/identity.js';
 
 /** data/*.json files that only the browser's presentation reads (never part of `cs`). */
@@ -34,6 +35,14 @@ const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
 
 /** SHA-256 of bytes with node:crypto (the browser computes the same with shared/sha256.js). @param {Buffer} buf */
 export const nodeSha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+
+/** Standalone callers without the boot registry use the same code and gameplay tables as the selected version. */
+export function officialCs(root, version, shim) {
+  const entry = versionById(version);
+  if (!entry) throw new Error('Unknown official version');
+  return computeVanillaContent({ simDir: path.join(root, 'server/sim'), sharedDir: path.join(root, 'shared'),
+    dataDir: path.join(root, 'data', entry.dir), shim }).cs;
+}
 
 /**
  * Every `.js` file under `dir`, recursively (links followed, as the static server does), dot entries left out.

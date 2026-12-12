@@ -90,7 +90,7 @@ import { effectiveRoomRules, usesEquipHand } from '../../../shared/roomConvenien
 import { html, Spinner, PhaseBanner, ResultDialog, Icon, Button, confirmDialog, closeAllDialogs, useTicker } from '../ui/components.js';
 import { useGameData, GIcon } from '../ui/gameComponents.js';
 import { useFieldView } from '../ui/fieldHost.js';
-import { TopBar, PauseButton, UniteSkipVote, liveLp, ownLeaks, uniteRemaining, tempInfo, tempReadyReason } from '../ui/hud.js';
+import { TopBar, PauseButton, SpeedVote, UniteSkipVote, liveLp, ownLeaks, uniteRemaining, tempInfo, tempReadyReason } from '../ui/hud.js';
 import { BondStrip, BondPopup, visibleStripBonds } from '../ui/bondStrip.js';
 import { bondThemeFromPack } from '../ui/bondTheme.js';
 import { TeamPanel } from '../ui/teamPanel.js';
@@ -120,6 +120,8 @@ import { CombatHud } from '../ui/combatHud.js';
 import { LeaderRank, loadLeaderRankHidden, saveLeaderRankHidden, useLeaderRankSpot } from '../ui/leaderRank.js';
 import { CombatMetricsPanel } from '../ui/combatMetrics.js';
 import { RoundHistoryPanel } from '../ui/roundHistory.js';
+import { useWishlist } from '../ui/wishlist.js';
+import { Coverage, CoverPicker } from '../ui/coverage.js';
 import { PoolOverview, PoolOverviewEntry } from '../ui/poolOverview.js';
 import { SettingsModal, settingsStore, useSettings } from '../ui/settings.js';
 import { clientPreferencePolicy } from '../clientPreferences.js';
@@ -420,6 +422,8 @@ function MatchScreen() {
   // [ASSUMED] Owner's issue #10: manual preference survives refresh; temporary HUD suppression never writes it.
   const [pingsCollapsed, setPingsCollapsed] = useState(() => loadPref('pingsCollapsed', false) === true);
   const collapsePings = value => { setPingsCollapsed(value); savePref('pingsCollapsed', value); setPingArmed(false); };
+  const [heat, setHeat] = useState('off');
+  const [heatFacing, setHeatFacing] = useState(null);
   const [poolOverviewOpen, setPoolOverviewOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
@@ -761,6 +765,11 @@ function MatchScreen() {
   const shopFolded = showShop && (pen ? penRef.current.collapsed : (collapsed || deployFold));
   // the shop bar / board layout's displayed fold: the player's 收起 state, temporarily folded while deploying.
   const barCollapsed = collapsed || deployFold;
+  const wishlist = useWishlist({ priv, pub, myId, settings, ownSeat: seatHasShop && !watchingOther, showShop,
+    rewardRow: phase === PHASE.PREP && !rewardMin && !!priv?.shop?.rewardOffer?.slots?.length,
+    getChess: ownChess, getItem: gd.item, refresh: actions.refresh,
+    enabled: showShop && editable && !refreshBusy && (!webglShopOn.on || !priv?.shop?.rewardOffer || rewardMin) });
+  live.current.wishlist = wishlist;
 
   // own board (prep, or a battle field the player fights on) → the stage with the player's overrides; a teammate's
   // board → the plain stage (their overrides are not known here)
@@ -1790,6 +1799,7 @@ function MatchScreen() {
   const previewFacing = useCallback((dir) => {
     const f = live.current.facing;
     if (!f || f.piece.kind === 'item') return;
+    setHeatFacing({ piece: f, dir });
     setPieceDir(view, f.uid, dir || pieceDir(f.piece));
   }, [view]);
   const commitFacing = useCallback(async (dir) => {
@@ -2034,7 +2044,7 @@ function MatchScreen() {
       }
       const reason = shopBlockReason(act, { config: data.get('config'), priv: L.priv, editable: L.editable });
       if (reason) { audio.sfx('error', { volume: 0.5 }); return; }
-      if (act === 'refresh') actions.refresh();
+      if (act === 'refresh') L.wishlist.guardedRefresh();
       else if (act === 'freeze') actions.freeze();
       else if (act === 'levelUp') actions.levelUp();
     };
@@ -2158,6 +2168,7 @@ function MatchScreen() {
     window.addEventListener('keydown', cancel);
     return () => window.removeEventListener('keydown', cancel);
   }, [pingArmed]);
+  const showHeat = settings.coverageMap && showPrep && !spectator && editable && !pen && !sp;
   const shopOpen = showShop && !barCollapsed;
   const ufShown = !!(selEntry && editable && !facing && !drag && showPrep && ufGeo);
   // the temp overflow row holds pieces (user playtest #3 item 3): framed and labelled on the own prep board
@@ -2237,6 +2248,9 @@ function MatchScreen() {
   const detailStock = resolved?.type === 'chess'
     ? popupStock({ pub, priv, myId, ownerId: resolved.ownerId ?? detailOwner })?.counts?.[resolved.chess.diyFor || resolved.chess.baseId || resolved.chess.chessId]
     : undefined;
+  const wishId = resolved?.type === 'chess' && detailStock !== undefined
+    ? 'chess/' + (resolved.chess.diyFor || resolved.chess.baseId || resolved.chess.chessId)
+    : resolved?.type === 'item' && Object.hasOwn(priv?.shop?.itemStock || {}, resolved.item.id) ? 'item/' + resolved.item.id : null;
   const detailBonds = detailOwner === strip.ownerId ? stripBonds : bondsForPlayer(detailOwner);
   const openTeamOperator = (operator, player) => {
     const owner = player.playerId;
@@ -2256,6 +2270,11 @@ function MatchScreen() {
   return html`<div class=${cx('screen', 'gm', `gm--${mode}`, regView && 'gm--reg', isBossPhase(phase) && 'is-boss', drag && 'is-dragging', barCollapsed && 'is-collapsed', (sp || hasPersonalChoice || offerBlocksPrep(pub?.offers)) && 'has-sp', sp && 'has-spdraft', pen && 'is-pen', readyWhy && 'has-readywhy')}
       data-camera=${pen ? 'pen' : camKind}>
     <div class="gm__field" ref=${hostRef} onContextMenu=${(e) => e.preventDefault()}></div>
+    ${showHeat && heat !== 'off' && html`<${Coverage} mode=${heat} view=${view} units=${priv.board || []}
+      preview=${facing && facing.piece.kind !== 'item' ? { ...facing.piece, row: facing.row, col: facing.col,
+        dir: heatFacing?.piece === facing && heatFacing.dir || pieceDir(facing.piece) } : null}
+      lookup=${piece => previewRecord({ getChess: ownChess, getToken: gd.token, getItem: gd.item,
+        chessRecord: rec => deployedRecord(rec, priv, ownChess, gd.backups) }, piece)} />`}
     <${PingLayer} pings=${pings} fieldId=${pingFieldId} view=${view} pingSpace=${pingSpace} />
     ${pingToolsVisible && pingArmed ? html`<div class="gm__ping-target" onPointerDown=${placePing} onContextMenu=${(e) => e.preventDefault()}></div>` : null}
     ${viewKind === 'loading' ? html`<div class="gm__loading"><${Spinner} label="LOADING FIELD" /></div>` : null}
@@ -2305,6 +2324,7 @@ function MatchScreen() {
         badges=${teamBadges} />
 
       <div class="gm__effects">
+        <${SpeedVote} pub=${pub} myId=${myId} onVote=${actions.speedVote} />
         <${UniteSkipVote} pub=${pub} myId=${myId} onVote=${actions.uniteSkipVote} />
         <${EffectsList} effects=${viewedEffects} command=${showPrep && !watchingOther && priv?.command && !spectator ? html`<${BandCommand} command=${priv.command} priv=${priv} view=${view} editable=${editable} />` : null} />
       </div>
@@ -2317,7 +2337,7 @@ function MatchScreen() {
       ${showShop ? (webglShopOn.on
         ? html`<${ShopCanvas} key=${shopMountKey(lang)} lang=${lang} priv=${priv} editable=${editable} collapsed=${barCollapsed} refreshBusy=${refreshBusy} config=${data.get('config')}
           runtime=${webglShop.runtime} barRef=${barRef} offBonds=${offBonds} rewardMin=${rewardMin} phase=${phase} still=${shopStill(playerSettings, reducedMotion())}
-          onBuy=${buy} onReward=${(i) => actions.reward(i)} onLevel=${() => actions.levelUp()} onRefresh=${() => actions.refresh()} onFreeze=${() => actions.freeze()}
+          onBuy=${buy} onReward=${(i) => actions.reward(i)} onLevel=${() => actions.levelUp()} wishlist=${wishlist} onRefresh=${wishlist.guardedRefresh} onFreeze=${() => actions.freeze()}
           onRewardToggle=${() => setRewardMin((m) => !m)}
           onCollapse=${setCollapsed}
           onDetail=${(id, kind, hint) => setDetail({ kind: kind === 'item' ? 'item' : 'chess', id, hint: hint || null, tap: ++cardTap.current })}
@@ -2327,7 +2347,7 @@ function MatchScreen() {
           onFail=${() => { failShopCanvasFonts(); setWebglShop({ status: 'failed', runtime: null }); }} />`
         : html`<${ShopBar} priv=${priv} editable=${editable} collapsed=${barCollapsed} refreshBusy=${refreshBusy} onCollapse=${setCollapsed}
           barRef=${barRef} offBonds=${offBonds}
-          onBuy=${buy} onLevel=${() => actions.levelUp()} onRefresh=${() => actions.refresh()} onFreeze=${() => actions.freeze()}
+          onBuy=${buy} onLevel=${() => actions.levelUp()} wishlist=${wishlist} onRefresh=${wishlist.guardedRefresh} onFreeze=${() => actions.freeze()}
           onDetail=${(id, kind, hint) => setDetail({ kind: kind === 'item' ? 'item' : 'chess', id, hint: hint || null, tap: ++cardTap.current })}
           onDetailClose=${() => setDetail((d) => (d?.kind === 'chess' || d?.kind === 'item' ? null : d))}
           onRefuse=${(reason) => { toast(reason, 'warn'); audio.sfx('error', { volume: 0.5 }); }}
@@ -2355,7 +2375,7 @@ function MatchScreen() {
 
       <div class="ui-slot gm__ui-slot" data-ui-slot="hud.right" aria-label=${t('界面插件')} dangerouslySetInnerHTML=${{ __html: '' }}></div>
 
-      ${showShop && priv?.shop?.chessStock && priv.playerId === myId ? html`<${PoolOverviewEntry} collapsed=${barCollapsed}
+      ${showShop && priv?.shop?.chessStock && priv.playerId === myId ? html`<${PoolOverviewEntry} withWishes=${wishlist.visible} collapsed=${barCollapsed}
         canvas=${webglShopOn.on} open=${poolOverviewOpen} onOpen=${() => setPoolOverviewOpen(true)} />` : null}
       <div class="gm__corner">
         <${AiTakeoverPanel} />
@@ -2366,9 +2386,10 @@ function MatchScreen() {
           onBarrage=${(id, count) => actions.barrage(id, watchedPid || myId, count)}
           onDrag=${() => setPingArmed(false)} onSelect=${kind => { setPingKind(kind); setPingArmed(!pingArmed || pingKind !== kind); }} />` : null}
         ${showMetrics && metricsOpen ? html`<${CombatMetricsPanel} myId=${myId} onClose=${() => setMetricsOpen(false)} />` : null}
-        ${showHistory && historyOpen ? html`<${RoundHistoryPanel} history=${pub.roundHistory} players=${pub.players} poolGroups=${pub.poolGroups} viewerId=${myId} onClose=${() => setHistoryOpen(false)} />` : null}
+        ${showHistory && historyOpen ? html`<${RoundHistoryPanel} history=${pub.roundHistory} players=${pub.players} poolGroups=${pub.stockGroups ?? pub.poolGroups} viewerId=${myId} onClose=${() => setHistoryOpen(false)} />` : null}
         <${MatchCommunication} open=${emoteOpen} onToggle=${setEmoteOpen} onSend=${(id) => actions.emote(id)} disabled=${spectator || conn.status !== 'online'} />
         <div class="gm__corner-actions" role="group" aria-label=${t('对局工具')}>
+        ${showHeat && html`<${CoverPicker} compact=${true} value=${heat} change=${setHeat} />`}
         ${!settings.hiddenCornerTools.includes('history') && showHistory ? html`<button type="button" class="gm__gear gm__metrics" aria-label=${t('每回合统计')} title=${t('每回合统计')}
           aria-expanded=${historyOpen} aria-controls="round-history-panel" onKeyDown=${(e) => { if (e.key === ' ') e.stopPropagation(); }}
           onClick=${() => { setHistoryOpen(!historyOpen); setMetricsOpen(false); setEmoteOpen(false); }}><${Icon} name="chart" /></button>` : null}
@@ -2393,7 +2414,7 @@ function MatchScreen() {
         onBond=${id => openBond(id, strip.ownerId, 'info')}
         onEnemy=${(k, n) => setDetail({ kind: 'enemy', id: k, count: n })} onChess=${(id) => setDetail({ kind: 'chess', id, foreign: true })} />` : null}
 
-      ${bondPop ? html`<${bondOpen?.from === 'info' ? MatchBondDialog : BondPopup} bondId=${bondPop.bondId} entry=${bondPop.entry} priv=${bondPop.priv} stock=${bondPop.stock} banned=${pub?.bannedChess || []} owner=${bondPop.name} ownerId=${bondPop.ownerId} forecast=${showPrep && bondPop.self ? priv?.layerForecast : null}
+      ${bondPop ? html`<${bondOpen?.from === 'info' ? MatchBondDialog : BondPopup} bondId=${bondPop.bondId} entry=${bondPop.entry} priv=${bondPop.priv} stock=${bondPop.stock} wishlist=${bondPop.self ? wishlist : null} banned=${pub?.bannedChess || []} owner=${bondPop.name} ownerId=${bondPop.ownerId} forecast=${showPrep && bondPop.self ? priv?.layerForecast : null}
         off=${offBonds.has(bondPop.bondId)} coreAbsent=${regulationCoreAbsent(bondInfo, bondPop.bondId)} morphMode=${morphMode}
         onPrevious=${bondNavigation ? () => switchBond(-1) : null} onNext=${bondNavigation ? () => switchBond(1) : null}
         place=${bpPlace} over=${!!resolved && bpPlace === dSide}
@@ -2402,7 +2423,8 @@ function MatchScreen() {
           setDetail({ kind: 'chess', id, owner: bondPop.ownerId, items: items || null, standInFor: standInFor || null, diy: diy || null, fromBondStrip: popupFrom === 'strip' });
         }} />` : null}
 
-      ${resolved ? html`<${DetailPanel} detail=${resolved} remaining=${detailStock} aboveBondPopup=${popupFrom === 'strip' && detail?.fromBondStrip} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }}
+      ${resolved ? html`<${DetailPanel} detail=${resolved} wish=${wishlist.visible && wishId
+        ? { on: wishlist.list.includes(wishId), toggle: () => wishlist.toggle(wishId) } : null} remaining=${detailStock} aboveBondPopup=${popupFrom === 'strip' && detail?.fromBondStrip} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }}
         bonds=${detailBonds} offBonds=${offBonds} loadout=${detailLoadout} ops=${priv?.ops ?? null} side=${dSide} shopOpen=${shopOpen} live=${liveStats} bondTimers=${bondTimers} voice=${true}
         morphMode=${morphMode} unequipAllowed=${unequipAllow}
         onUnequip=${editable && unequipAllow ? (itemUid) => actions.unequip(itemUid) : null}
@@ -2457,7 +2479,7 @@ function MatchScreen() {
       <strong>${t('队友救援')}</strong><p>${t('消耗 10 生命，让一名队友以 1 生命继续作战')}</p>
       ${pub.rescue.targets.map(id => html`<button type="button" disabled=${rescueBusy} onClick=${async () => {
         setRescueBusy(true);
-        try { await net.request('g.rescue', { playerId: id, matchId: pub.matchId, round: pub.rescue.round }); }
+        try { await net.request('g.rescue', { playerId: id, matchId: pub.matchId, round: pub.rescue.round, windowId: pub.rescue.id }); }
         catch { toast(t('救援未成功，条件可能已变化'), 'warn'); }
         finally { setRescueBusy(false); }
       }}>${t('救援 {name}', { name: players.find(player => player.playerId === id)?.name || id })}</button>`)}
@@ -2479,8 +2501,8 @@ function MatchScreen() {
       onConfirm=${(uid) => closeReplace(uid)} onCancel=${() => closeReplace(null)} />` : null}
 
     ${poolOverviewOpen && priv?.shop?.chessStock && priv.playerId === myId
-      ? html`<${PoolOverview} priv=${priv} scope=${popupStock({ pub, priv, myId, ownerId: myId })?.scope} onClose=${() => setPoolOverviewOpen(false)} />` : null}
-    <${SettingsModal} open=${settingsOpen} onClose=${() => setSettingsOpen(false)} />
+      ? html`<${PoolOverview} wishlist=${wishlist} priv=${priv} scope=${popupStock({ pub, priv, myId, ownerId: myId })?.scope} onClose=${() => setPoolOverviewOpen(false)} />` : null}
+    <${SettingsModal} inMatch=${true} open=${settingsOpen} onClose=${() => setSettingsOpen(false)} />
     <${DownedPlate} open=${downed} onWatch=${() => setDowned(false)} onLeave=${() => { setDowned(false); setExitOpen(true); }} />
     <${ExitModal} open=${exitOpen} onClose=${() => setExitOpen(false)} solo=${solo} />
   </div>`;

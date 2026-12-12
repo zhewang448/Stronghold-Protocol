@@ -501,7 +501,13 @@
   display: flex; align-items: flex-start; gap: max(.1rem, calc(8px * var(--sp-ui, 1))); }
 
 /* ---- team panel ------------------------------------------------------------------------------------------- */
-.team { position: absolute; left: .22rem; top: 2.36rem; display: flex; flex-direction: column; gap: .14rem; pointer-events: none; }
+.team {
+  /* Four .8rem portraits and three gaps before the first measurement. Leave room for the wrapped corner
+     even before the flyout opens, so the fourth avatar can be tapped on a short phone. */
+  --team-clearance: max(var(--hud-corner-clearance, 0px), var(--team-shop-clearance, 0px));
+  --team-top: clamp(1.5rem, 100% - var(--team-clearance) - var(--team-height, 3.62rem), 2.36rem);
+  position: absolute; left: .22rem; top: var(--team-top); display: flex; flex-direction: column; gap: .14rem; pointer-events: none;
+}
 .team__row { position: relative; display: flex; align-items: center; gap: .1rem; pointer-events: auto; }
 .team__avatarwrap, .team__namewrap { display: inline-flex; min-width: 0; }
 .team__avatarwrap { flex: none; }
@@ -1152,6 +1158,10 @@
 .ff-float--true { color: #fff; }
 .ff-float--heal { color: #6dff9c; }
 .ff-float--crit { color: #ff2a2a; }
+.ff-float--cost { color: #fff; }
+.ff-float--costLoss { color: #ff4545; }
+.ff-float--sp { color: #6fd3e2; }
+.ff-float--cost, .ff-float--costLoss, .ff-float--sp { white-space: nowrap; font-size: .16rem; }
 .ff-float--miss { color: #ff9000; }
 @keyframes float-up { to { transform: translate(-50%, -.4rem); opacity: 0; } }
 .ff-badge { position: absolute; left: 50%; bottom: .08rem; transform: translateX(-50%); font-family: var(--font-display); font-size: .1rem; letter-spacing: .3em; color: var(--text-dim); opacity: .5; pointer-events: none; }
@@ -1474,6 +1484,21 @@
 /* Phase decisions stay beside the timer/ready action, rather than the general settings corner. */
 .gm__prep-loadout { min-height: .44rem; height: auto; max-width: min(3.6rem, 30vw); padding-block: .08rem; white-space: normal; }
 .gm__prep-loadout .lo-entry__icon { width: 1.25em; height: 1.25em; object-fit: contain; flex: none; }
+/* Move the entire hit area below the optional loadout row, including when its label wraps. */
+.gm__hud:has(.gm__prep-loadout) .gm__effects:has(.speed-vote) { margin-top: max(calc(24px * var(--sp-ui, 1)), calc(.46 * var(--t))); }
+@media (max-height: 480px) {
+  /* The pool button's invisible 44px touch area can reach above its face (z-index 12). */
+  .gm__hud:has(.gm__prep-loadout) .speed-vote { z-index: 13; }
+}
+.speed-vote {
+  display: inline-flex; align-items: center; gap: .1rem; min-height: max(28px, .44rem); max-width: 32vw;
+  padding: .06rem .14rem; border: 1px solid var(--line-2); background: #111a1bee; color: var(--text-hi);
+  font: inherit; font-weight: 600; font-size: max(11px, calc(.16 * var(--t))); line-height: 1.2; cursor: pointer;
+}
+.speed-vote[role="status"] { cursor: default; }
+button.speed-vote:hover, .speed-vote[aria-pressed="true"] { color: var(--mint-400); border-color: currentColor; }
+.speed-vote b { background: var(--mint-400); color: var(--text-on-mint); padding: .03rem .07rem; white-space: nowrap; }
+.speed-vote:disabled { opacity: .7; }
 .unite-vote { display: flex; flex-direction: column; align-items: flex-end; gap: .06rem; max-width: min(3.8rem, 32vw); }
 .unite-vote .btn { min-height: .44rem; height: auto; padding-block: .08rem; white-space: normal; line-height: 1.4; }
 .unite-vote__count { color: var(--text-lo); font-size: calc(.13 * var(--t)); text-align: right; }
@@ -1544,16 +1569,8 @@
 .sp-coarse .settings-modal .set-seg button { min-height: 44px; }
 .sp-coarse .settings-modal .set-seg button::before { width: 100%; height: 100%; }
 @media (max-width: 768px) {.set-keys__list { grid-template-columns: minmax(0, 1fr); }}
-.set-shortcuts-open { grid-column: 2 / 4; justify-self: start; white-space: nowrap; }
-.settings-shortcuts-modal .set-keys { border-top: 0; padding-top: 0; }
-.settings-shortcuts-modal .modal__title { font-size: max(calc(.24 * var(--t)), 18px); }
-.settings-shortcuts-modal :is(.set-keys__name, .set-key, .set-row__label, .btn) { font-size: max(calc(.15 * var(--t)), 14px); line-height: 1.5; }
-.settings-shortcuts-modal :is(.set-hint, .set-keys__note) { font-size: max(calc(.14 * var(--t)), 12px); line-height: 1.6; }
-.settings-shortcuts-modal .set-key small { font-size: max(calc(.11 * var(--t)), 11px); }
-.settings-shortcuts-modal .set-key { height: auto; min-height: max(.36rem, 30px); padding-block: .04rem; }
-.settings-shortcuts-modal .set-keys__row { min-height: max(.42rem, 32px, calc(36px * var(--sp-ui, 1))); }
-.settings-shortcuts-modal .btn { flex: none; width: auto; height: auto; min-height: 32px; padding: 4px 10px; white-space: nowrap; }
-.settings-shortcuts-modal .btn__icon { width: 1.15em; height: 1.15em; }
+.settings-modal .set-keys :is(.set-keys__name, .set-key, summary) { font-size: max(calc(.15 * var(--t)), 14px); }
+.settings-modal .set-key.is-fixed small { font-size: max(calc(.12 * var(--t)), 11px); }
 .set-res { display: flex; flex-direction: column; gap: .1rem; }
 .set-res > .set-row { min-height: .44rem; }
 .set-res__body { display: flex; flex-direction: column; gap: .1rem; padding-bottom: .06rem; }
@@ -1788,7 +1805,7 @@
 @media (max-width: 900px), (max-height: 600px) and (pointer: coarse) {.settings-modal .set-row--fps .set-seg--fps { grid-column: 1 / -1; justify-self: stretch; }}
 @media (max-width: 900px), (max-height: 600px) and (pointer: coarse) {.settings-modal .set-seg--fps { flex-wrap: wrap; }}
 @media (max-width: 900px), (max-height: 600px) and (pointer: coarse) {.settings-modal .set-keys__row { gap: .14rem; min-height: max(.6rem, 32px, calc(36px * var(--sp-ui, 1))); }}
-@media (max-width: 900px), (max-height: 600px) and (pointer: coarse) {.settings-modal .set-keys__name { font-size: calc(.16 * var(--t)); }}
+@media (max-width: 900px), (max-height: 600px) and (pointer: coarse) {.settings-modal .set-keys :is(.set-keys__name, .set-key, summary) { font-size: max(calc(.16 * var(--t)), 14px); }}
 @media (max-width: 900px), (max-height: 600px) and (pointer: coarse) {.settings-modal .set-range { box-sizing: border-box; min-width: 0; min-height: 36px; }}
 @media (max-width: 900px), (max-height: 600px) and (pointer: coarse) {.settings-modal .set-range::-webkit-slider-thumb { width: .26rem; height: .36rem; }}
 @media (max-width: 900px), (max-height: 600px) and (pointer: coarse) {.settings-modal .set-range::-moz-range-thumb { width: .26rem; height: .36rem; }}
@@ -1802,8 +1819,10 @@
   background: transparent;
   background: color-mix(in srgb, var(--pool-group-color) 7%, transparent);
 }
-.team--many { bottom: 1.12rem; width: max-content; max-width: 3.1rem; }
-.team--many .team__list { min-height: 0; overflow-y: auto; overflow-x: hidden; padding: .08rem; pointer-events: auto; scrollbar-width: thin; }
+.team--many { top: 2.36rem; bottom: max(1.12rem, var(--team-clearance)); width: max-content; max-width: 3.1rem; }
+.team[data-scroll] { max-height: calc(100% - var(--team-clearance) - var(--team-top)); }
+.team--many .team__list, .team[data-scroll] .team__list { min-height: 0; overflow-y: auto; overflow-x: hidden; pointer-events: auto; scrollbar-width: thin; }
+.team--many .team__list { padding: .08rem; }
 .team--many .team__section { gap: .05rem; }
 .team--many .team__row { flex: none; min-height: .56rem; }
 .team--many .team__btn .pavatar { --pa: .53rem; }
@@ -1825,6 +1844,8 @@
 
 /* PR #922 b3a9a994: icon-only bonds, independent horizontal cells and a strategy square in every roster row. */
 .team .team__row { min-height: 28px; }
+/* Keep the backdrop above the movable signal palette while looking up teammates. */
+.team:has(.team__fly.is-open) { z-index: 6; }
 .team__fly { position: absolute; inset: 0 auto 0 100%; width: 0; z-index: 6; pointer-events: none; }
 .team__fly-bg { position: absolute; z-index: -1; inset: -.07rem auto -.07rem 0; background: rgba(9, 11, 12, .92); box-shadow: 0 .06rem .24rem #0007; pointer-events: none; }
 .team__fly-window { position: absolute; left: 0; box-sizing: border-box; min-width: 0; padding: 0 3px; pointer-events: auto; overflow: hidden; }
@@ -1880,9 +1901,10 @@
 .team__fly-bandpop > p { margin: 8px 0 0; color: var(--text-md); line-height: 1.5; }
 .team__fly-close { flex: none; width: max(.24rem, 28px); height: max(.24rem, 28px); display: grid; place-items: center; padding: 0; border: 0; color: var(--text-md); background: none; cursor: var(--sp-cursor-pointer, pointer); }
 @media (pointer: coarse) {
-  .team__fly-row { --fly-cell: max(44px, calc(var(--fly-square) * .8)); }
-  .team .team__row { min-height: 44px; }
-  .team__fly-opbtn, .team__fly-bonds .bond { min-width: 44px; min-height: 44px; }
+  /* devices.css already expands the portrait's hit area. Only the scrolling many-seat list needs
+     a taller row for its miniature portraits. In the flyout use the whole cell as a touch target. */
+  .team--many .team__row { min-height: 44px; }
+  .team__fly-opbtn, .team__fly-bonds .bond { min-width: 44px; min-height: var(--fly-cell); }
   .team__fly-close { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1924,3 +1946,127 @@
   .gbar__emote, .gbar__chip { padding: .08rem; }
   .gbar__x { flex: none; width: var(--tap-min, 44px); height: var(--tap-min, 44px); }
 }
+
+/* Shared by replays and practice. The event list leaves the playback controls reachable. */
+.tac-replay-tools,.tac-events { position:fixed; z-index:12; right:max(12px,env(safe-area-inset-right)); bottom:calc(66px + env(safe-area-inset-bottom)); font-size:14px; color:#eef6f5; pointer-events:auto; }
+.tac-replay-tools,.tac-events header,.tac-event-filters,.tac-events form,.tac-event-row { display:flex; gap:6px; align-items:center; }
+.tac-events { bottom:calc(112px + env(safe-area-inset-bottom)); max-height:calc(100dvh - 174px); width:min(366px,90vw); padding:12px; overflow:auto; background:#0b161af5; border:1px solid #65777a; box-shadow:0 10px 30px #0006; font-variant-numeric:tabular-nums; }
+.tac-events header { justify-content:space-between; margin-bottom:10px; color:#82e7d3; }
+.tac-events p { margin:8px 0; line-height:1.45; }
+.tac-events :is(select,input,button),.tac-replay-tools button { min-width:0; font:inherit; padding:6px 9px; color:inherit; background:#0f1c20f2; border:1px solid #65777a; cursor:pointer; }
+.tac-events :is(select,input),.tac-event-row button:first-child { flex:1; text-align:left; }
+.tac-events button:hover,.tac-replay-tools button:hover,.tac-replay-tools button[aria-pressed=true] { border-color:#69e5be; color:#69e5be; }
+.tac-events button:disabled { opacity:.6; }
+.tac-events form { margin-bottom:8px; }
+.tac-event-row button:first-child { border:0; border-left:3px solid var(--marker,#758d9e); margin:2px 0; overflow-wrap:anywhere; }
+.tac-events [data-kind=leak] { --marker:#fa6969; }
+.tac-events [data-kind=down] { --marker:#ffb059; }
+.tac-events [data-kind=note] { --marker:#64eab9; }
+.tac-events [data-kind=start] { --marker:#76b7fa; }
+.tac-events [data-kind=boss] { --marker:#d08bff; }
+.tac-rail { position:relative; height:5px; margin:19px 5px; background:#36474b; }
+.tac-events .tac-rail button,.tac-rail i { position:absolute; transform:translate(-50%,-35%); border:0; padding:0; height:16px; width:6px; background:var(--marker,#94a7af); }
+.tac-rail i { width:2px; height:21px; background:white; pointer-events:none; }
+@media (max-height:460px) {
+  .tac-replay-tools { bottom:48px; font-size:12px; }
+  .tac-events { bottom:86px; max-height:calc(100dvh - 135px); }
+}
+
+.tac-coverage { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:1; }
+.tac-coverage svg { display:block; position:absolute; inset:0; }
+.tac-coverage text { fill:#fff; stroke:#102125; stroke-width:3px; paint-order:stroke; font-weight:bold; }
+.tac-legend { position:absolute; left:50%; transform:translateX(-50%); bottom:4px; display:flex; gap:4px; align-items:center; padding:4px 7px; background:#0a151beb; color:white; font-size:12px; white-space:nowrap; max-width:95%; overflow-x:auto; }
+.gm .tac-legend { bottom:auto; top:16%; }
+.tac-legend span:last-child { max-width:28vw; overflow:hidden; text-overflow:ellipsis; }
+.tac-legend i { display:inline-grid; place-items:center; font-style:normal; width:19px; height:19px; flex-shrink:0; text-shadow:0 1px 3px #000; }
+.tac-legend select { pointer-events:auto; background:#15262b; color:white; border:1px solid #ffffff55; font:inherit; }
+.tac-picker { position:relative; }
+.tac-picker select { opacity:0; position:absolute; inset:0; width:100%; height:100%; cursor:pointer; }
+.tac-picker[data-active=true],.tac-picker:focus-within { outline:2px solid #7bf4ce; }
+.tac-train-picker { font-size:12px; display:flex; align-items:center; gap:6px; }
+
+[data-shop-slot][data-wish] { outline: 2px solid #ffda67; outline-offset: -2px; }
+.wish-star {
+  position: absolute; top: 2px; left: 2px; z-index: 3; display: grid; place-items: center;
+  width: var(--wish-size); height: var(--wish-size); padding: 0; border: 1px solid var(--line-2); border-radius: 13%;
+  background: #0b1617eb; color: #edf6f4; font: calc(var(--wish-size) * .68)/1 sans-serif; pointer-events: auto; touch-action: manipulation;
+}
+.wish-star:hover, .wish-star:focus-visible { border-color: var(--mint-400); color: var(--mint-400); }
+.wish-star[aria-pressed="true"] { color: #ffe171; background: #261d08ef; border-color: #d3ac45; }
+.wish-star:focus-visible { outline: 2px solid var(--mint-400); }
+.pool-overview__cell, .bpop__wish-member, .scard-tools { position: relative; min-width: 0; }
+.pool-overview__cell .pool-overview__card, .bpop__wish-member .bpop__member { width: 100%; height: 100%; }
+.pool-overview .pool-overview__cell:has(.wish-star) .uthumb .uthumb__tier { left: 0; top: auto; bottom: 0; }
+.pool-overview .pool-overview__filters .btn { padding-inline: 8px; }
+.pool-overview .pool-overview__filters input[type="search"] { flex-basis: 7em; }
+.pool-overview .pool-overview__scope { margin-inline-start: auto; }
+.pool-overview__options {
+  display: flex; gap: 6px 20px; flex-wrap: wrap; align-items: center; flex: none;
+  padding-top: 6px; border-top: 1px solid var(--line-2); font-size: max(calc(.15 * var(--t)), 13px);
+}
+.pool-overview__options label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+.pool-overview__options input { accent-color: var(--mint-400); width: 16px; height: 16px; }
+.pool-overview__options .client-preference { min-width: 0; flex: 1 1 0; }
+.pool-overview__filters .pool-overview__wishes { color: #ffe171; }
+.pool-overview__cell {
+  --wish-size: calc(var(--pool-card-unit, 92px) * .325);
+  --wish-tap-width: calc(var(--pool-card-unit, 92px) * .5);
+}
+.bpop__wish-member {
+  --wish-size: min(26px, calc(var(--bond-member-size, .9rem) * .5));
+  --wish-tap-width: var(--bond-member-size, .9rem);
+}
+/* The other half of a narrow grid cell opens the member or card details. */
+.sp-coarse :is(.pool-overview__cell, .bpop__wish-member) .wish-star::before {
+  content: ''; position: absolute; top: -3px; left: -3px;
+  width: min(var(--tap-min), var(--wish-tap-width)); height: var(--tap-min);
+}
+/* Keep raised stars and the tool row within the shop, below open bond and detail panels. */
+.shopbar:has(.scard-tools) { isolation: isolate; }
+/* About a quarter of the 1.55/1.56rem card. The cluster or canvas stage already scales its children. */
+.scard-tools { display: flex; --wish-size: .38rem; }
+/* Leave the right edge to the star. Regulation puts copy pips on the left, above the promotion tag. */
+.scard-tools .scard .scard__mergetag { top: 22%; right: calc(var(--wish-size) + 1px); }
+.scard-tools .scard.scard--reg .scard__mergetag { top: 34%; }
+.wish-star--shop {
+  top: 20%; left: 100%; transform: translateX(-100%); z-index: 12;
+}
+.shop-webgl--game .wish-star--shop { --wish-size: calc(var(--card-w) * .245); }
+/* Only the invisible touch target compensates for the host transform. Expand up and left from
+   the right edge, keeping the centre of the card free for the two-tap purchase. */
+.sp-coarse .wish-star--shop::before {
+  --tap: calc(var(--tap-min, 44px) / var(--shop-stage-scale, var(--reg-k, var(--reg-k-max, 1))));
+  content: ''; position: absolute; right: -1px; bottom: calc(-1px - var(--wish-size) * .2);
+  width: var(--tap); height: var(--tap);
+}
+/* At 75% UI size the invisible area can reach the row above. Its buttons keep their taps. */
+.sp-coarse .shopbar:has(.wish-star--shop) .shopbar__tools,
+.sp-coarse .shop-webgl__hotspots:has(.wish-star--shop) :is(.shop-webgl__hit--freeze, .shop-webgl__hit--refresh) { z-index: 13; }
+:root:not(.sp-coarse) .wish-star--shop[aria-pressed="false"] { opacity: 0; pointer-events: none; }
+:root:not(.sp-coarse) .wish-star--shop[aria-pressed="false"]:is(:hover, :focus-visible),
+:root:not(.sp-coarse) .scard-tools:is(:hover, :focus-within) > .wish-star--shop,
+:root:not(.sp-coarse) .shop-webgl__slot:is(:hover, :focus-visible) + .wish-star--shop {
+  opacity: 1; pointer-events: auto;
+}
+@media (max-height: 430px) {
+  .pool-overview__options { padding-top: 2px; }
+  .pool-overview__cell:has(.wish-star) .pool-overview__card { padding-top: 16px; }
+  .pool-overview .pool-overview__list h4 { margin-block: 3px; }
+  .pool-overview__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.2; }
+}
+.pool-overview__detail [data-testid=wish-toggle] { margin-left:8px; font-size:12px; }
+
+.tac-events .tac-rail button { min-height:0; min-width:0; border-radius:1px; }
+/* Leave the detail close button and its enlarged touch target clear even when the label wraps. */
+.tac-wish {
+  flex: none; margin: 0 .36rem .08rem 0; height: auto; min-height: max(.42rem, 24px); padding: .04rem .08rem;
+  font-size: max(10px, calc(.14 * var(--t))); line-height: 1.25; white-space: normal;
+}
+.sp-coarse .tac-wish { margin-right: max(.36rem, calc(.1rem + var(--tap-min) / 2)); }
+.tac-wish[aria-pressed=true] { color:#ffe171; }
+
+.tac-damage-map { margin-top:8px; }
+.tac-damage-map summary { cursor:pointer; color:#ffca87; }
+.tac-damage-map > div { display:grid; gap:2px; margin-top:6px; }
+.tac-events .tac-damage-map :is(button,span) { aspect-ratio:1.45; min-height:0; width:100%; padding:0; background:#263539; border:0; }
+.tac-events .tac-damage-map button[aria-pressed=true] { outline:2px solid white; outline-offset:-2px; }

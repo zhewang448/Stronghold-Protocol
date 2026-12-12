@@ -95,6 +95,7 @@ export class MatchViews {
       t: 'm.public',
       // Stable across reconnects and rewinds, distinct for another match in the same room.
       matchId: `${this.roomCode}:${this.battlePrefix}`,
+      ...(this.replayCuts ? { replayCuts: this.replayCuts } : {}),
       phase: this.phase,
       roundCharts: getRoundCharts(),
       roundHistory: getRoundCharts() ? roundChartHistory(this, { live: getLiveRoundDamage() }) : [],
@@ -105,6 +106,8 @@ export class MatchViews {
       modeId: this.modeId,
       ...(this.convenience ? { convenience: this.convenience } : {}),
       ...(this.gd.enemyHpMultiplier !== 1 ? { enemyHpMultiplier: this.gd.enemyHpMultiplier } : {}),
+      ...(this.poolOrder ? { manualPools: true, stockGroups: this.poolGroups.map(({ id, playerIds, scale }) => ({ id, playerIds: playerIds.slice(), scale })) } : {}),
+      ...(this.speedVoteEnabled ? { speedVote: this.speedVoteView() } : {}),
       ...(this.independentPools ? { independentPools: true } : {}),
       ...(this.allowDuplicateBands ? { allowDuplicateBands: true } : {}),
       ...(this.rescueEnabled ? { rescueEnabled: true } : {}),
@@ -191,7 +194,7 @@ export class MatchViews {
       v.emergencyReason = this.emergencyReason;
     }
     if (this.offers.length) v.offers = this.offerViews();
-    if (this.rescueWindow) v.rescue = { round: this.rescueWindow.round, deadline: this.rescueWindow.deadline,
+    if (this.rescueWindow) v.rescue = { id: this.rescueWindow.id, round: this.rescueWindow.round, deadline: this.rescueWindow.deadline,
       eligible: this.rescueWindow.eligible.slice(), targets: this.rescueWindow.targets.filter(id => this.players.get(id)?.pendingRescue && !this.players.get(id)?.left) };
     if (this.teamLp != null) v.teamLp = Math.max(0, Math.round(this.teamLp));
     // 最终攻势 / 隐秘核心: when the overtime drain starts (ms epoch; `deadline` is the level's 120 s countdown)

@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { fxFixture } from '../helpers/fxFixtures.js';
 import { png, skel } from '../helpers/pluginFixtures.js';
-import { PLUGIN_LIMITS } from '../../shared/plugins/manifest.js';
+import { PLUGIN_CLASSES, PLUGIN_LIMITS } from '../../shared/plugins/manifest.js';
 import { WALK_LIMITS } from '../../server/plugins/registry.js';
 import { LOCAL_ONLY_ART_PREFIXES, artPlan } from '../../tools/package.mjs';
 
@@ -220,7 +220,7 @@ describe('skins.py: the official outfits and the picture gallery (no game client
   test('the Python ceilings are the plugin rules they copy (cosmetic bytes, files, folders, skins per record, text length)', () => {
     const got = py(`print(json.dumps([s.PLUGIN_BYTES, s.PLUGIN_FILES, s.PLUGIN_DIRS, s.SKINS_PER_RECORD, s.TEXT_MAX]))`);
     const visual = fs.readFileSync(path.join(ROOT, 'shared/plugins/visual.js'), 'utf8');
-    assert.deepEqual(got, [PLUGIN_LIMITS.pluginBytes, PLUGIN_LIMITS.files, WALK_LIMITS.dirs,
+    assert.deepEqual(got, [PLUGIN_CLASSES.cosmetic.bytes, PLUGIN_LIMITS.files, WALK_LIMITS.dirs,
       Number(visual.match(/const SKINS_MAX = (\d+)/)[1]), Number(visual.match(/const TEXT_MAX = (\d+)/)[1])]);
   });
 

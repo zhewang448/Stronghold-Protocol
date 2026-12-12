@@ -26,6 +26,7 @@
     <Compile Include="$(LauncherRoot)/Services/InstanceIndex.cs" Link="InstanceIndex.cs" Condition="Exists('$(LauncherRoot)/Services/InstanceIndex.cs')" />
     <Compile Include="$(LauncherRoot)/Services/LiveInstanceDiscovery.cs" Link="LiveInstanceDiscovery.cs" Condition="Exists('$(LauncherRoot)/Services/LiveInstanceDiscovery.cs')" />
     <Compile Include="$(LauncherRoot)/Services/BootstrapInstaller.cs" Link="BootstrapInstaller.cs" Condition="Exists('$(LauncherRoot)/Services/BootstrapInstaller.cs')" />
+    <Compile Include="$(LauncherRoot)/Services/NodeRuntime.cs" Link="NodeRuntime.cs" Condition="Exists('$(LauncherRoot)/Services/BootstrapInstaller.cs')" />
   </ItemGroup>
   <ItemGroup Condition="Exists('$(LauncherRoot)/Services/LauncherSelfUpdate.cs')">
     <PackageReference Include="NSec.Cryptography" Version="25.4.0" />

@@ -1,18 +1,30 @@
 import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../../shared/loadoutRecord.js';
+import { meleeOnHighGround } from '../../../shared/highGround.js';
+import { standInOf } from '../ui/gameLogic/standIn.js';
 import { rotateOffset } from '../ui/facing.js';
 
-export function trainingRange(record, unit) {
-  if (!record) return [];
-  const loadout = resolveRecordLoadout(record, unit);
-  return attackRangeGrid(loadoutRecord(record, loadout)) || record.rangeGrid || [];
+// A recorded stand-in has a fixed skill and module. Resolve it before considering any operator settings.
+function fielded(record, unit, backups) {
+  if (unit?.standIn) return standInOf(record, backups);
+  return loadoutRecord(record, resolveRecordLoadout(record, unit));
 }
-export function rangeAt(record, unit) {
-  return trainingRange(record, unit).map(([r, c]) => {
+
+export function trainingRecord(raw, unit) {
+  if (!unit) return null;
+  if (unit.kind === 'token') return raw.tokens[unit.tokenId];
+  return fielded(raw.chess[unit.chessId], unit, raw.backups);
+}
+
+export function trainingRange(record, unit, backups) {
+  return attackRangeGrid(fielded(record, unit, backups)) || [];
+}
+export function rangeAt(record, unit, backups) {
+  return trainingRange(record, unit, backups).map(([r, c]) => {
     const [dr, dc] = rotateOffset(r, c, unit.dir); return [unit.row + dr, unit.col + dc];
   });
 }
 export function legalTrainingTile(record, type) {
-  return !!type && (type !== 'ranged' || record?.position !== 'MELEE' || /可以放置于远程位/.test(record?.trait?.desc || ''));
+  return !!type && (type !== 'ranged' || record?.position !== 'MELEE' || meleeOnHighGround(record));
 }
 /** Prefer adjacent ground with the dummy in attack range. Deterministic, including non-attacking operators. */
 export function autoTrainingPlacement(record, unit, mapEntries, occupied = []) {

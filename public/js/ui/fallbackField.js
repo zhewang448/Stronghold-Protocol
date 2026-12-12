@@ -19,11 +19,12 @@
 // A tap on the ground itself emits tileClick { row, col } like render/app.js does, so a special terrain tile
 // explains itself on this board too (GitHub issue #184).
 
+import { resourceFloat } from '../render/resourceNumbers.js';
 import { render } from '../../vendor/preact.module.js';
 import { html, TierChip } from './components.js';
 import { GEO } from '../../../shared/constants.js';
 import { chessAvatarUrl, itemIconUrl, tokenAvatarUrl, enemyIconUrl } from './assetUrls.js';
-import { tileKey, hasFlag, UF, penPlacement, PEN, fieldTile, ownStandIn, ownDiyRecord } from './gameLogic.js';
+import { tileKey, hasFlag, UF, penPlacement, PEN, fieldTile, ownStandIn, standInOf, ownDiyRecord } from './gameLogic.js';
 import { t } from '../../../shared/i18n.js';
 import { ownerSkin } from './skins.js';
 import { usesEquipHand } from '../../../shared/roomConvenience.js';
@@ -77,6 +78,7 @@ export function fallbackTileClass(stage, row, col) {
  */
 export function fallbackFloat(e, settings) {
   if (!settings?.damageNumbers || !Array.isArray(e)) return null;
+  if (e[0] === 'resource') return resourceFloat(e, settings);
   if (settings.officialDamageNumbers === true) {
     if (e[0] === 'fx' && e[1] === 'dodge' && e[4] && e[4].num === 'm') return { id: e[4].id, text: 'MISS', type: 'miss' };
     if (e[0] !== 'dmg' || e[4] !== 'r') return null;
@@ -164,14 +166,16 @@ export function createFallbackView(host, opts = {}) {
       return tokenAvatarUrl(mm, p.id, { skin: own ? p.skin : null });
     }
     const chess = lookup('chess', p.id);
-    const body = ownSi(chess) || ownDiy(chess) || chess;
+    const body = ownSi(chess, p) || ownDiy(chess) || chess;
     const skin = ownerSkin(body?.charId, { ownerId: st.priv?.playerId ?? st.myId, skin: p.skin,
       myId: st.myId, players: st.players, otherSkins: st.settings.otherSkins });
     return chessAvatarUrl(mm, body, { skin });
   }
   /** 0.2.0 补位: the player's own piece of a chess it does not own is its stand-in, bench and board alike (render/app.js pieceInfo) */
-  function ownSi(chess) {
-    return chess ? ownStandIn(chess, st.priv, dataStore?.get?.('backups') ?? null) : null;
+  function ownSi(chess, piece) {
+    if (!chess) return null;
+    const backups = dataStore?.get?.('backups') ?? null;
+    return piece.standIn === true ? standInOf(chess, backups) : ownStandIn(chess, st.priv, backups);
   }
   /** 0.2.0 自选编队: the player's own piece of a DIY slot it filled is its operator (gameLogic ownDiyRecord) */
   function ownDiy(chess) {
@@ -181,7 +185,7 @@ export function createFallbackView(host, opts = {}) {
     if (p.kind === 'item') return lookup('items', p.id)?.name || t('道具');
     if (p.kind === 'token') return lookup('tokens', p.id)?.name || t('召唤物');
     const chess = lookup('chess', p.id);
-    return (ownSi(chess) || ownDiy(chess) || chess)?.name || t('干员');
+    return (ownSi(chess, p) || ownDiy(chess) || chess)?.name || t('干员');
   }
 
   function Piece({ p, x, y, L, area }) {

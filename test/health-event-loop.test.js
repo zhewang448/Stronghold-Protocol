@@ -73,14 +73,22 @@ test('percentiles come from the real histogram, so a stalled tick shows up', () 
   sampler.close();
 });
 
-test('a real sampler observes the loop and stays quiet when it is closed', async () => {
+test('a real sampler observes the loop and stays quiet when it is closed', async (t) => {
+  const windowMs = 30;
   const lines = [];
-  const sampler = createEventLoopSampler({ log: { info: (m) => lines.push(m) }, windowMs: 30,
+  const first = Promise.withResolvers();
+  const sampler = createEventLoopSampler({ log: { info(m) { lines.push(m); first.resolve(m); } }, windowMs,
     histogram: monitorEventLoopDelay({ resolution: 5 }) });
+  // The sampling interval is unref'ed. Keep the test alive until the first real report.
+  const deadline = setTimeout(() => first.reject(new Error('no event-loop report')), 5000);
+  t.after(() => { clearTimeout(deadline); sampler.close(); });
   sampler.start();
-  await new Promise((r) => setTimeout(r, 90));
-  sampler.stop();
+  assert.equal(sampler.running, true);
+  assert.match(await first.promise, /^\[loop\] .*samples=\d+/);
+  clearTimeout(deadline);
   sampler.close();
-  assert.equal(lines.length >= 0, true);
   assert.equal(sampler.running, false);
+  const stopped = lines.length;
+  await new Promise((resolve) => setTimeout(resolve, 2 * windowMs));
+  assert.equal(lines.length, stopped, 'closing cancels subsequent reports');
 });

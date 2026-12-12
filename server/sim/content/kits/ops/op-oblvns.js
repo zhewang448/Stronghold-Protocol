@@ -96,7 +96,7 @@ import { COLS, ROWS } from '../../../constants.js';
 import { absoluteRangeKeys, canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { frontOf } from '../../../dir.js';
 import { bodyDist } from '../../../body.js';
-import { hasHp } from '../../../damage.js';
+import { hasHp } from '../../../attack.js';
 import { hypot, sin, cos } from '../../../detmath.js';
 import { holdsUndying, PRIO_UNDYING_HELD } from '../../items/battle.js';
 

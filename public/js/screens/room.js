@@ -73,6 +73,8 @@ import { t, tc } from '../../../shared/i18n.js';
 import { BondPlanBadge, BondPlanControl } from '../ui/bondPlan.js';
 import { BondGlyph, RichText } from '../ui/gameComponents.js';
 import { CONVENIENCE_DEFAULTS, roomConvenience } from '../../../shared/roomConvenience.js';
+import { PoolOrder, poolOrderGroups } from '../ui/poolOrder.js';
+import { GROUPED_POOL_MIN_PLAYERS } from '../../../shared/playerCapacity.js';
 import { AnnouncementButton } from '../ui/announcement.js';
 
 const MAX_SEATS = Number(SEAT_CONST.MAX_SEATS) || 4;
@@ -273,6 +275,7 @@ function SeatCard({ seat, index, animationIndex = index, room, facts, myId, busy
       </div>
     </article>`;
   }
+  const pool = poolOrderGroups(room.poolOrder).find(g => g.seats.includes(index));
   const consent = room.content?.trusted?.consent?.[seat.seat];
   const isMe = seat.playerId === myId;
   const isHostSeat = seat.playerId === room.hostId;
@@ -289,7 +292,9 @@ function SeatCard({ seat, index, animationIndex = index, room, facts, myId, busy
     ${consent ? html`<span data-testid="script-consented">${t('已同意')}</span>` : null}
     ${facts.needsContent && !seat.isBot ? html`<span class=${`seat__content is-${seat.content || 'loading'}`} data-testid="seat-content">${facts.versionRoom ? (seat.content === 'ready' ? t('版本数据就绪') : seat.content === 'failed' ? t('版本数据校验失败') : t('版本数据载入中')) : (seat.content === 'ready' ? t('插件内容就绪') : seat.content === 'failed' ? t('插件内容校验失败') : t('插件内容载入中'))}</span>` : null}
     <span class="rseat__clip" aria-hidden="true"></span>
-    <header class="rseat__strip"><i></i><span class="num">P${index + 1}</span></header>
+    <header class="rseat__strip"><i></i>
+      ${pool ? html`<span title=${t('{group}组 · 同组共享卡池', { group: pool.label })}>${t('卡池 {group}', { group: pool.label })}</span>` : null}
+      <span class="num">P${index + 1}</span></header>
     <div class=${`rseat__art${canPick ? ' is-pickable' : ''}`} onClick=${canPick ? onPickCard : undefined} title=${canPick ? t('点击更换名片干员') : undefined}>
       ${custom ? html`<${CardArtImage} frameKey=${frameKey} frame=${sharedFrame} src=${custom} custom=${true} interactive=${canPick} onError=${() => setBadCustom(custom)} />`
         : src ? html`<${CardArtImage} frameKey=${frameKey} frame=${sharedFrame} src=${src} m=${portraits.m} charId=${portraitOperator?.chess?.charId} interactive=${canPick}
@@ -414,7 +419,7 @@ function RoomProtocol({ room, variant, onClose, onPick, onMode, busy, leaving = 
 }
 
 /** ⚙ of the bottom pill: 私密房间, 人数上限, AI 队友最后选择, room-local 联防叠层, 无限火力 branch. */
-function RoomOptions({ room, facts, myId, busy, online, variant, onPrivate, onMaxSeats, onSpectatorLimit, onAiLast, onSeatAvatars, onCustomIllust, onAiTakeover, onUniteLayerGains, onConvenience, onEnemyHpMultiplier, onIndependentPools, onAllowDuplicateBands, onRescue, onReset, onVariant, onClose, leaving = false }) {
+function RoomOptions({ room, facts, myId, busy, online, variant, onPrivate, onMaxSeats, onSpectatorLimit, onAiLast, onSeatAvatars, onCustomIllust, onAiTakeover, onUniteLayerGains, onConvenience, onEnemyHpMultiplier, onIndependentPools, onPoolOrder, onSpeedVote, onAllowDuplicateBands, onRescue, onReset, onVariant, onClose, leaving = false }) {
   const coop = room.mode !== 'solo';
   const host = facts.isHost;
   const locked = key => room.hostControls?.[key] === false;
@@ -476,6 +481,13 @@ function RoomOptions({ room, facts, myId, busy, online, variant, onPrivate, onMa
         <span>${t('允许重复选择策略')}<small>${t('同组博士和 AI 可选择相同策略，随机与超时选择也适用；本局不计入官方统计')}</small></span></label>` : null}
       ${coop ? html`<label class="rs-opt"><input name="independent-pools" type="checkbox" checked=${room.independentPools === true} disabled=${!host || !!busy || !online || room.inMatch === true || locked('independentPools')} onChange=${event => onIndependentPools(event.currentTarget.checked)} />
         <span>${t('独立卡池')}<small>${t('每位博士和 AI 使用独立的干员与装备库存；本局不计入官方统计')}</small></span></label>` : null}
+      ${coop && Object.hasOwn(room, 'poolOrder') && facts.seats.length >= GROUPED_POOL_MIN_PLAYERS ? html`<${PoolOrder}
+        key=${room.poolOrder?.join(',') || 'auto'} room=${room} onChange=${onPoolOrder}
+        disabled=${!host || !!busy || !online || room.inMatch === true || locked('independentPools')} />` : null}
+      ${coop && typeof room.speedVoteEnabled === 'boolean' ? html`<label class="rs-opt"><input name="speed-vote" type="checkbox"
+        checked=${room.speedVoteEnabled} disabled=${!host || !!busy || !online || room.inMatch === true || locked('speedVoteEnabled')}
+        onChange=${event => onSpeedVote(event.currentTarget.checked)} />
+        <span>${t('联机投票加速')}<small>${t('全体在线存活真人同意后，普通战斗及联防以双倍速度进行，领袖战保持原速。')}</small></span></label>` : null}
       ${coop ? html`<label class="rs-opt"><input name="rescue-enabled" type="checkbox" checked=${room.rescueEnabled === true} disabled=${!host || !!busy || !online || room.inMatch === true || locked('rescueEnabled')} onChange=${event => onRescue(event.currentTarget.checked)} />
         <span>${t('队友救援')}<small>${t('联防后符合条件的博士可消耗 10 生命救援队友；本局不计入官方统计')}</small></span></label>` : null}
       ${conveniences.map(([key, label, hint]) => {
@@ -565,7 +577,7 @@ export function RoomScreen() {
   }, [room?.code, me.playerId, facts?.mine?.playerId, currentArt.frameKey, currentArt.custom]);
   const vote = room?.versionVote;
   const versionWhy = null;
-  const searchable = CAN_QUEUE && !!room && coop && facts.isHost && room.private !== true && !room.test && !isModdedRoom(room) && !room.versionVote && room.aiPicksLast === true && !room.aiTakeoverEnabled && !room.uniteLayerGains && !room.independentPools && !room.allowDuplicateBands && !room.rescueEnabled && (room.enemyHpMultiplier ?? 1) === 1 && Object.entries(CONVENIENCE_DEFAULTS).every(([key, value]) => room.convenience?.[key] === value) && facts.seats.length === DEFAULT_SEATS && facts.humans.every(s => s.connected) && !room.inMatch;
+  const searchable = CAN_QUEUE && !!room && coop && facts.isHost && room.private !== true && !room.test && !isModdedRoom(room) && !room.versionVote && room.aiPicksLast === true && !room.aiTakeoverEnabled && !room.uniteLayerGains && !room.independentPools && !room.poolOrder && !room.speedVoteEnabled && !room.allowDuplicateBands && !room.rescueEnabled && (room.enemyHpMultiplier ?? 1) === 1 && Object.entries(CONVENIENCE_DEFAULTS).every(([key, value]) => room.convenience?.[key] === value) && facts.seats.length === DEFAULT_SEATS && facts.humans.every(s => s.connected) && !room.inMatch;
   const firepower = room?.random === true;
   const variant = room?.variant === 'endurance' || room?.variant === 'marathon' ? room.variant : 'blitz';
 
@@ -638,6 +650,8 @@ export function RoomScreen() {
   const setUniteLayerGains = (on) => run('unite-layers', () => net.request('room.setUniteLayerGains', { on }));
   const setConvenience = (key, on) => run(`convenience-${key}`, () => net.request('room.setConvenience', { key, on }));
   const setEnemyHpMultiplier = (multiplier) => run('enemy-hp-multiplier', () => net.request('room.setEnemyHpMultiplier', { multiplier }));
+  const setPoolOrder = order => run('manual-pools', () => net.request('room.setPoolOrder', { order }));
+  const setSpeedVote = on => run('speed-vote', () => net.request('room.setSpeedVote', { on }));
   const setIndependentPools = (on) => run('independent-pools', () => net.request('room.setIndependentPools', { on }));
   const setAllowDuplicateBands = on => run('duplicate-bands', () => net.request('room.setAllowDuplicateBands', { on }));
   const setRescue = (on) => run('rescue', () => net.request('room.setRescue', { on }));
@@ -745,8 +759,8 @@ export function RoomScreen() {
     ${seatPages.length > 1 ? html`<nav class="rs-seat-pages" aria-label=${t('席位分组')}>
       ${seatPages.map(page => html`<button type="button" key=${page.index} aria-pressed=${page.index === shownPage.index ? 'true' : 'false'}
         data-testid=${`room-seat-page-${page.index}`} onClick=${() => setSeatPage(page.index)}>
-        <b>${t('{group}组', { group: page.label })}</b><span class="num">${page.occupied}/${page.entries.length}</span>
-        ${page.mine ? html`<span>${t('（本组）')}</span>` : null}<small>${t('已就绪')} ${page.ready}</small>
+        <b>${room.poolOrder ? `P${page.entries[0].index + 1}–${page.entries.at(-1).index + 1}` : t('{group}组', { group: page.label })}</b><span class="num">${page.occupied}/${page.entries.length}</span>
+        ${page.mine ? html`<span>${room.poolOrder ? t('（你）') : t('（本组）')}</span>` : null}<small>${t('已就绪')} ${page.ready}</small>
       </button>`)}
     </nav>` : null}
     <main class=${`rs-seats${coop ? '' : ' seats--solo'}`} key=${shownPage?.index}>
@@ -780,7 +794,7 @@ export function RoomScreen() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9L2 13.7v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill-rule="evenodd" /></svg>
           </button>
           ${optsShown ? html`<${RoomOptions} room=${room} facts=${facts} myId=${me.playerId} busy=${busy || (room.versionVote?.resetSettings ? 'reset-vote' : null)} online=${online} variant=${variant}
-            onPrivate=${setPrivate} onMaxSeats=${setMaxSeats} onSpectatorLimit=${setSpectatorLimit} onAiLast=${setAiLast} onSeatAvatars=${setSeatAvatars} onCustomIllust=${setCustomIllust} onAiTakeover=${setAiTakeover} onUniteLayerGains=${setUniteLayerGains} onConvenience=${setConvenience} onEnemyHpMultiplier=${setEnemyHpMultiplier} onIndependentPools=${setIndependentPools} onAllowDuplicateBands=${setAllowDuplicateBands} onRescue=${setRescue} onReset=${resetSettings} onVariant=${setVariant} onClose=${() => setOpts(false)} leaving=${optsLeaving} />` : null}
+            onPrivate=${setPrivate} onMaxSeats=${setMaxSeats} onSpectatorLimit=${setSpectatorLimit} onAiLast=${setAiLast} onSeatAvatars=${setSeatAvatars} onCustomIllust=${setCustomIllust} onAiTakeover=${setAiTakeover} onUniteLayerGains=${setUniteLayerGains} onConvenience=${setConvenience} onEnemyHpMultiplier=${setEnemyHpMultiplier} onIndependentPools=${setIndependentPools} onPoolOrder=${setPoolOrder} onSpeedVote=${setSpeedVote} onAllowDuplicateBands=${setAllowDuplicateBands} onRescue=${setRescue} onReset=${resetSettings} onVariant=${setVariant} onClose=${() => setOpts(false)} leaving=${optsLeaving} />` : null}
         </div>
       </div>
       <div class="rs-foot__right">

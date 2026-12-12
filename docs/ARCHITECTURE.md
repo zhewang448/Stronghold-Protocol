@@ -31,7 +31,7 @@ the five hooks, `botStrategies.js` registers legacy/ioleta/adaptive/ioleta-adapt
  └──────────────────────────────────────┘        └─────────────────────────────────────────────────────┘
 ```
 
-- **The server** is one Node process: plain `node:http` plus `ws`, no framework (`server/index.js` wires
+- **The server** is one Node process: plain `node:http` plus `ws`, no framework (`server/start-server.js` wires
   `server/http/`). It serves the static client, the generated data and the sim's source files, and runs every room and
   match in memory — rounds, shop, economy, bots, validation. Plugin authoring writes folders and locks to disk; the studio key persists too. Gameplay content sets use separate match children (§3).
 - **The browser** loads native ES modules with no bundler and no build step; the libraries are vendored into
@@ -92,9 +92,12 @@ so old imports keep working: `public/js/ui/gameLogic.js` (`public/js/ui/gameLogi
 
 | path | what |
 |---|---|
-| `server/index.js` | the process entry (`npm start`); `startServer()` wires `server/http/` |
+| `server/index.js` | 在进程入口检查待安装更新，通过后动态加载应用。作为模块导入时保留原有 API，不启动监听。 |
+| `server/start-server.js` | `startServer()` 组装 HTTP、WebSocket、房间和模拟服务。 |
+| `server/host-lease.js` | 为主机进程和离线恢复工具协调实例目录的使用。 |
+| `server/release-artifacts.js` | 按完整扩展标签生成程序包、素材分包和索引的文件名。 |
 | `server/admin.js`, `server/admin-access.js` | independent host console, default loopback; optional login and confirmed remote listening. Access policy, asynchronous scrypt, browser sessions and risk proofs stay outside match settings. Browser tokens are separate from the launcher's local process token; `server/admin-login.html` is the unauthenticated entry. See DEPLOY.md. |
-| `server/http/` | `csp.js` (site importmap hashes and independent simulation-Worker CSP), `config.js` (environment), `websocket.js` (sessions, `/ws`, permessage-deflate), `static.js` (the mounts, the `~<hash>` asset routes), `media.js`, `files.js` (MIME, brotli / gzip, ETag, ranges), `buildTag.js`, `routes.js` (`/healthz`), `traffic.js` (bytes sent by category and on the WebSocket, `/healthz?traffic=1`), `assetIndex.js` (the content hashes of `public/assets/` and `public/fonts/`, cached in `.cache/asset-hashes.json`), `assetViews.js` (the served `/data/assets.json` and `/data/local-assets.json`: every art URL with its hash segment; ASSETS.md), `common.js`, `boot.js` (a pending update package first, banner, shutdown) |
+| `server/http/` | `csp.js` (site importmap hashes and independent simulation-Worker CSP), `config.js` (environment), `websocket.js` (sessions, `/ws`, permessage-deflate), `static.js` (the mounts, the `~<hash>` asset routes), `media.js`, `files.js` (MIME, brotli / gzip, ETag, ranges), `buildTag.js`, `routes.js` (`/healthz`), `traffic.js` (bytes sent by category and on the WebSocket, `/healthz?traffic=1`), `assetIndex.js` (the content hashes of `public/assets/` and `public/fonts/`, cached in `.cache/asset-hashes.json`), `assetViews.js` (the served `/data/assets.json` and `/data/local-assets.json`: every art URL with its hash segment; ASSETS.md), `common.js`, `boot.js` (read-only installation probe, banner, shutdown) |
 | `server/net.js` | sessions and reconnect tokens, rate limits, message validation |
 | `server/lobby.js` | rooms, seats, AI seats, spectators; starts a `Match` |
 | `server/data.js` | loads `data/*.json` once (frozen); `getVersionData` reads an official version's build under `data/versions/<slug>/` |
@@ -133,7 +136,7 @@ so old imports keep working: `public/js/ui/gameLogic.js` (`public/js/ui/gameLogi
 | `public/js/content.js` | the room's cosmetic plugins and the player's own (PLUGINS.md §9): fetched, checked against `room.state.content.vs` and laid over the art manifest (`public/js/cosmetics.js` cosmetic layers — small; `shared/plugins/visual.js` loads with the first set —, data.js's view of `assets`); the plugin catalogue; the room's 插件 tag is `public/js/ui/pluginTag.js`, its panel `public/js/ui/pluginPanel.js` (loaded when it opens) |
 | `public/js/battle/` | `runner.js` (the local battle clock and reports), `simHost.js` (C4: vanilla InPageSimHost, every gameplay set WorkerSimHost), `simWorker.js` / `simWorkerRuntime.js` (pure Worker engine, no JSON fetch), `simLoader.js` (shared data loader), `replayStore.js` (client-side battle replay capture, IndexedDB storage with quota pruning, sanitized export and share codes), `replayPlayer.js` (WorkerSimHost-backed replay playback, tick-exact `b.pool`/`b.end` input replay and outcome verification), `rehearsal.js` / `rehearsalWorker.js` (same-origin module Worker: test AI layouts when `SP_BOT_REHEARSAL=host`), `observe.js` (who may watch which field) |
 | `public/js/screens/` | `title.js`, `lobby.js`, `room.js`, `loadout.js` (干员调配), `cultivation.js` (its 潜能 / 练度 controls), `ownership.js` (干员持有), `diy.js` (自选编队), `briefing.js`, `bandDraft.js`, `game.js` with `public/js/screens/game/`, `result.js`, `stats.js` (统计数据), `replay.js` (战斗回放 viewer) |
-| `public/js/ui/` | the HUD components (`hud.js`, `shopBar.js`, `detailPanel.js`, `bondStrip.js`, `teamPanel.js` …); `public/js/ui/gameLogic/` the pure in-match logic, unit-tested in Node |
+| `public/js/ui/` | The HUD components include `hud.js`, `shopBar.js`, `detailPanel.js`, `bondStrip.js` and `teamPanel.js`. `wishlist.js` shares target matching and refresh confirmation across both shops. `poolOrder.js` edits stock groups before a match. `settings.js` filters controls by context before search. `public/js/ui/gameLogic/` contains pure in-match logic tested in Node. |
 | `public/js/render/` | the field view: `app.js` with `public/js/render/app/`, `units.js` and `spine.js` (models), `tiles.js`, `projection.js`, `interp.js`, `pick.js`, `drag.js`, `public/js/render/fx/` (effects; `kinds.js` maps the fx kinds), `public/js/render/vfx/` (the official battle effects from the local client: a Unity ParticleSystem interpreter, GLSL shader ports, the WebGL2 pass, the event wiring and the skills' plans and their runtime, `skills.js` / `skillfx.js`, the 驭械术士's floating units, `funnels.js` / `funnelfx.js`; DESIGN §9), `public/js/render/board3d/` (the official 3D board) |
 | `public/css/`, `public/i18n/<code>.json` | the styles; the UI strings of each language pack (English ships) |
 | `public/studio/` | the plugin studio's page (`/studio/`, local network only): `index.html`, `studio.css`; `public/studio/js/main.js` the shell, `api.js` keyed requests, `create.js` / `picker.js` creation, `slots.js` / `info.js` / `issues.js` editing and findings, `labels.js` display names |
@@ -347,3 +350,9 @@ when playback ends or the route changes. `public/css/entry-film.css` owns its bu
 The lobby opens `/training/` for independent operator and squad exercises. `server/training.js` composes the existing console builder, match bond counting and version service; `server/http/training.js` exposes public read-only options/build endpoints. `shared/training.js` owns the bounded, versioned A/B document and fingerprints. `public/js/training/` owns the editor, browser Worker, effective combat accounting and optional position/HP playback; no room intents or loadout writes. See [training](TRAINING.md).
 
 Training's `public/js/training/session.js` and `playback.js` own persistent Worker exercises and synchronized A/B ticks; `battlefield.js` adapts the native field renderer, prep state and facing wheel, while `panels.js` reuses game artwork and unit details for the training editor. Simulation time stays at zero during prep.
+
+`public/js/training/replan.js` transfers an eligible single-field replay to a new training tab via session storage. The original A stays locked. Editing B can either respect the recorded inventory or switch to a recalculated roster. `batch.js` pairs seeds across plans, and `batchPanel.js` exposes controls and sample playback. `training/timeline.js` collects combat events for `public/js/ui/timeline.js`, shared by replay and training. `public/js/ui/coverage.js` computes the placement overlays used during prep. See [browser and host storage](PRIVACY.md).
+
+## Cooperative room extensions
+
+The lobby in `server/lobby.js` validates pre-match stock order and keeps end-of-match likes with the pending result frames. `shared/playerCapacity.js` and the match setup keep stock groups separate from draft groups. The match counts eligible speed votes at the start of ordinary combat and applies the chosen speed to subsequent joint defense for that round. See the [room rules](design/match.md#扩展版同盟的卡池与战斗速度) and [protocol](design/network.md#扩展版同盟的可选消息).

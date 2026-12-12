@@ -1,0 +1,35 @@
+name: Native launcher
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launcher-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Launcher services (.NET 9, Windows)
+    runs-on: windows-latest
+    # [ASSUMED] Includes a cold SDK and NuGet restore. All test downloads use fixtures.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '9.0.x'
+      # This project is a console harness. A successful dotnet test would not run its checks.
+      - name: Build the native test harness once
+        run: dotnet build test/launcher-native/Launcher.Native.Tests.csproj --configuration Release
+      - name: Exercise offline launcher scenarios
+        env:
+          SP_LAUNCHER_NATIVE_DLL: test/launcher-native/bin/Release/net9.0/Launcher.Native.Tests.dll
+        run: node --test test/launcher-native-ci.test.js

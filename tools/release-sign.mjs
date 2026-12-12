@@ -4,10 +4,10 @@
 //   node tools/release-sign.mjs keygen
 //       write a new Ed25519 private key (refuses to overwrite) and print the public key for RELEASE_PUBLIC_KEYS.
 //   node tools/release-sign.mjs sign <tag> <dir>
-//       hash every Stronghold-Protocol-<tag>-*.zip in <dir>, write <dir>/SHA256SUMS.txt and SHA256SUMS.txt.sig,
+//       hash the tag's archives, indexes and migration metadata, write <dir>/SHA256SUMS.txt and SHA256SUMS.txt.sig,
 //       then verify the signature against the keys built into the server (a key that is not listed fails here).
 //   node tools/release-sign.mjs verify <tag> <dir>
-//       check <dir>/SHA256SUMS.txt.sig and every listed zip's hash.
+//       check <dir>/SHA256SUMS.txt.sig, the complete inventory and every listed hash.
 //
 // The private key lives outside the repository: SP_RELEASE_KEY, or ~/.stronghold-release/release-ed25519.pem.
 // Upload SHA256SUMS.txt and SHA256SUMS.txt.sig with the zips; never commit or ship the key.
@@ -18,7 +18,8 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { SIGNATURE_ASSET, SUMS_ASSET, parseSignature, signSums, sumFor, verifySums } from '../server/release-signing.js';
+import { releaseArtifactNames } from '../server/release-artifacts.js';
+import { SIGNATURE_ASSET, SUMS_ASSET, parseSignature, signSums, verifySums } from '../server/release-signing.js';
 import { RELEASE_TAG } from '../server/release-version.js';
 
 export const keyPath = (env = process.env) => env.SP_RELEASE_KEY || path.join(os.homedir(), '.stronghold-release', 'release-ed25519.pem');
@@ -37,17 +38,46 @@ export function keygen(file) {
   return publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
 }
 
-const zipsFor = (tag, dir) => fs.readdirSync(dir).filter((n) => (n.startsWith(`Stronghold-Protocol-${tag}-`) && n.endsWith('.zip'))
-  || n === `Stronghold-Protocol-${tag}-art-index.json`
-  || n === `Stronghold-Protocol-${tag}-update-index.json`
-  || /^StrongholdProtocolLauncher-v[0-9]+[.][0-9]+[.][0-9]+-win-x64[.]zip$/.test(n)).sort();
+const launcherZip = /^StrongholdProtocolLauncher-v\d+\.\d+\.\d+-win-x64\.zip$/;
+
+// A standalone launcher has its own tag. A game release may bundle a launcher,
+// but its signature must cover at least one game archive as well.
+export function releaseArtifacts(tag, dir) {
+  const files = fs.readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isFile()).map(entry => entry.name);
+  const launcher = /^launcher-(v\d+\.\d+\.\d+)$/.exec(tag);
+  if (launcher) {
+    const name = `StrongholdProtocolLauncher-${launcher[1]}-win-x64.zip`;
+    if (!files.includes(name)) throw new Error(`missing launcher archive: ${name}`);
+    return [name];
+  }
+  if (!/^v\d+\.\d+\.\d+(?:-extended\.\d+)?$/.test(tag)) throw new Error(`invalid release tag: ${tag}`);
+  const { full, lite, update, artIndex, updateIndex, migration } = releaseArtifactNames(tag);
+  if (![full, lite, update].some(name => files.includes(name))) throw new Error(`missing game archive for ${tag}`);
+  const prefix = `Stronghold-Protocol-${tag}-`;
+  return files.filter(name => launcherZip.test(name) || [artIndex, updateIndex, migration].includes(name)
+    || (name.startsWith(prefix) && name.endsWith('.zip') && !/^(?:extended\.|theme-|dev-|import\.zip$)/.test(name.slice(prefix.length)))).sort();
+}
+
+function parseInventory(sums) {
+  const expected = new Map();
+  for (const line of sums.toString('utf8').split(/\r?\n/)) {
+    if (!line) continue;
+    const match = /^([a-f0-9]{64})[ \t]+\*?([\w.-]+)$/i.exec(line);
+    if (!match) throw new Error(`invalid checksum entry in ${SUMS_ASSET}`);
+    const [, hash, name] = match;
+    if (expected.has(name)) throw new Error(`duplicate checksum entry: ${name}`);
+    expected.set(name, hash.toLowerCase());
+  }
+  if (!expected.size) throw new Error(`empty checksum inventory: ${SUMS_ASSET}`);
+  return expected;
+}
 
 export async function sign(tag, dir, { file, keys } = {}) {
-  const zips = zipsFor(tag, dir);
-  if (!zips.length) throw new Error(`no Stronghold-Protocol-${tag}-*.zip in ${dir}`);
+  const zips = releaseArtifacts(tag, dir);
   const lines = [];
   for (const name of zips) lines.push(`${await hashFile(path.join(dir, name))}  ${name}`);
   const sums = `${lines.join('\n')}\n`;
+  parseInventory(sums);
   // A signed artifact set is sealed. A changed package requires a new release revision.
   const oldSums = path.join(dir, SUMS_ASSET), oldSignature = path.join(dir, SIGNATURE_ASSET);
   if (fs.existsSync(oldSums) || fs.existsSync(oldSignature)) {
@@ -64,8 +94,13 @@ export async function sign(tag, dir, { file, keys } = {}) {
 export async function verify(tag, dir, { keys } = {}) {
   const sums = fs.readFileSync(path.join(dir, SUMS_ASSET));
   if (!verifySums(tag, sums, parseSignature(fs.readFileSync(path.join(dir, SIGNATURE_ASSET), 'utf8')), keys)) throw new Error('signature does not match');
-  const zips = zipsFor(tag, dir);
-  for (const name of zips) if (sumFor(sums.toString('utf8'), name) !== await hashFile(path.join(dir, name))) throw new Error(`hash mismatch: ${name}`);
+  const expected = parseInventory(sums);
+  const zips = releaseArtifacts(tag, dir), actual = new Set(zips);
+  for (const name of expected.keys()) if (!actual.has(name)) throw new Error(`missing signed release artifact: ${name}`);
+  for (const name of zips) {
+    if (!expected.has(name)) throw new Error(`unsigned release artifact: ${name}`);
+    if (expected.get(name) !== await hashFile(path.join(dir, name))) throw new Error(`hash mismatch: ${name}`);
+  }
   return zips;
 }
 

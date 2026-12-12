@@ -43,6 +43,17 @@ function view(info, opts = {}, assets = store()) {
   return new UnitView(ctx, { id: 1, side: 'ally', kind: 'chess', defId: 'char_x', tier: 3, x: 5, y: 12, maxHp: 1000, ...info }, opts);
 }
 
+test('a paused seek reveals both the unit and its asynchronously loaded model without advancing combat', async () => {
+  const unit = view({ kind: 'op' }, {}, store({ spine: true }));
+  try {
+    await tick(); await tick();
+    for (let i = 0; i < 24; i++) unit.update(0, cam(), 0, 1 / 60);
+    assert.equal(unit.fadeIn, 1);
+    assert.equal(unit.swapT, 1);
+    assert.equal(unit.fallback.visible, false);
+  } finally { unit.destroy(); }
+});
+
 test('resting bench operators shrink at the feet and move forward within the original pick tile', () => {
   for (const camera of [cam(), presetCamera('bossPrep', { width: 1280, height: 720, side: 'R' })]) {
     const a = view({ kind: 'op', x: 4, y: 7 }, { prep: true });

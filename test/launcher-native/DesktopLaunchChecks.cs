@@ -35,12 +35,22 @@ static class DesktopLaunchChecks
         {
             var port = await CancelRun(0);
             if (await CancelRun(port) != port) throw new Exception("The next launch must reuse the released port.");
-            Console.WriteLine("PASS Windows startup cancellation stops descendants, preserves completed files and allows restart on the same port");
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            // Windows can hold the child's working directory briefly after the job reaches zero processes.
+            // Only retry the sharing violation during cleanup. Port reuse and cancellation are checked immediately.
+            for (var attempt = 0; ; attempt++)
+            {
+                try { Directory.Delete(root, recursive: true); break; }
+                catch (IOException error) when ((error.HResult & 0xffff) == 32 && attempt < 20)
+                {
+                    await Task.Delay(50);
+                }
+            }
         }
+        Console.WriteLine("PASS Windows startup cancellation stops descendants, preserves completed files and allows restart on the same port");
+        Console.WriteLine("RESULT launch_cancellation=true checks=1");
 
         async Task<int> CancelRun(int port)
         {

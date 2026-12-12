@@ -91,17 +91,18 @@ test('new console intents run real equipment, offers, refreshes and Unite ballot
   assert.equal(run(offer('g.offer')).ok, true);
   assert.equal(ps.funds, funds + 3);
   m.phase = PHASE.UNITE;
-  m.unitePlan = { round: 1, roundsMax: 2, helpers: [ps], leakers: [], leaked: [], usedHelpers: [], reserveHelpers: [h.ps('p_1')], skipVotes: new Set(), skipRemaining: false };
+  m.unitePlan = { voteId: 'test-vote', round: 1, roundsMax: 2, helpers: [ps], leakers: [], leaked: [], usedHelpers: [], reserveHelpers: [h.ps('p_1')], skipVotes: new Set(), skipRemaining: false };
   m.fields = [{ live: true, players: ['p_0'] }];
-  assert.equal(run({ t: 'g.uniteSkipVote', voteId: m.uniteSkipVoteView().id }).ok, true);
+  const vote = { t: 'g.uniteSkipVote', voteId: m.uniteSkipVoteView().id };
+  assert.equal(run(vote).ok, true);
   assert.ok(m.unitePlan.skipVotes.has('p_0'));
   for (const flag of ['left', 'isBot']) {
     ps[flag] = true;
-    assert.equal(run({ t: 'g.uniteSkipVote' }).code, 'BAD_TARGET');
+    assert.equal(run(vote).code, 'BAD_TARGET');
     ps[flag] = false;
   }
   ps.alive = false;
-  assert.equal(run({ t: 'g.uniteSkipVote' }).code, 'BAD_TARGET');
+  assert.equal(run(vote).code, 'BAD_TARGET');
 });
 
 test('isolated wall rebuilds membership and connection state on every request', t => {

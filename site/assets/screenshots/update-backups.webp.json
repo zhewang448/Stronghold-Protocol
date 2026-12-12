@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/update-backups.webp; original source SHA256 9c3c74642b917afee0fcc0871be6675725b0d6fb79262865301e46c943e7fc46. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:32.557Z"
+  "source": "docs/img/features/update-backups.webp",
+  "sourceSha256": "2e24f906f9ab4b1a2d93654fdac9d6e9de1f586302706617200789d5fe0b4440",
+  "sha256": "2e24f906f9ab4b1a2d93654fdac9d6e9de1f586302706617200789d5fe0b4440",
+  "capturedOn": "2026-12-12",
+  "kind": "local-server",
+  "rights": "NOTICE.md"
 }

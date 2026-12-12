@@ -25,6 +25,8 @@
       "morphPairing": false,
       "equipHand": false
     },
+    "poolOrder": null,
+    "speedVoteEnabled": false,
     "canSetUniteLayerGains": false,
     "inMatch": false,
     "textChat": true,

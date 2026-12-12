@@ -60,13 +60,16 @@ export class MatchPlatform {
     if (typeof name !== 'string' || !ps?.isBot || ps.left || !ps.alive || this.phase !== PHASE.PREP || this.ended || this.disposed || this.emergencyFrozen) {
       return fail(ERR.BAD_TARGET, 'AI handover unavailable');
     }
+    const wasUntimed = this.soloUntimed;
     ps._botPrepToken = (ps._botPrepToken || 0) + 1;
     this.cancelSeatRehearsal(botId);
     Object.assign(ps, { isBot: false, autoplay: false, connected: true, ready: false, name });
     this.loneHuman = this.order.filter((p) => !p.isBot && !p.left).length === 1;
     ps.aiTakeoverRound = this.round;
+    if (wasUntimed && !this.soloUntimed && !this._phaseTimer) this.armPrepDeadline();
     this.markPublic();
     ps.dirty();
+    this._maybeSendPublic(false);
     return OK;
   }
 
@@ -303,12 +306,10 @@ export class MatchPlatform {
     ps.eliminate(passedRound);
     if (phase === PHASE.BAND_DRAFT) {
       const group = this.draftGroup(ps.playerId);
-      if (group && group.playerIds.every(pid => this.players.get(pid)?.left || !this.players.get(pid)?.alive)) {
-        this.clearDraftGroupTimer(group);
+      if (group && !group.done && group.playerIds.every(pid => this.players.get(pid)?.left || !this.players.get(pid)?.alive)) {
+        // The last pending group can empty after all other picks. Use the normal, deferred all-done check.
         group.idx = group.order.length;
-        group.done = true;
-        group.token++;
-        this.syncDraftDeadline(this.draft);
+        this.startDraftTurn(group);
       }
     }
     if (expanded && phase === PHASE.FINAL_ASSAULT) this.hiddenLayerSum = Math.max(0, this.hiddenLayerSum - leavingBossLayers);

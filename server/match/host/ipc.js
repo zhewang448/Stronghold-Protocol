@@ -39,6 +39,7 @@ export function validHostMessage(m) {
   if (m.type === 'boot-error') return str(m.error, HOST_IPC_LIMITS.error) && boundedJson(m, HOST_IPC_LIMITS.error + 128);
   if (!str(m.matchId, 160) || !m.matchId) return false;
   switch (m.type) {
+    case 'restored': return Object.keys(m).length === 2;
     case 'recovery': return str(m.bytes, HOST_IPC_LIMITS.message - 1024) && boundedJson(m, HOST_IPC_LIMITS.message);
     case 'send':
       if (!str(m.playerId, 128) || !m.playerId) return false;

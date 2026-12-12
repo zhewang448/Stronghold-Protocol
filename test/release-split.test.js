@@ -55,7 +55,9 @@ test('signed split packages reuse local assets and download only missing groups'
   const keys = [key.publicKey.export({ format: 'der', type: 'spki' }).toString('base64')];
   release.assets.push({ name: 'SHA256SUMS.txt', browser_download_url: `${base}SHA256SUMS.txt` },
     { name: 'SHA256SUMS.txt.sig', browser_download_url: `${base}SHA256SUMS.txt.sig` });
-  assert.equal(pickReleaseAsset({ assets: [...release.assets].reverse() }).name, fullName);
+  const reversed = [...release.assets].reverse();
+  assert.equal(pickReleaseAsset({ assets: reversed }).name, fullName);
+  assert.equal(pickReleaseAsset({ ...release, assets: reversed }).name, fullName);
   const installation = path.join(root, 'install');
   put(installation, 'package.json', files['package.json']);
   put(installation, 'server/index.js', 'old');
@@ -98,14 +100,29 @@ test('signed split packages reuse local assets and download only missing groups'
   assert.equal(read(withoutDynamic, 'public/assets/dynamic/old/anim.skel'), 'retained old animation');
   assert.equal(read(withoutDynamic, 'public/assets/dynamic/skin/portrait.png'), 'static fallback');
   assert.equal(fs.existsSync(path.join(withoutDynamic, 'public/assets/dynamic/skin/anim.skel')), false);
+  // A later same-tag repair must preserve local program edits, even when the downloaded Lite has other bytes.
+  const patch = 'local program change';
+  const receipt = JSON.stringify({ app: APP_VERSION, tag, sourceHash: sha(patch) });
+  put(withoutDynamic, 'server/index.js', patch);
+  put(withoutDynamic, 'logs/release-version.json', receipt);
+  const repair = async (includeDynamic) => {
+    const staged = await downloadAndStage({ root: withoutDynamic, release: splitOnly, releases: [splitOnly],
+      request, keys, platform: 'linux', includeDynamic, repairAssets: true });
+    assert.equal(staged.repairAssets, true);
+    const applied = applyReleaseStage(withoutDynamic, staged.stage, { from: tag, to: staged.tag, assetsOnly: staged.repairAssets });
+    const backup = JSON.parse(read(applied.backup, 'restore.json'));
+    assert.equal(backup.assetsOnly, true);
+    assert.ok(!backup.files.includes('server/index.js') && !backup.files.includes('MANIFEST.json'));
+    assert.equal(read(withoutDynamic, 'server/index.js'), patch);
+    assert.equal(read(withoutDynamic, 'logs/release-version.json'), receipt);
+    return staged;
+  };
   calls.length = 0;
-  const supplement = await downloadAndStage({ root: withoutDynamic, release: splitOnly, releases: [splitOnly], request, keys, platform: 'linux', includeDynamic: true });
+  const supplement = await repair(true);
   assert.deepEqual(supplement.groups, ['dynamic'], 'later supplementation downloads only the missing animation group');
-  applyReleaseStage(withoutDynamic, supplement.stage);
   assert.equal(read(withoutDynamic, 'public/assets/dynamic/skin/anim.skel'), 'skeleton');
   calls.length = 0;
-  const keep = await downloadAndStage({ root: withoutDynamic, release: splitOnly, releases: [splitOnly], request, keys, platform: 'linux', includeDynamic: false });
-  applyReleaseStage(withoutDynamic, keep.stage);
+  await repair(false);
   assert.equal(read(withoutDynamic, 'public/assets/dynamic/skin/anim.skel'), 'skeleton');
   assert.ok(!calls.includes(result.groups.dynamic), 'opting out on an existing install preserves its animations');
   const sourceInstall = path.join(root, 'source-install');

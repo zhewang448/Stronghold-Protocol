@@ -7,10 +7,11 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { runningInstance } from '../server/instance.js';
-import { probePort, classifyAddresses, hostUrl, KIND_LABEL } from '../tools/doctor.mjs';
-import { checkAssets, checkData, checkDeps, checkVendor } from '../tools/setup.mjs';
+import { launchImportError } from '../server/update.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const [{ probePort, classifyAddresses, hostUrl, KIND_LABEL }, { checkAssets, checkData, checkDeps, checkVendor }] =
+  await Promise.all([import('../tools/doctor.mjs'), import('../tools/setup.mjs')]).catch(error => launchImportError(ROOT, error));
 const alive = (pid) => {
   if (!Number.isSafeInteger(pid) || pid < 1) return false;
   try { process.kill(pid, 0); return true; } catch { return false; }

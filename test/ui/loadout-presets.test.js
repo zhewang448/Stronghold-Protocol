@@ -151,7 +151,7 @@ function setup() {
   globalThis.localStorage = new MemoryStorage();
   data.setContent({ id: "preset-test", values: new Map([["chess", DEF], ["backups", BACKUPS]]) });
   loadoutStore.set({ byChar: structuredClone(current.byChar), ops: structuredClone(current.ops), diy: {}, diyVersion: "act2autochess", notOwnedChars: [], sync: "idle", diySync: "idle", diyKitted: null });
-  store.set({ room: null, match: { public: null, private: null } });
+  store.set({ versions: VERSIONS, room: null, match: { public: null, private: null } });
   const lib = put(empty()); S.saveLibrary(lib); return lib.items[0];
 }
 test('ownership-only preset applies an empty list atomically and respects the match lock', async () => {

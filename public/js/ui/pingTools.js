@@ -15,7 +15,7 @@ import { EmoteBarrageCells } from './emoteBarrage.js';
 export function PingTools({ collapsed, onCollapse, kind, armed, onSelect, onDrag, view, rect, prep,
   signalBar = true, barrage = false, barrageDisabled = false, onBarrage = null, onHide = null }) {
   const ref = useRef(null);
-  usePingDock(ref, view, rect, prep, [collapsed]);
+  usePingDock(ref, view, rect, prep, [collapsed, signalBar, barrage, !!onHide]);
   const placement = useHudPosition({ preferenceKey: 'pingPosition', active: true, open: !collapsed, anchorRef: ref, automatic: true, onDrag });
   const signals = signalBar;
   const cells = barrage;

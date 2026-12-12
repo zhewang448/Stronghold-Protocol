@@ -66,7 +66,12 @@ test('locked executable leaves game installed and pending launcher backup protec
   assert.equal(listBackups(root).backups[0].launcherPending, true);assert.equal(listBackups(root).backups[0].protected, true);
   restoreReleaseBackup(root, path.basename(result.backup));
   assert.deepEqual(fs.readFileSync(path.join(root, LAUNCHER_EXE)), old);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(result.backup, 'restore.json'))).state, 'restored');
+  const record = JSON.parse(fs.readFileSync(path.join(result.backup, 'restore.json')));
+  assert.equal(record.state, 'restored');
+  assert.equal(record.launchers[0].state, 'cancelled');
+  const restored = listBackups(root).backups[0];
+  assert.equal(restored.launcherPending, false);
+  assert.equal(restored.protected, false);
 });
 
 test('deferred worker completes exact queued bytes after lock release and updates console status', async t => {

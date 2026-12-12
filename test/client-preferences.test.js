@@ -91,6 +91,29 @@ test('deploy snapping defaults on, preserves explicit off, and restores it after
   assert.equal(reloaded.get().deploySnap, false);
 });
 
+test('wishlist confirmation and alerts preserve explicit off choices when defaults change', t => {
+  t.after(() => setClientPreferencePolicy(null));
+  const options = { prefix: 'settings', preference: 'test.wishes', normalize: sanitizeSettings, migrate: migrateClientSettings };
+  const fresh = createClientPreferenceStore({ ...options, initial: null });
+  const saved = createClientPreferenceStore({ ...options, initial: { wishShopStars: false, wishGuard: false, wishToast: false } });
+  assert.equal(fresh.get().wishShopStars, true);
+  assert.equal(fresh.get().wishGuard, true);
+  assert.equal(fresh.get().wishToast, true);
+  assert.equal(fresh.get().wishSound, false);
+  assert.equal(saved.get().wishGuard, false);
+  assert.equal(saved.get().wishToast, false);
+  assert.equal(saved.get().wishShopStars, false);
+  setClientPreferencePolicy({ userControls: { 'settings.wishShopStars': false, 'settings.wishGuard': false, 'settings.wishToast': false } });
+  assert.equal(saved.get().wishShopStars, true);
+  assert.equal(saved.get().wishGuard, true);
+  assert.equal(saved.get().wishToast, true);
+  saved.set({ wishShopStars: true, wishGuard: true, wishToast: true });
+  setClientPreferencePolicy(null);
+  assert.equal(saved.get().wishShopStars, false);
+  assert.equal(saved.get().wishGuard, false);
+  assert.equal(saved.get().wishToast, false);
+});
+
 test('retired explicit off preferences remain off while new keys override stale aliases', t => {
   t.after(() => setClientPreferencePolicy(null));
   for (const raw of [{ dynamicIllust: false }, { dynamicIllustrations: false }, { dynamicIllustrations: 'static' }]) {

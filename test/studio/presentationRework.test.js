@@ -7,6 +7,7 @@ import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { EventEmitter } from 'node:events';
+import { PLUGIN_CLASSES } from '../../shared/plugins/manifest.js';
 import { fixture } from '../helpers/contentFixtures.js';
 import { png } from '../helpers/pluginFixtures.js';
 import { createPlugin, templateById, manifestText } from '../../server/studio/templates/index.js';
@@ -195,7 +196,7 @@ test('no-new-problems compares locations as well as codes and aggregate caps sti
   raw.assets.chars.char_102_texas.skins['outfit-1'].portrait = 'b.png';
   assert.equal((await m.api('files/plugin.json', Buffer.from(JSON.stringify(raw)), 'PUT')).status, 400);
   assert.deepEqual(fs.readFileSync(path.join(m.dir, 'plugin.json')), before);
-  fs.writeFileSync(path.join(m.dir, 'big.ogg'), ''); fs.truncateSync(path.join(m.dir, 'big.ogg'), 200 * 1024 * 1024);
+  fs.writeFileSync(path.join(m.dir, 'big.ogg'), ''); fs.truncateSync(path.join(m.dir, 'big.ogg'), PLUGIN_CLASSES.cosmetic.bytes);
   const response = await m.api('files/a.png', png(), 'PUT');
   assert.equal(response.status, 413, JSON.stringify(response)); assert.equal(fs.existsSync(path.join(m.dir, 'a.png')), false); noCandidates(m);
 });

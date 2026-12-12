@@ -52,6 +52,8 @@ LOBBY(room) → INFO_CHECK (co-op 25 s; solo and any single-human match untimed 
 ```
 Solo FUNNY has 9 rounds (boss at R9); everything is read from `data/config.json → modes[modeId]`.
 
+领袖战的共享血池和队伍生命按服务端处理扣减的先后顺序判定。首个归零条件锁定胜负，服务端统一模拟时等当前步结束再收尾。启用客户端战斗和控制台录像时，即使开战时无人能主持，服务端仍逐场记录输入和结算结果。共享血池录像仅供查看。
+
 The extension adds a first-slot `sp_random_strategy` card (name and LP `?`) to the strategy draft. It is a reveal-on-assignment choice: the server
 draws one still-free allowed strategy from `rngDraft`, records the selected real strategy as the player pick, and grants
 one extra LP and one Fund. A player who highlights it and times out receives the same seeded resolution and bonus;
@@ -549,3 +551,16 @@ shared counters when present and otherwise keeps the legacy display path; this p
 ### 商店刷新与策略进度（上游第 103 轮）
 
 娜仁图亚尚未兑现的计数跨调度中心等级保留；每级最多兑现一次，已兑现进度在升级时重置。第一期寻呼模块在装备位抽装备，库存耗尽则留空。回合重刷按位置保留冻结卡，包括插件放入异类槽位的卡。`SERVER_MOST_BOND` 的三个触发统一排除纯计数盟约，再从当前可用池选取候选。
+
+## 规程休整期恢复与购买
+
+重启恢复沿用原局的规程等级或极速模拟。进入休整期前按原种子、重抽次数和当前玩法表核对两组核心盟约、已选组、禁用盟约和禁用干员。校验使用独立随机数流，保留存档内的库存与下一轮计划。简报分组尚未锁定时拒绝获取干员。购买和领取奖励复用获取资格检查，未能取得卡牌时不扣费、不增加购买次数、不消耗货位或奖励。
+
+## 扩展版同盟的卡池与战斗速度
+
+- 策略轮选中整组离席时，该组立即完成。若其余组已完成，对局只推进一次。回档沿用当前离席状态，先归还离席者在快照中持有的库存并调整领袖配对，再执行休整效果。暂时断线的玩家保留原席位。
+- 结算和本机历史按相同房规判断等级、奖杯和每日目标。手动分池、独立卡池、允许重复策略、非默认敌人血量倍率、救援和玩法插件局均不计入。接替 AI 只影响接替者本人的资格。
+- 最后一场普通战斗开始后，投票区显示本轮锁定速度，并提示领袖战保持原速。最后一次可影响本局速度的投票在该轮休整结束前。
+- 默认按入座顺序分池。至少六个已入座席位时，房主可以在开局前交换不同组的席位，AI 也可交换。组数、各组容量及库存倍率仍由入座人数决定。手动分池只调整干员、装备库存，私人自选、策略与机变轮选、联防次数上限均沿用既有规则。机变装备检查当前选择者的库存，缺货时继续检查后续选择者。手动分池与独立卡池互斥，属于非官方统计。开局前席位增减恢复自动分组。对局内离开、淘汰和 AI 接替不改变库存分组。
+- 房主可开启联机投票加速，默认关闭。仅在线、存活、未离席的真人能投票。普通回合的休整、战斗、联防中可更改意愿，保留至本人撤回或对局结束。进入普通战斗时重新计算，至少一人且全票同意时将基础游戏速度乘二。当前战斗及其联防锁定同一速度。最终攻势与隐秘核心用基础速度。加速不改变模拟步长、奖励或跳过联防的投票规则。
+- 本局点赞限结算后仍在同盟的参战真人，不区分是否存活。每人对每位其他真人最多一次，不可撤回。新局清空，不计入奖励、战绩或跨局获赞。

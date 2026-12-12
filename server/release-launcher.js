@@ -182,15 +182,22 @@ export function validateLauncherBackup(backup, records, { target = true } = {}) 
   }
 }
 
-export function restoreLaunchers(backup, records, { target = true } = {}) {
+export function restoreLaunchers(backup, records, { target = true, openLock = fs.openSync } = {}) {
   validateLauncherBackup(backup, records, { target });
   for (const record of [...records].reverse()) {
     if (equal(digest(record.path), record.before)) continue;
     const lock = record.path + '.update.lock'; let lease;
     try {
-      lease = fs.openSync(lock, 'wx'); fs.writeSync(lease, String(process.pid));
-      if (record.before) fs.copyFileSync(path.join(backup, record.stored), record.path);
-      else fs.rmSync(record.path, { force: true });
+      lease = openLock(lock, 'wx'); fs.writeSync(lease, String(process.pid));
+      if (target && !equal(digest(record.path), record.desired)) throw new Error('当前启动器已变化，拒绝覆盖恢复');
+      if (record.before) {
+        const tmp = record.path + '.restore-' + crypto.randomBytes(8).toString('hex') + '.tmp';
+        try {
+          fs.copyFileSync(path.join(backup, record.stored), tmp, fs.constants.COPYFILE_EXCL);
+          if (!equal(digest(tmp), record.before)) throw new Error('启动器回滚副本校验失败');
+          fs.renameSync(tmp, record.path);
+        } finally { fs.rmSync(tmp, { force: true }); }
+      } else fs.rmSync(record.path, { force: true });
       if (!equal(digest(record.path), record.before)) throw new Error('启动器回滚后校验失败');
       try { fs.rmSync(`${record.path}.release.json`, { force: true }); } catch {}
     } finally { if (lease !== undefined) { fs.closeSync(lease); fs.rmSync(lock, { force: true }); } }

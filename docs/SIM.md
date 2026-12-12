@@ -2009,12 +2009,16 @@ No damage/heal settlement or other guardian trigger changes.
 ## 可选过载显示行
 
 快照新增可选 `overdrive: [[unitId, 0|1]]`，由塔露拉 S3、维什戴尔 S2、号角 S3、洛洛 S2 已有真实技能阶段生成；只影响显示。九字段单位元组保持原格式，号角 S2 使用 `ammo`，没有该行的旧快照显示普通技能条。`settings.officialBattleHud` 开关不进入模拟和结果输入。详见 [实施说明](STARDUST-UI-MIGRATION.md)。
+
+### COST and SP popups
+
 `Battle({ resourceNumbers: true })` / `createBattleFromSpec(..., { resourceNumbers: true })` enables display-only
 `resource` events for live viewers; default false preserves headless/golden observation. `addDp(playerId, n, source?)`
 still returns the resulting DP balance; an attributed agent/charger/pioneer gain or merchant deduction emits only
 the actual signed change. `gainSp` keeps its original return contract and emits actual `spTotal` gained after the
 mutable hook and charge/cap normalization for `bond`, `talent`, `skill` only. The event is not a settlement hook.
-Browser hosts (including the worker) and server live battles enable it; previews do not. [§37.3](history/0.4.0.md).
+Browser hosts (including the worker), visible training playback and server live battles enable it. Previews,
+batch training and result verification leave it off. [§37.3](history/0.4.0.md).
 
 ### Delayed enemy replacement and completion
 

@@ -1,8 +1,7 @@
 // server/http/boot.js — running the server as a process (`node server/index.js`, npm start, scripts/launch.mjs, the
 // Windows service's scripts/run-server.cmd, NSSM, systemd):
 //
-//   * first, an update package extracted over the install (UPDATE.json) is finished — old files deleted, the install
-//     verified (server/update.js); one that does not match its MANIFEST.json keeps the server from starting (exit 1);
+//   * server/index.js has already checked for a pending update before importing this module;
 //   * the boot banner: release version, the Local URL, the LAN URLs when listening on every interface, the plugin
 //     studio's address with its key (server/studio/key.js: this machine and the local network only), the cloudflared
 //     command for internet play;
@@ -11,16 +10,13 @@
 //   * graceful shutdown on SIGINT/SIGTERM (rooms get room.closed{reason:'shutdown'}, sockets close 1001); a second
 //     signal exits at once, and the process exits anyway 5 s after the first.
 
-import fs from 'node:fs';
 import os from 'node:os';
-import { fileURLToPath } from 'node:url';
 import { APP_VERSION, DEV_BUILD } from '../../shared/constants.js';
 import { N_ } from '../../shared/i18n.js';
 import { limitKeyOf } from '../net.js';
-import { applyPendingUpdate } from '../update.js';
+export { isProcessEntry } from '../update.js';
 import { ROOT } from './config.js';
 import { startAdmin, loadSettings } from '../admin.js';
-import { updatePaths } from '../release-update.js';
 import { prepareRestart } from '../service-control.js';
 import { recordInstance } from '../instance.js';
 import { resumeLauncherUpdate } from '../release-launcher.js';
@@ -60,16 +56,6 @@ export function displayHost(host) {
   return host.includes(':') ? `[${host}]` : host;
 }
 
-/** Is the module whose `import.meta.url` is `metaUrl` the file node was started with? */
-export function isProcessEntry(metaUrl) {
-  if (!process.argv[1]) return false;
-  try {
-    return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(metaUrl));
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Print the boot banner of a started server.
  * @param {{ url: string, host: string, port: number, studio?: { pageUrl: (base: string) => string | null } | null }} srv
@@ -88,7 +74,7 @@ export function printBanner(srv) {
 }
 
 /**
- * The process main: finish a pending update package, start the server, print the banner, stop gracefully on SIGINT /
+ * The process main: start the server, print the banner, stop gracefully on SIGINT /
  * SIGTERM.
  * @param {(options?: object) => Promise<{ url: string, host: string, port: number, close: () => Promise<void> }>} start index.js startServer
  */
@@ -145,27 +131,8 @@ export async function runMain(start) {
     process.send?.({ t: 'sp.updateProbe', nonce, pid: process.pid, port: srv.port });
     return;
   }
-  // A service supervisor may restart while the detached installer is still copying. Load fresh code only afterward.
-  const lock = updatePaths(ROOT).lock;
-  try {
-    const status = JSON.parse(fs.readFileSync(updatePaths(ROOT).status, 'utf8'));
-    if (status.state === 'recovery-required') {
-      console.error('[update] 请先关闭启动窗口及外部守护器，完成离线恢复后再启动。'); process.exitCode = 1; return;
-    }
-  } catch { /* no outstanding recovery */ }
-  if (fs.existsSync(lock)) {
-    console.log('[update] 等待安装器完成，请稍候…');
-    for (let i = 0; i < 1200 && fs.existsSync(lock); i++) await new Promise((r) => setTimeout(r, 100));
-    if (fs.existsSync(lock)) { console.error('[update] 安装锁未释放，请检查 logs/release-update-status.json'); process.exitCode = 1; return; }
-    // This process imported old modules before waiting. Start a fresh process through the existing supervisor.
-    process.exitCode = 1;
-    return;
-  }
   process.on('unhandledRejection', (e) => console.error('[process] unhandled rejection', e));
   process.on('uncaughtException', (e) => console.error('[process] uncaught exception', e));
-  // before the data, the packs or the browser runtime are read: the files must be the new version's (server/update.js).
-  // Nothing is listening yet, so returning ends the process with exit code 1 once the message is written.
-  if (applyPendingUpdate(ROOT).state === 'failed') { process.exitCode = 1; return; }
   let srv;
   try {
     loadSettings(ROOT + '/logs/admin-settings.json', console);

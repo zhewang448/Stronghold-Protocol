@@ -19,6 +19,8 @@
 .shop-webgl--game .shop-webgl__stage {
   position: relative;
   margin: 0 auto;
+  /* As with the DOM shop, shop-layout must see the final scale in reduced motion. */
+  transition-property: none;
   transform: scale(var(--shop-stage-scale, 1));
   transform-origin: bottom right;
 }

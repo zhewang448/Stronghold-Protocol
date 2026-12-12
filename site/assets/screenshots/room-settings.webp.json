@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/room-settings.webp; original source SHA256 bd0ffa715d238eaa723ab63a7c1529a006fa9368205a226d51183e979bf21d4f. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:30.408Z"
+  "source": "docs/img/features/room-settings.webp",
+  "sourceSha256": "6d25ae163deddb92954321bbe5ee33a6a6f9a4cdd73a3b89c3abc8acf31c8bcc",
+  "sha256": "6d25ae163deddb92954321bbe5ee33a6a6f9a4cdd73a3b89c3abc8acf31c8bcc",
+  "capturedOn": "2026-12-12",
+  "kind": "local-server",
+  "rights": "NOTICE.md"
 }

@@ -54,8 +54,13 @@ const noopLog = { info() {}, warn() {}, error() {}, debug() {} };
 export function wireOptions(opts) {
   const out = {};
   if (opts.captureRecovery === true) out.captureRecovery = true;
-  if (opts.restoreRecord) out.restoreBytes = serialize(opts.restoreRecord).toString('base64');
-  for (const k of ['roomCode', 'mode', 'difficulty', 'modeId', 'aiPicksLast', 'soloUnlimited', 'enemyHpMultiplier', 'independentPools', 'allowDuplicateBands', 'rescueEnabled', 'seats', 'spectators', 'seed', 'matchNo', 'cs', 'vs', 'requireCs', 'kitted', 'hostId', 'prepOverride', 'version']) {
+  if (opts.restoreRecord) {
+    // Resume tokens and the room registry belong to the lobby, including for trusted plugin hosts.
+    const record = { ...opts.restoreRecord, room: { uniteLayerGains: opts.restoreRecord.room?.uniteLayerGains } };
+    delete record.sessions;
+    out.restoreBytes = serialize(record).toString('base64');
+  }
+  for (const k of ['roomCode', 'mode', 'difficulty', 'modeId', 'aiPicksLast', 'soloUnlimited', 'enemyHpMultiplier', 'independentPools', 'poolOrder', 'speedVoteEnabled', 'allowDuplicateBands', 'rescueEnabled', 'seats', 'spectators', 'seed', 'matchNo', 'cs', 'vs', 'requireCs', 'kitted', 'hostId', 'prepOverride', 'version']) {
     if (opts[k] !== undefined) out[k] = opts[k];
   }
   if (typeof opts.uniteLayerGains === 'boolean') out.uniteLayerGains = opts.uniteLayerGains;
@@ -75,7 +80,7 @@ export function wireOptions(opts) {
 
 export class MatchProxy {
   /**
-   * @param {{ host: { post: (m: object) => void }, matchId: string, opts: any, log?: object, requestTimeoutMs?: number }} o
+   * @param {{ host: { post: (m: object) => void, forget?: (id: string) => void, kind?: string, sandbox?: boolean }, matchId: string, opts: any, log?: object, requestTimeoutMs?: number }} o
    *   host: the worker host (index.js) it posts through; opts: the lobby's Match options (send / broadcast / onEnd used here)
    */
   constructor({ host, matchId, opts, log = noopLog, requestTimeoutMs = REQUEST_TIMEOUT_MS }) {
@@ -91,6 +96,7 @@ export class MatchProxy {
     this.pending = new Map();
     this.seq = 0;
     this.started = false;
+    this.restoreTimer = null;
     this.ended = false;
     this.disposed = false;
     /** the host no longer routes this match's messages (dispose with nothing pending, or the worker stopped) */
@@ -129,9 +135,29 @@ export class MatchProxy {
   }
 
   start() {
-    if (this.started) return;
+    if (this.started || this.ended || this.disposed) return;
+    if (this.host.sandbox && this.opts.restoreRecord) throw new Error('sandbox matches cannot restore binary snapshots');
+    const opts = wireOptions(this.opts);
+    if (this.host.sandbox) delete opts.captureRecovery;
     this.started = true;
-    this._post({ type: 'create', opts: wireOptions(this.opts) });
+    if (opts.restoreBytes) {
+      // Heartbeats only attest to the shared process. A single missing restore acknowledgement must time out too.
+      this.restoreTimer = setTimeout(() => this._failStart('the match host did not confirm restoration'), this.requestTimeoutMs);
+      this.restoreTimer.unref?.();
+    }
+    this._post({ type: 'create', opts });
+  }
+
+  _clearRestoreTimer() {
+    clearTimeout(this.restoreTimer);
+    this.restoreTimer = null;
+  }
+
+  _failStart(detail) {
+    // Unlike a worker crash, a failed create leaves the shared host alive. Release only this match.
+    this._post({ type: 'dispose' });
+    this.host.forget?.(this.matchId);
+    this.crash(this.host.kind === 'version' ? 'version-start' : 'plugin-start', detail);
   }
 
   handle(playerId, msg) { return this._request('handle', [playerId, msg]); }
@@ -177,7 +203,8 @@ export class MatchProxy {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this._post({ type: 'dispose' });
+    this._clearRestoreTimer();
+    if (!this.forgotten) this._post({ type: 'dispose' });
     this._forgetIfDone();
   }
 
@@ -208,12 +235,25 @@ export class MatchProxy {
       this._forgetIfDone();
       return;
     }
-    if (this.disposed) return;
-    if (m.type === 'recovery') { try { this.opts.onRecoveryPayload?.(deserialize(Buffer.from(m.bytes, 'base64'))); } catch (e) { this.log.error?.('[recovery] version snapshot failed', e); } return; }
+    if (this.disposed || this.ended) return;
+    if (m.type === 'restored') {
+      if (!this.restoreTimer) return;
+      this._clearRestoreTimer();
+      try { this.opts.onRestored?.(); } catch (e) { this._failStart(e?.message || String(e)); }
+      return;
+    }
+    if (m.type === 'recovery') {
+      // Never feed a sandbox child's JSON payload to the native V8 deserializer.
+      if (!this.started || this.restoreTimer || this.host.sandbox || this.opts.captureRecovery !== true) return;
+      try { this.opts.onRecoveryPayload?.(deserialize(Buffer.from(m.bytes, 'base64'))); }
+      catch (e) { this.log.error?.('[recovery] match snapshot failed', e); }
+      return;
+    }
     if (m.type === 'send') { try { this.opts.send(m.playerId, m.msg, m.encoded ?? null); } catch (e) { this.log.error?.(`[match ${this.roomCode}] send failed`, e); } return; }
     if (m.type === 'broadcast') { try { this.opts.broadcast(m.msg, m.encoded ?? null); } catch (e) { this.log.error?.(`[match ${this.roomCode}] broadcast failed`, e); } return; }
+    if (m.type === 'end' && this.restoreTimer) { this._failStart('the match ended before restoration completed'); return; }
     if (m.type === 'end') { this.extensionEnd = m.extensions; this._end(m.summary ?? null); return; }
-    if (m.type === 'failed') { this.crash(/** @type {any} */ (this.host).kind === 'version' ? 'version-start' : 'plugin-start', m.error); }
+    if (m.type === 'failed') this._failStart(m.error);
   }
 
   /**
@@ -222,6 +262,7 @@ export class MatchProxy {
    */
   _end(summary) {
     if (this.ended) return;
+    this._clearRestoreTimer();
     this.ended = true;
     try { this.opts.onEnd(summary); } catch (e) { this.log.error?.(`[match ${this.roomCode}] onEnd failed`, e); }
   }

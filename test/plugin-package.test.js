@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { build, isRefused, plan, selectTracked, stageProblems } from '../tools/package.mjs';
+import { build, isRefused, packageOutIsUnsafe, plan, selectTracked, stageProblems } from '../tools/package.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const ENV = { ...process.env, SP_PACKAGE_SCAN_USER: '0' };
@@ -45,11 +45,25 @@ test('stage guard allows the exact harness but rejects private plugin and extra 
 const hasZip = !spawnSync('zip', ['-v'], { windowsHide: true }).error || /bsdtar/.test(spawnSync('tar', ['--version'], { encoding: 'utf8', windowsHide: true }).stdout || '');
 test('offline release stage runs plugin CLI, native author harness and sandbox trials; mounted plugins do not hide templates',
   { skip: !hasZip && 'no zip / bsdtar', timeout: 120000 }, t => {
-    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-author-release-'));
-    t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-author-release-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    const out = path.join(tmp, 'out');
     const p = plan(ROOT, { lite: true, allowDirty: true, scan: false, measure: false });
     assert.deepEqual(p.problems, []);
-    const { stage } = build(ROOT, p, { out, install: false, keepStage: true, env: ENV, log() {} });
+    // A workspace-local TEMP places the zip inside the checkout. Give build sibling
+    // source and output directories while keeping the real tracked plan and its guards.
+    let source = ROOT;
+    if (packageOutIsUnsafe(out, ROOT)) {
+      source = path.join(tmp, 'src');
+      const generated = new Set(p.generated);
+      for (const rel of p.files) {
+        if (generated.has(rel)) continue;
+        const dest = path.join(source, rel);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.copyFileSync(path.join(ROOT, rel), dest);
+      }
+    }
+    const { stage } = build(source, p, { out, install: false, keepStage: true, env: ENV, log() {} });
     // No registry access in a unit test: copy the locally installed production lock entries as real files.
     const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json')));
     for (const [rel, entry] of Object.entries(lock.packages)) {

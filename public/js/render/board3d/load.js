@@ -16,6 +16,7 @@
 import { resolveUvTable } from './atlas.js';
 import { parseObj } from './obj.js';
 import { readSceneBuffer } from './sceneTransport.js';
+import { isLowMemDevice } from '../../deviceBudget.js';
 
 export const THREE_URL = '/vendor/three.module.js';
 
@@ -306,7 +307,57 @@ async function fetchBuffer(url) {
   try { const r = await fetch(url, { cache: 'no-cache' }); return r.ok ? await r.arrayBuffer() : null; } catch { return null; }
 }
 
+/** [ASSUMED] Maximum parsed 3D stage scene packs retained in RAM (scene.bin typed arrays + lightmap images). */
+export const SCENE_CACHE_MAX_LOW_MEM = 1;
+export const SCENE_CACHE_MAX_DESKTOP = 3;
+export const sceneCacheLimit = (env = globalThis) => (isLowMemDevice(env) ? SCENE_CACHE_MAX_LOW_MEM : SCENE_CACHE_MAX_DESKTOP);
+
 const sceneCache = new Map();
+const sceneInFlight = new Set();
+const sceneOwners = new Map(); // owner token → active stageId | null
+
+/** Register or update the stage currently shown by a live field view / preview so another view's teardown keeps it. */
+export function holdSceneStage(owner, stageId = null) {
+  if (!owner || (typeof owner !== 'object' && typeof owner !== 'function')) return;
+  sceneOwners.set(owner, typeof stageId === 'string' && stageId ? stageId : null);
+  // A view can switch to a stage already held by another view, without starting a new load.
+  if (sceneCache.size > 1) trimSceneCache();
+}
+
+/** Release a field view's scene hold; clears cached packs only when no other view remains open. */
+export function releaseSceneStage(owner, max = sceneCacheLimit()) {
+  if (sceneOwners.delete(owner)) trimSceneCache(null, max);
+}
+
+function pinnedStages(keep) {
+  const pinned = new Set(sceneInFlight);
+  for (const s of sceneOwners.values()) if (s) pinned.add(s);
+  if (typeof keep === 'string' && keep) pinned.add(keep);
+  else if (keep && typeof keep[Symbol.iterator] === 'function') {
+    for (const s of keep) if (typeof s === 'string' && s) pinned.add(s);
+  }
+  return pinned;
+}
+
+/**
+ * Trim cached stage scene packs to `max`, or clear non-pinned packs when `keepStageId` is omitted/null and no other
+ * view holds a stage. Stages in flight or held by another live view are never evicted.
+ * @param {string|Iterable<string>|null} [keepStageId]
+ * @param {number} [max]
+ */
+export function trimSceneCache(keepStageId = null, max = sceneCacheLimit()) {
+  const pinned = pinnedStages(keepStageId);
+  if (keepStageId == null && sceneOwners.size === 0) {
+    for (const k of [...sceneCache.keys()]) if (!pinned.has(k)) sceneCache.delete(k);
+    return;
+  }
+  // An older request still in flight must not flush a more recent pack that happened to finish first.
+  const cap = sceneInFlight.size + (Number.isInteger(max) && max > 0 ? max : 1);
+  for (const k of [...sceneCache.keys()]) {
+    if (sceneCache.size <= cap) break;
+    if (!pinned.has(k)) sceneCache.delete(k);
+  }
+}
 
 /** Does the local-art manifest list the official scene of `stageId`? (manifest only) */
 export async function sceneListed(assets, stageId) {
@@ -320,11 +371,21 @@ export async function sceneListed(assets, stageId) {
  * (`images.tex`, sRGB) and normal / metallic-gloss (`images.data`, linear) textures + the reflection atlas
  * `images.env`). A missing texture, lightmap page or atlas only drops that map; a missing or malformed scene
  * gives null (→ the procedural board). scene.json `version` stays the mesh layout (SCENE_VERSION).
+ * @param {any} assets
+ * @param {string} stageId
+ * @param {{ max?: number, win?: any, navigator?: any }} [opts]
  * @returns {Promise<object|null>}
  */
-export function loadScenePack(assets, stageId) {
+export function loadScenePack(assets, stageId, opts) {
   if (typeof stageId !== 'string' || !stageId) return Promise.resolve(null);
-  if (sceneCache.has(stageId)) return sceneCache.get(stageId);
+  if (sceneCache.has(stageId)) {
+    const hit = sceneCache.get(stageId);
+    sceneCache.delete(stageId);
+    sceneCache.set(stageId, hit);
+    return hit;
+  }
+  const max = Number.isInteger(opts?.max) && opts.max > 0 ? opts.max : sceneCacheLimit(opts?.win ?? opts?.navigator ?? globalThis);
+  const hadView = sceneOwners.size > 0;
   const pending = (async () => {
     if (!(await sceneListed(assets, stageId)) || typeof assets.image !== 'function') return null;
     const url = (g, n) => { const u = assets.localUrl(g, n); return typeof u === 'string' && u ? encodeURI(u) : null; };
@@ -356,12 +417,21 @@ export function loadScenePack(assets, stageId) {
     dataNames.forEach((n, i) => { if (dataList[i]) data[n] = dataList[i]; });
     return { key: `${url(group, 'scene')}#${doc.binBytes | 0}`, stage: stageId, doc, chunks, groups: sceneGroupRects(chunks), images: { tex, data, lm, env } };
   })().catch((err) => { console.warn('[board3d] scene load failed', err); return null; }).then((pack) => {
-    if (!pack && sceneCache.get(stageId) === pending) sceneCache.delete(stageId);
+    // A reset may have started another request for this stage. Never unpin that request.
+    if (sceneCache.get(stageId) !== pending) return pack;
+    sceneInFlight.delete(stageId);
+    if (!pack || (hadView && !sceneOwners.size)) sceneCache.delete(stageId);
+    // Concurrent requests may all have been pinned at insertion. Recheck the cap in request order.
+    if (sceneCache.size - sceneInFlight.size > max) trimSceneCache([], max);
     return pack;
   });
+  sceneInFlight.add(stageId);
   sceneCache.set(stageId, pending);
   return pending;
 }
 
 /** Forget the cached pack and the three.js import attempt (tests / hot reload). */
-export function resetBoardPack() { cached = null; threePromise = null; threeFailures = 0; sceneCache.clear(); }
+export function resetBoardPack() {
+  cached = null; threePromise = null; threeFailures = 0;
+  sceneCache.clear(); sceneInFlight.clear(); sceneOwners.clear();
+}

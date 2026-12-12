@@ -93,7 +93,7 @@ export function contentOf(c) {
   return { cs: c.cs, plugins: list };
 }
 /** Did the record's match play gameplay plugins (unofficial)? @param {any} rec */
-export const isModdedRecord = (rec) => !!(isObj(rec) && (rec.content || rec.independentPools === true || rec.allowDuplicateBands === true || rec.rescueEnabled === true || (typeof rec.enemyHpMultiplier === 'number' && rec.enemyHpMultiplier !== 1)));
+export const isModdedRecord = (rec) => !!(isObj(rec) && (rec.content || rec.manualPools === true || rec.independentPools === true || rec.allowDuplicateBands === true || rec.rescueEnabled === true || (typeof rec.enemyHpMultiplier === 'number' && rec.enemyHpMultiplier !== 1)));
 
 /** A record's official version field (see the header): a registry id other than 第二期下半, else null. @param {unknown} v */
 export const versionOf = (v) => (typeof v === 'string' && v !== DEFAULT_VERSION && versionById(v) ? v : null);
@@ -313,6 +313,7 @@ export function normalizeRecord(raw) {
     ...(versionOf(r.version) ? { version: versionOf(r.version) } : {}),
     ...(isObj(r.convenience) ? { convenience: roomConvenience(r.convenience) } : {}),
     ...(typeof r.enemyHpMultiplier === 'number' && Number.isFinite(r.enemyHpMultiplier) && r.enemyHpMultiplier >= 0.1 && r.enemyHpMultiplier <= 100 && r.enemyHpMultiplier !== 1 ? { enemyHpMultiplier: r.enemyHpMultiplier } : {}),
+    ...(r.manualPools === true ? { manualPools: true } : {}),
     ...(r.independentPools === true ? { independentPools: true } : {}),
     ...(r.allowDuplicateBands === true ? { allowDuplicateBands: true } : {}),
     ...(r.rescueEnabled === true ? { rescueEnabled: true } : {}),
@@ -427,7 +428,7 @@ export function peekStatsRecords() {
 // ---- compaction + the storage budget ---------------------------------------------------------------------------
 
 const COMPACT_FRAME = ['id', 'v', 't', 'end', 'victory', 'roundsPassed', 'lastRound', 'hiddenReached', 'hiddenCleared', 'reason', 'modeId',
-  'difficulty', 'roomMode', 'durationMs', 'selfId', 'vs', 'content', 'version', 'test', 'testActions', 'convenience', 'enemyHpMultiplier', 'independentPools', 'allowDuplicateBands', 'rescueEnabled'];
+  'difficulty', 'roomMode', 'durationMs', 'selfId', 'vs', 'content', 'version', 'test', 'testActions', 'convenience', 'enemyHpMultiplier', 'independentPools', 'manualPools', 'allowDuplicateBands', 'rescueEnabled'];
 
 /**
  * The compact form of a record: the frame and the player's OWN row without lineup, bonds and name — everything the
@@ -566,6 +567,7 @@ export function buildRecord(res, ctx = {}) {
     version: ctx.version ?? null,
     convenience: r.convenience,
     enemyHpMultiplier: r.enemyHpMultiplier,
+    manualPools: r.manualPools,
     independentPools: r.independentPools,
     allowDuplicateBands: r.allowDuplicateBands,
     rescueEnabled: r.rescueEnabled,
@@ -679,6 +681,7 @@ export function buildQuitRecord(state, ctx = {}) {
     version: state.room ? state.room.version ?? null : str(pub.version) ?? null,
     convenience: state.room?.convenience ?? pub.convenience,
     enemyHpMultiplier: pub.enemyHpMultiplier ?? state.room?.enemyHpMultiplier,
+    manualPools: pub.manualPools ?? !!state.room?.poolOrder,
     independentPools: pub.independentPools ?? state.room?.independentPools,
     allowDuplicateBands: pub.allowDuplicateBands ?? state.room?.allowDuplicateBands,
     rescueEnabled: pub.rescueEnabled ?? state.room?.rescueEnabled,
@@ -722,6 +725,7 @@ export function recordToResult(rec) {
   if (r.test === true) res.test = true;
   if (Number.isInteger(r.testActions)) res.testActions = r.testActions;
   if (r.enemyHpMultiplier != null) res.enemyHpMultiplier = r.enemyHpMultiplier;
+  if (r.manualPools === true) res.manualPools = true;
   if (r.independentPools === true) res.independentPools = true;
   if (r.allowDuplicateBands === true) res.allowDuplicateBands = true;
   if (r.rescueEnabled === true) res.rescueEnabled = true;
@@ -887,6 +891,15 @@ export function countsTowardStats(rec) {
   const self = selfRowOf(rec);
   if (!self) return false;
   return self.alive === false || (Number.isFinite(self.roundsPassed) && self.roundsPassed >= 1);
+}
+
+// A quit can count in the statistics, but has no settlement. Apply these same rules to compact history and live rows.
+export const countsTowardLevel = rec => countsTowardStats(rec) && rec.end !== 'quit' && !isModdedRecord(rec);
+
+/** Explicit result fields win over public fallbacks. A record's content can already be compacted to { cs, plugins }. */
+export function settlementCredit(res, pub, self, content) {
+  const c = res?.content ?? content ?? pub?.content;
+  return !!self && countsTowardLevel({ ...pub, ...res, players: [self], content: c?.vanilla === false ? c : contentOf(c) });
 }
 
 /** Active settlement bonds, deduplicated per player and bounded like imported bond rows. */

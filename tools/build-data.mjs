@@ -69,6 +69,7 @@ import { DEFAULT_VERSION, VERSIONS } from '../shared/versions.js';
 import { itemTextForbidsDiy } from '../shared/itemRules.js';
 import { commitNote, commitShaError, gamedataReport, gamedataSummary, loadProfile, originOf, tableSpecError, TABLE_NAMES } from './versions/profiles.mjs';
 import { measuredEnemyScale } from './versions/enemy-scale.mjs';
+import { DIY_COLLAB_ALLOWED, restrictedDiyCollab, validateDiyCollabs } from './versions/diy-collabs.mjs';
 import { applyAdapters } from './versions/adapters.mjs';
 import { normalizeMirror, sourceOfProfile, SOURCES } from './versions/sources.mjs';
 import { cannonDistance, composeRegulationStage, placeRegulationTemplate, regulationArena } from './versions/layouts.mjs';
@@ -663,7 +664,7 @@ function buildChess(ctx) {
     // which is how a plugin's Chinese trait keeps the 高台. No character id is named.
     if (placeOnRangedOf(rec.position, rec.traitBase || rec.trait)) rec.placeOnRanged = true;
 
-    // Tokens / summons: displayTokenDict + default-skill overrideTokenKey + talent tokenKey.
+    // Tokens / summons: displayTokenDict + every selectable skill's overrideTokenKey + talent tokenKey.
     // A talent tokenKey missing from character_table is a container id (凛御银灰's
     // token_10057_svash2_eagle): the real token is the one the default skill overrides it with.
     const skillToken = sEntry?.overrideTokenKey || null;
@@ -692,33 +693,27 @@ function buildChess(ctx) {
       return { use, count };
     };
     const defUse = tokenUse(rec.skill);
-    const sources = defUse.use;
-    const resolvable = [...sources.keys()].filter((id) => {
+    // A skill-only summon may be absent from displayTokenDict (贝洛内 S3 牵绊). Collect the union
+    // for this form, keeping the sources and count of each selection separate, including the default.
+    const altSkills = rec.skills.filter((s) => s.index !== sIdx).map((s) => ({ index: s.index, ...tokenUse(s) }));
+    const tokenIds = new Set([defUse, ...altSkills].flatMap((u) => [...u.use.keys()]));
+    const resolvable = [...tokenIds].filter((id) => {
       if (charTable[id]) return true;
       // A container id already remapped onto the skill token (see above) is expected; others are anomalies.
       if (!rec.talents.some((t) => t.containerTokenKey === id)) warn(`chess ${chessId}: token ${id} not in character_table (skipped)`);
       return false;
     }).sort(naturalCmp);
     rec.tokens = resolvable;
-    const altSkills = rec.skills.filter((s) => s.index !== sIdx);
-    for (const s of altSkills) {
-      for (const id of tokenUse(s).use.keys()) {
-        if (charTable[id] && !resolvable.includes(id)) warn(`chess ${chessId}: token ${id} of skill ${s.skillId} is not listed by the character (loadouts cannot summon it)`);
-      }
-    }
     for (const tokenId of resolvable) {
-      const src = sources.get(tokenId);
+      const sourcesOf = (u) => ['talent', 'skill', 'display'].filter((x) => u.use.get(tokenId)?.has(x));
       // Per selectable non-default skill: the token skill slot, count and sources change with it.
-      const skillAlts = altSkills.map((s) => {
-        const u = tokenUse(s);
-        return { index: s.index, count: u.count(tokenId), sources: ['talent', 'skill', 'display'].filter((x) => u.use.get(tokenId)?.has(x)) };
-      });
+      const skillAlts = altSkills.map((u) => ({ index: u.index, count: u.count(tokenId), sources: sourcesOf(u) }));
       if (!tokenOwners.has(tokenId)) tokenOwners.set(tokenId, []);
       tokenOwners.get(tokenId).push({
         chessId, charId: shop.charId, phase, level, skillIndex: sIdx, skillLevel, potRank: ctx.potRank,
         count: defUse.count(tokenId), golden: isGolden, modulePhase, moduleTokenParts: moduleParts.token,
         // 'display' only = listed by the character but not produced by this chess's default skill or talents.
-        sources: ['talent', 'skill', 'display'].filter((s) => src.has(s)),
+        sources: sourcesOf(defUse),
         skillAlts, moduleAlts,
       });
     }
@@ -752,20 +747,6 @@ function buildChess(ctx) {
  * 原型干员（先锋、特种职业除外）中选取" — per slot tier, the extra prototype rarity and the professions left out.
  */
 const DIY_EXTRA_PROTOTYPES = Object.freeze({ 5: Object.freeze({ rarity: 4, excludedProfessions: Object.freeze(['PIONEER', 'SPECIAL']) }) });
-
-/**
- * 自选 owned picks left out of the data and the pool by the owner's decision of 2026-10-05: the collab operators
- * (copyright) — every 6★ whose `mainPower` or a `subPower` names one of these 联动 teams: rainbow (灰烬, 艾拉), action4
- * (麒麟R夜刀), mujica (丰川祥子), sees (结城理), laios (玛露西尔). The excel does not exclude them (research 0.2.0 §2.2).
- */
-const DIY_EXCLUDED_TEAMS = Object.freeze(['rainbow', 'action4', 'mujica', 'sees', 'laios']);
-/**
- * …and every 6★ of a 联动寻访, by the prefix of its character_table `displayNumber` (the collab series: MH Monster Hunter —
- * 麒麟R夜刀 MH02, 焰狐龙梓兰 MH05, whose team reserve6 names no collab —, RS Rainbow Six, AM Ave Mujica, PS Persona, DD
- * Dungeon Meshi); every other prefix in the pool is a faction (LM, NM, RE, RL, …).
- */
-const DIY_COLLAB_ALLOWED = Object.freeze(['char_456_ash', 'char_1029_yato2', 'char_1048_orchd2', 'char_4123_ela', 'char_4141_marcil', 'char_4182_oblvns', 'char_4217_makoto']);
-const DIY_EXCLUDED_NUMBER_PREFIXES = Object.freeze(['MH', 'RS', 'AM', 'PS', 'DD']);
 
 /**
  * The skill a prototype carries in a 自选 slot when no 补位 row of the slot's tier names it (only 预备干员-医疗 at tier 5:
@@ -850,17 +831,13 @@ function buildBackups(ctx, chess) {
   }
 
   const roster = new Set(Object.values(act.charShopChessDatas).map((r) => r.charId).filter(Boolean));
-  const teamsOf = (ch) => [ch.mainPower?.teamId ?? ch.teamId, ...(ch.subPower || []).map((p) => p?.teamId)].filter(Boolean);
-  const excludedTeams = new Set(DIY_EXCLUDED_TEAMS);
   const candidates = new Set([...Object.keys(charTable), ...DIY_COLLAB_ALLOWED]);
   const legal6 = [...candidates].filter((id) => {
     const ch = unitContext(id).charTable[id];
     return id.startsWith('char_') && requirements.has(ch.rarity) && ch.profession !== 'TOKEN' && ch.profession !== 'TRAP'
       && !ch.isNotObtainable && !roster.has(id);
   }).sort(naturalCmp);
-  const collabNumber = (ch) => DIY_EXCLUDED_NUMBER_PREFIXES.some((p) => new RegExp(`^${p}\\d`).test(ch.displayNumber || ''));
-  const excluded = legal6.filter((id) => !DIY_COLLAB_ALLOWED.includes(id) && (teamsOf(charTable[id]).some((team) => excludedTeams.has(team)) || collabNumber(charTable[id])));
-  for (const t of DIY_EXCLUDED_TEAMS) if (!excluded.some((id) => teamsOf(charTable[id]).includes(t))) warn(`DIY_EXCLUDED_TEAMS: no owned-6★ pick of team ${t}`);
+  const excluded = legal6.filter((id) => restrictedDiyCollab(id, unitContext(id).charTable[id]));
   const ownedPool = legal6.filter((id) => !excluded.includes(id));
   for (const id of ownedPool) for (const st of diyStatuses.values()) addNeed(id, st);
 
@@ -3806,6 +3783,14 @@ function validateAll(f) {
     }
   }
   const { chess, bonds, bands, items, tokens, backups, stages } = f;
+  // No skill override exceptions. Talent container ids (凛御银灰) are remapped separately in buildChess.
+  for (const c of Object.values(chess)) for (const s of c.skills || []) {
+    const id = s.overrideTokenKey;
+    if (!id) continue;
+    const v = tokens[id]?.variants?.[c.chessId];
+    const use = s.isDefault ? v : v?.bySkill?.[s.index];
+    if (!c.tokens.includes(id) || !use?.sources?.includes('skill')) err(`chess ${c.chessId} skill ${s.skillId}: missing skill token ${id}`);
+  }
   for (const id of PROFILE.recruitTierExempt || []) {
     const rec = chess[id];
     if (!rec?.isHidden || rec.isGolden || rec.isDiy || rec.baseId !== id) err(`invalid special recruitment base chess: ${id}`);
@@ -3914,6 +3899,7 @@ async function extendOperators(backups, chess, bonds) {
     }
     backups.units[id] = unit;
     const ch = source.charTable[id];
+    if (restrictedDiyCollab(id, ch)) errors.push(`DIY collab ${id}: restricted operator extension`);
     const powers = [...new Set([ch.mainPower ?? ch, ...(ch.subPower || [])].flatMap(p => [p.nationId, p.groupId, p.teamId]).filter(Boolean))];
     const hit = Object.values(bonds).filter(b => b.isCore && b.powerIdList?.some(p => powers.includes(p))).map(b => b.bondId);
     // Same official faction→bond mapping as buildBackups; unknown factions use 协防.
@@ -4012,6 +3998,7 @@ async function main() {
 
   // the unit forms rebuild every PRESET chess at every rank (before the annotation: each pass as built)
   const errors = [...validateAll(files), ...passes.flatMap((p) => checkUnitFormParity(p.ctx, p.chess).map((e) => `${e} (potential rank ${p.ctx.potRank})`))];
+  errors.push(...validateDiyCollabs(backups.diy, ctx.charTable));
   errors.push(...attachPotential(passes));
   await extendOperators(backups, chess, bonds);
   let total = 0;

@@ -13,7 +13,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 test('showcase: repository subpath, responsive navigation, filtering, image focus and script-free content', { skip: !enabled, timeout: 120000 }, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'stronghold-site-browser-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const { destination } = await buildSite({ outDir: path.join(root, 'dist') });
+  const { destination, metadata } = await buildSite({ outDir: path.join(root, 'dist') });
   const prefix = '/Stronghold-Protocol/';
   const server = http.createServer(async (req, res) => {
     try {
@@ -43,7 +43,7 @@ test('showcase: repository subpath, responsive navigation, filtering, image focu
     await page.setViewport({ width, height });
     await page.goto(base, { waitUntil: 'networkidle0' });
     await page.waitForSelector('.filters:not([hidden])');
-    assert.equal(await page.$$eval('[data-feature]', nodes => nodes.length), 44);
+    assert.equal(await page.$$eval('[data-feature]', nodes => nodes.length), metadata.features);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `overflow at ${width}`);
     assert(await page.$eval('.hero h1', node => node.getBoundingClientRect().right <= innerWidth));
     assert(await page.$$eval('.zoomable img', images => images.every(image => {
@@ -75,7 +75,7 @@ test('showcase: repository subpath, responsive navigation, filtering, image focu
   await page.click('[data-filter="player"]');
   assert(await page.$$eval('tbody tr:not([hidden])', nodes => nodes.every(node => node.dataset.audience.includes('player'))));
   await page.click('[data-filter="all"]');
-  assert.equal(await page.$$eval('tbody tr:not([hidden])', nodes => nodes.length), 44);
+  assert.equal(await page.$$eval('tbody tr:not([hidden])', nodes => nodes.length), metadata.features);
   await page.goto(base + '#strategy-map', { waitUntil: 'networkidle0' });
   await page.click('#strategy-map [data-zoom]');
   assert.equal(await page.$eval('.lightbox', node => node.open), true);
@@ -115,7 +115,7 @@ test('showcase: repository subpath, responsive navigation, filtering, image focu
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
   await page.setJavaScriptEnabled(false);
   await page.goto(base, { waitUntil: 'networkidle0' });
-  assert.equal(await page.$$eval('[data-feature]', nodes => nodes.length), 44);
+  assert.equal(await page.$$eval('[data-feature]', nodes => nodes.length), metadata.features);
   assert(await page.$eval('a[href$="/releases/latest"]', node => node.offsetWidth > 0));
   assert.deepEqual(errors, []);
 });

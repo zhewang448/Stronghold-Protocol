@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/briefing-mobile.webp; original source SHA256 11b977243f57e3fb1ba95202275a3a84c94318908def30e572e93abada254ab4. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:32.032Z"
+  "source": "docs/img/features/briefing-mobile.webp",
+  "sourceSha256": "b9f030a967ef6ebdf3352a82beffcc7bb2b04d2aa3d2eca4f77ba97f07a7a49a",
+  "sha256": "b9f030a967ef6ebdf3352a82beffcc7bb2b04d2aa3d2eca4f77ba97f07a7a49a",
+  "capturedOn": "2026-12-12",
+  "kind": "local-server",
+  "rights": "NOTICE.md"
 }

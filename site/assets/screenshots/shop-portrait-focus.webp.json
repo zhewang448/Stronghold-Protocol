@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/shop-portrait-focus.webp; original source SHA256 638e9682d64bb9ad49b5ec87820a6579ebe0eed30091789072ae39b720db3756. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:30.983Z"
+  "source": "docs/img/features/shop-portrait-focus.webp",
+  "sourceSha256": "702e66aeea7dc68f9689d8bba69042bd09dc8370b6f6918c6e35cd831fe3d43a",
+  "sha256": "702e66aeea7dc68f9689d8bba69042bd09dc8370b6f6918c6e35cd831fe3d43a",
+  "capturedOn": "2026-12-12",
+  "kind": "rendered-fixture",
+  "rights": "NOTICE.md"
 }

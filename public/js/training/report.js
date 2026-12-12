@@ -39,6 +39,7 @@ export function createTrainingReport(battle, compiled) {
     const targets = battle.units.filter(u => u.name === 'training_dummy');
     return { ...value, dps: seconds > 0 ? value.damage / seconds : 0, hps: seconds > 0 ? value.healing / seconds : 0,
       seconds, testSeconds: Math.min(compiled.cap, compiled.spec.timeLimit || compiled.cap), reason: result.reason, killed: result.killed, total: result.total,
+      deaths: Object.values(result.perPlayer).reduce((n, p) => n + (p.deaths || 0), 0),
       resolved: result.resolved, leaks: Object.values(result.perPlayer).reduce((n, p) => n + (p.leakedInTotal || 0), 0),
       bossHpLeft: result.bossHpLeft ?? null, bossHpMax: compiled.spec.boss?.poolMax ?? null,
       targetHpMax: max ? max * count : null,

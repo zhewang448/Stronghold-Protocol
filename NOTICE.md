@@ -133,3 +133,15 @@ Dynamic illustration rendering and operator kits: adapted from Stardust-minus/St
 ## Stardust 指定 UI 迁移（2026-11-05）
 
 损伤圆环与脚下血条、过载分段、商店人像、小地图、名片底图选择及取景、预计叠层、四候选选二及相关测试适配自 [Stardust-minus/Stronghold-Protocol](https://github.com/Stardust-minus/Stronghold-Protocol/tree/7f39464c285fde4e5ee98825ad00936cffdfffa8)，固定提交 `7f39464c285fde4e5ee98825ad00936cffdfffa8`，代码许可 GPL-3.0-or-later。保留原作者及仓库来源；本库额外适配客户端设置管控、等待室自动盟约底图、版本/重刷/恢复兼容。具体文件与取舍见 [实施说明](docs/STARDUST-UI-MIGRATION.md)。官方游戏素材不属于 GPL 代码，仍按本声明第 2 节处理，未加入 Git。
+
+## 同盟分池、结算互赞与投票加速
+
+感谢以下仓库的作者与贡献者。下表列出 2026-12-12 查阅的固定版本及本库实际参考的部分。三个仓库在对应版本的 `package.json` 中均声明代码许可为 GPL-3.0-or-later。
+
+| 来源与固定版本 | 参考内容 | 本库的处理 |
+| --- | --- | --- |
+| [Stardust-minus/Stronghold-Protocol `63679639`](https://github.com/Stardust-minus/Stronghold-Protocol/blob/63679639c3ef3d116356d21a7e47051847bec2bf/package.json) | [点选和拖动席位](https://github.com/Stardust-minus/Stronghold-Protocol/blob/63679639c3ef3d116356d21a7e47051847bec2bf/public/js/ui/poolEditor.js)、[结算页单局互赞](https://github.com/Stardust-minus/Stronghold-Protocol/blob/63679639c3ef3d116356d21a7e47051847bec2bf/public/js/ui/likes.js)、[在战斗开始时确定加速状态](https://github.com/Stardust-minus/Stronghold-Protocol/blob/63679639c3ef3d116356d21a7e47051847bec2bf/server/match/match/speedVote.js) | 只允许跨池交换席位。每位真人对每位其他真人队友每局可赞一次，重连后恢复已赞状态。普通战斗和随后的联防使用同一速度。 |
+| [Misyra/Stronghold-Protocol `6431162e`](https://github.com/Misyra/Stronghold-Protocol/blob/6431162ef7208b0935bf47b6e819688f19af37ac/package.json) | [席位与卡池的对应关系和分组校验](https://github.com/Misyra/Stronghold-Protocol/blob/6431162ef7208b0935bf47b6e819688f19af37ac/shared/poolPlan.js)，与上述 [Stardust-minus 版本的同名文件](https://github.com/Stardust-minus/Stronghold-Protocol/blob/63679639c3ef3d116356d21a7e47051847bec2bf/shared/poolPlan.js)内容相同 | 沿用本库已有的组数与各组人数，单独记录干员和装备库存归属，保留原有轮选顺序与联防上限。 |
+| [YanhaoZhuang/Stronghold-actest `4440d152`](https://github.com/YanhaoZhuang/Stronghold-actest/blob/4440d152db4667d7731488375d101471d25aeac7/package.json) | [多人普通战斗全票同意的规则](https://github.com/YanhaoZhuang/Stronghold-actest/blob/4440d152db4667d7731488375d101471d25aeac7/docs/BATTLE-SPEED.md#L5-L17) | 全体在线且存活的真人同意后，下一场普通战斗以原速度的两倍进行。战斗中撤票不打断当前战斗，领袖战保持原速。 |
+
+以上功能使用本库的房间协议与结算流程实现。多人扩容基础仍归功于 LongQianChen 和 SiderLock，原有社区界面的署名见上文。具体规则见[扩展联机说明](docs/EXPANDED-COOP.md#来源)。

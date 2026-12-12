@@ -5,8 +5,10 @@ import { data } from '../data.js';
 import { assets } from '../assets.js';
 import { createFieldView } from '../render/app.js';
 import { createFallbackView } from '../ui/fallbackField.js';
+import { attackRangeGrid } from '../../../shared/loadoutRecord.js';
+import { Coverage } from '../ui/coverage.js';
 import { FacingWheel } from '../ui/facingWheel.js';
-import { prepTrainingState, rangeAt, trainingRange, legalTrainingTile } from './placement.js';
+import { prepTrainingState, rangeAt, trainingRecord, legalTrainingTile } from './placement.js';
 
 export function tileAtClient(view, entries, x, y) {
   for (const [key] of entries) {
@@ -28,6 +30,7 @@ export function TrainingBattlefield(props) {
   const host = useRef(null), viewRef = useRef(null), lastFeed = useRef(null);
   const [view, setView] = useState(null), [status, setStatus] = useState('loading');
   const [facing, setFacing] = useState(null);
+  const [previewDir, setPreviewDir] = useState(null);
   const key = `${props.doc.version}:${props.doc.cs}:${props.side}:${props.viewEpoch || 0}`;
   useEffect(() => {
     let alive = true, owned, timer;
@@ -44,7 +47,7 @@ export function TrainingBattlefield(props) {
     assets.seed(data.getRaw('assets')); if (data.getRaw('local')) assets.seedLocal(data.getRaw('local'));
     const options = { data: renderData, assets, signal: controller.signal, board: prefs.board,
       settings: { quality: prefs.quality, officialFx: prefs.fx, damageNumbers: true, officialBattleHud: true },
-      playbackTime: () => live.current.editable ? performance.now() / 1000 : live.current.packet?.snap?.t ?? 0,
+      playbackTime: () => live.current.preparing ? performance.now() / 1000 : live.current.packet?.snap?.t ?? 0,
       padding: { top: 20, bottom: 12, left: 16, right: 16 }, hud: () => ({ top: 10, bottom: 10 }) };
     (async () => {
       try {
@@ -80,20 +83,20 @@ export function TrainingBattlefield(props) {
     const p = live.current;
     const stage = p.doc.mode === 'unit' ? p.options.trainingStage : p.raw.stages[p.doc.environment.stageId];
     view.setStage(stage);
-    if (p.editable) {
+    if (p.preparing) {
       view.setCamera(p.doc.environment.kind === 'normal' ? 'prep' : 'bossPrep', { side: p.field ? 'R' : 'L', instant: true,
         ...(p.doc.mode === 'unit' ? { rect: { r0: 8, r1: 12, c0: 2, c1: 10 } } : {}) });
       const state = prepTrainingState({ ...p.doc, _compiled: p.compiled }, p.side, p.field, p.raw);
       if (facing?.newUnit) state.board.push({ ...facing.unit, uid: facing.uid, id: facing.unit.chessId || facing.unit.tokenId,
         row: facing.row, col: facing.col, items: (facing.unit.items || []).map(id => ({ id })) });
-      view.setPrep(state, { editable: true, canPlace: (uid, target) => {
+      view.setPrep(state, { editable: p.editable, canPlace: (uid, target) => {
         const units = p.doc.plans[p.side][p.field].units, u = units.find(u => u.uid === uid);
         const occupied = units.some(u => u.uid !== uid && u.row === target.row && u.col === target.col);
-        return target.area === 'board' && !occupied && legalTrainingTile(p.raw.chess[u?.chessId] || p.raw.tokens[u?.tokenId], new Map(p.mapEntries).get(`${target.row},${target.col}`));
+        return target.area === 'board' && !occupied && legalTrainingTile(trainingRecord(p.raw, u), new Map(p.mapEntries).get(`${target.row},${target.col}`));
       } });
       lastFeed.current = null;
     }
-  }, [view, props.doc, props.field, props.editable, props.compiled, facing]);
+  }, [view, props.doc, props.field, props.preparing, props.editable, props.compiled, facing]);
 
   useEffect(() => {
     if (!view || props.editable || !props.packet) return;
@@ -123,7 +126,7 @@ export function TrainingBattlefield(props) {
     const p = live.current;
     view.highlightTiles(p.editable && p.armed ? p.legalEntries.map(([key]) => key.split(',').map(Number)) : [], { group: 'legal', color: 0x4ed8af, fill: .18 });
     const unit = p.doc.plans[p.side][p.field]?.units.find(u => u.uid === p.selected);
-    const range = p.editable && unit ? rangeAt(p.raw.chess[unit.chessId], unit) : p.packet?.stats.find(u => u.uid === p.selected)?.range || [];
+    const range = p.preparing && unit ? rangeAt(p.raw.chess[unit.chessId], unit, p.raw.backups) : p.packet?.stats.find(u => u.uid === p.selected)?.range || [];
     view.highlightTiles(range, 'range');
   }, [view, props.selected, props.doc, props.armed, props.packet, props.field, facing]);
   const onDrop = e => {
@@ -136,16 +139,20 @@ export function TrainingBattlefield(props) {
     if (tile) props.onLibraryDrop?.(payload, tile, view, setFacing);
   };
   const chosen = facing && props.doc.plans[props.side][props.field]?.units.find(u => u.uid === facing.uid);
-  const facedRecord = props.raw.chess[chosen?.chessId || facing?.unit?.chessId];
+  const facedRecord = trainingRecord(props.raw, chosen || facing?.unit);
   return html`<section class="tf-field" data-side=${props.side} aria-label=${t('方案 {side} 的战场', { side: props.side })}>
     <span class="tf-field-label">${props.side}${props.dual ? ` · ${t('方案 {side}', { side: props.side })}` : ''}</span>
     <div class="tf-canvas" ref=${host} data-testid="training-canvas" data-ready=${!!view} data-render=${status}
       onDragOver=${e => { if (props.editable) e.preventDefault(); }} onDrop=${onDrop}></div>
     ${status === 'loading' ? html`<div class="tf-field-loading" role="status">${t('正在载入游戏画面…')}</div>` : null}
     ${status === 'fallback' ? html`<span class="tf-render-note">${t('已使用简化战场，仍可部署与演练')}</span>` : null}
-    ${facing && view ? html`<${FacingWheel} view=${view} row=${facing.row} col=${facing.col} grid=${trainingRange(facedRecord, chosen || facing.unit)}
-      name=${data.localeName(facedRecord?.name || '')} onPreview=${dir => { if (dir && facing.uid) view.setPieceDir?.(facing.uid, dir); }}
-      onCommit=${dir => { props.onFacing?.({ ...facing, dir }); setFacing(null); }}
-      onCancel=${() => { props.onFacingCancel?.(facing); setFacing(null); }} />` : null}
+    ${props.heat && props.heat !== 'off' && view && html`<${Coverage} view=${view} mode=${props.heat}
+      units=${props.doc.plans[props.side][props.field]?.units || []}
+      preview=${facing && { ...facing.unit, row: facing.row, col: facing.col, uid: facing.uid, dir: previewDir || facing.unit.dir }}
+      lookup=${u => trainingRecord(props.raw, u)} />`}
+    ${facing && view ? html`<${FacingWheel} view=${view} row=${facing.row} col=${facing.col} grid=${attackRangeGrid(facedRecord) || []}
+      name=${data.localeName(facedRecord?.name || '')} onPreview=${dir => { setPreviewDir(dir); if (dir && facing.uid) view.setPieceDir?.(facing.uid, dir); }}
+      onCommit=${dir => { props.onFacing?.({ ...facing, dir }); setPreviewDir(null); setFacing(null); }}
+      onCancel=${() => { props.onFacingCancel?.(facing); setPreviewDir(null); setFacing(null); }} />` : null}
   </section>`;
 }

@@ -3,6 +3,8 @@ import { officialModeId, versionById } from '../versions.js';
 
 export const SCENARIO_VERSION = 1;
 export const SCENARIO_BYTES = 512 * 1024;
+// Structural bound for the largest official form (elite Ironhide). The builder checks each form and mode.
+export const SCENARIO_EQUIP_LIMIT = 6;
 export const LAST_SCENARIO = 'sp.studio.console.v1';
 export const SPEEDS = Object.freeze([0.25, 0.5, 1, 2, 4, 8]);
 export const cloneScenario = value => JSON.parse(JSON.stringify(value));
@@ -126,7 +128,7 @@ function benchUnit(u, uids) {
   oneOf(u.kind, ['chess'], 'unit.kind');
   oneOf(u.dir, ['UP', 'RIGHT', 'DOWN', 'LEFT'], 'unit.dir');
   identifier(u.chessId, 'unit.chessId');
-  array(u.items, 2, 'unit.items').forEach((id) => identifier(id, 'unit.items'));
+  array(u.items, SCENARIO_EQUIP_LIMIT, 'unit.items').forEach((id) => identifier(id, 'unit.items'));
   if (u.skillIndex !== undefined) number(u.skillIndex, 0, 9, 'unit.skillIndex', true);
   if (u.moduleId !== undefined) identifier(u.moduleId, 'unit.moduleId');
   if (u.potential !== undefined) number(u.potential, 1, 6, 'unit.potential', true);
@@ -197,7 +199,7 @@ export function validateShape(s) {
       } else {
         identifier(u.chessId, 'unit.chessId');
         if ('tokenId' in u || 'ownerUid' in u) fail('unit', 'unsupported');
-        array(u.items, 2, 'unit.items').forEach(id => identifier(id, 'unit.items'));
+        array(u.items, SCENARIO_EQUIP_LIMIT, 'unit.items').forEach(id => identifier(id, 'unit.items'));
         if (u.skillIndex !== undefined) number(u.skillIndex, 0, 9, 'unit.skillIndex', true);
         if (u.moduleId !== undefined) identifier(u.moduleId, 'unit.moduleId');
         if (u.potential !== undefined) number(u.potential, 1, 6, 'unit.potential', true);

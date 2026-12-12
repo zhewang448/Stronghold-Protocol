@@ -107,7 +107,14 @@ test('the result flow marks a 测试 match on both pages and counts it toward no
   const src = readFileSync(new URL('../../public/js/screens/settle.js', import.meta.url), 'utf8');
   assert.match(src, /<\$\{SettleTestMark\} res=\$\{res\} \/><\/div>/, 'the personal report');
   assert.match(src, /steam__tags[^\n]*<\$\{SettleTestMark\} res=\$\{res\} \/>/, 'the alliance page');
-  assert.match(src, /counted: !isTest && !isModdedRoom/);
+  const me = { playerId: 'me', seat: 0, reward: 425, roundsPassed: 14, trophies: 5 };
+  assert.equal(S.settlementCredit({}, {}, me), true, 'the same official seat is eligible outside a test room');
+  for (const [res, pub] of [[{ test: true }, {}], [{}, { test: true }]]) {
+    const counted = S.settlementCredit(res, pub, me);
+    const p = S.levelProgress([], { gain: me.reward, rounds: me.roundsPassed, trophies: me.trophies,
+      at: at(16, 20), counted, rewards: REWARDS });
+    assert.deepEqual([p.counted, p.gain, p.after, p.bonus, p.daily.today, p.trophies], [false, 0, 0, 0, 0, 0]);
+  }
 });
 
 test('levelProgress without the data\'s rewards: the rewards only, no daily goal', () => {

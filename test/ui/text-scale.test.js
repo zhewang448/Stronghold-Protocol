@@ -141,17 +141,30 @@ describe('文字大小: the setting', () => {
 
   test('the store applies the step on every change, and at boot before the first render', async () => {
     const { settingsStore, updateSettings } = await import('../../public/js/ui/settings.js');
-    const el = { dataset: {} };
+    const { fitStore, updateFit } = await import('../../public/js/ui/screenFit.js');
+    const savedUi = fitStore.get().ui;
+    const savedText = settingsStore.get().textSize;
+    const styles = new Map();
+    const el = { dataset: {}, style: {
+      setProperty: (name, value) => styles.set(name, value),
+      removeProperty: (name) => styles.delete(name),
+    } };
     const prev = globalThis.document;
     globalThis.document = { documentElement: el };
     try {
+      updateSettings({ textSize: 'sm' });
+      updateFit({ ui: 85 });
+      assert.equal(styles.get('--sp-ui'), '0.85');
       updateSettings({ textSize: 'lg' });
+      assert.equal(styles.has('--sp-ui'), false, 'larger text suspends the stored UI shrink');
       assert.equal(el.dataset.text, 'lg', 'picking a step re-renders the text immediately');
       assert.equal(settingsStore.get().textSize, 'lg', 'and it is saved with the settings (sp.pref.settings)');
       updateSettings({ textSize: 'sm' });
       assert.equal(el.dataset.text, 'sm');
+      assert.equal(styles.get('--sp-ui'), '0.85', 'returning to small text restores the previous scale');
     } finally {
-      updateSettings({ textSize: DEFAULT_SETTINGS.textSize });
+      updateFit({ ui: savedUi });
+      updateSettings({ textSize: savedText });
       if (prev === undefined) delete globalThis.document; else globalThis.document = prev;
     }
   });

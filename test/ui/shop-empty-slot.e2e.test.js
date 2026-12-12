@@ -32,6 +32,252 @@ describe('the empty slot of the shop bar', { skip: !ENABLED && 'set SP_E2E=1 (an
     await srv?.close();
   });
 
+  async function checkStarClearance(page) {
+    const cards = await page.$$eval('.scard-tools:has(.scard__mergetag)', nodes => nodes.map(node => {
+      const star = node.querySelector('.wish-star').getBoundingClientRect();
+      return [...node.querySelectorAll('.scard__mergetag, .scard__pips, .scard__skill')].filter(el => {
+        const r = el.getBoundingClientRect();
+        return r.left < star.right && star.left < r.right && r.top < star.bottom && star.top < r.bottom;
+      }).map(el => el.className);
+    }));
+    assert.ok(cards.length, 'fixture includes a promotable card');
+    assert.deepEqual(cards.flat(), [], 'shop stars leave promotion, copy and skill marks clear');
+  }
+
+  test('wishlist star stays attached during hover, pointer handoff and buy confirmation', async () => {
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    const group = '.scard-tools:has(.scard:not(.is-disabled))';
+    const read = () => page.$eval(group, async el => {
+      const card = el.querySelector('.scard'), star = el.querySelector('.wish-star');
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await Promise.all([el, card].flatMap(node => node.getAnimations())
+        .filter(a => a.transitionProperty === 'transform').map(a => a.finished));
+      const c = card.getBoundingClientRect(), s = star.getBoundingClientRect();
+      return { top: c.top, height: c.height, offset: (s.top - c.top) / c.height, right: c.right - s.right };
+    });
+    try {
+      await page.setViewport({ width: 1440, height: 900 });
+      for (const version of ['act2autochess', 'regulation']) {
+        await page.mouse.move(30, 200);
+        await page.goto(`${base}/dev/game-mock.html?shot=1&phase=PREP&render=fallback&version=${version}`, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector(group, { visible: true });
+        await page.waitForFunction(() => !document.querySelector('.shopbar').getAnimations().some(a => a.playState === 'running'));
+        const baseBox = await read();
+        await page.hover(group + ' .scard');
+        const hover = await read();
+        assert.ok(hover.top < baseBox.top - 1, 'the card lifts');
+        await page.hover(group + ' .wish-star');
+        const onStar = await read();
+        assert.ok(Math.abs(hover.top - onStar.top) < .5, 'the card stays lifted over its star');
+        await page.click(group + ' .scard');
+        await page.waitForSelector('.scard.is-armed');
+        const armed = await read();
+        assert.ok(armed.height > baseBox.height);
+        for (const box of [hover, onStar, armed]) {
+          assert.ok(Math.abs(box.offset - baseBox.offset) < .005 && Math.abs(box.right) < .5, version);
+        }
+      }
+    } finally { await context.close(); }
+  });
+
+  test('phone wishlist stars scale with full shop cards and leave purchases and tools tappable', async () => {
+    const context = await browser.createBrowserContext();
+    try {
+      for (const version of ['act2autochess', 'regulation']) {
+        // The fixtures share a match ID. Use separate tabs so the second star starts unselected too.
+        const page = await context.newPage();
+        await page.setViewport({ width: 640, height: 360, isMobile: true, hasTouch: true });
+        await page.goto(`${base}/dev/game-mock.html?shot=1&phase=PREP&render=fallback&version=${version}`, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('.scard-tools .wish-star');
+        await page.evaluate(() => globalThis.__MOCK__.mutate(({ priv: { shop } }) => {
+          const ops = shop.slots.filter(s => s?.kind === 'chess' && !s.sold);
+          shop.slots = [...Array.from({ length: 5 }, (_, i) => ops[i % ops.length]), shop.slots.find(s => s?.kind === 'item')];
+        }));
+        await page.waitForFunction(() => document.querySelectorAll('.wish-star--shop').length === 6
+          && !document.querySelector('.shopbar').getAnimations().some(a => a.playState === 'running'));
+        for (const ui of [100, 75]) {
+          await page.evaluate(async ui => (await import('/js/ui/screenFit.js')).updateFit({ ui }), ui);
+          const hit = await page.evaluate(async () => {
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const at = (x, y) => document.elementFromPoint(x, y)?.closest('button');
+            const stars = [...document.querySelectorAll('.wish-star--shop')];
+            for (const star of stars) {
+              const card = star.parentElement.querySelector('.scard');
+              const c = card.getBoundingClientRect(), s = star.getBoundingClientRect();
+              if (Math.abs(s.width / c.width - .245) > .01) return 'star size';
+              if (at(c.x + c.width / 2, c.y + c.height / 2) !== card) return 'card centre';
+              if (at(s.x + s.width / 2, s.y + s.height / 2) !== star) return 'star centre';
+            }
+            for (const tool of document.querySelectorAll('.shopbar__tools .toolbtn')) {
+              const t = tool.getBoundingClientRect();
+              if (at(t.x + t.width / 2, t.bottom - 1) !== tool) return tool.className;
+            }
+            // The first slot has empty space above it, so its entire 44px touch target is available.
+            const s = stars[0].getBoundingClientRect();
+            return at(s.right - 42, s.bottom - 38) === stars[0] ? 'ok' : 'touch area';
+          });
+          assert.equal(hit, 'ok', `${version} at ${ui}%: ${hit}`);
+        }
+        await page.tap('.wish-star--shop');
+        await page.waitForSelector('.wish-star--shop[aria-pressed="true"]');
+        assert.equal(await page.$('.scard.is-armed, .dpanel'), null);
+        await page.tap('.scard-tools .scard:not(.is-disabled)');
+        await page.waitForSelector('.scard.is-armed');
+        await page.close();
+      }
+    } finally { await context.close(); }
+  });
+
+  test('wishlist survives folding, tracks detail edits, and guards both keyboard and pointer refreshes', async () => {
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    try {
+      await page.setViewport({ width: 1440, height: 900 });
+      await page.goto(`${base}/dev/game-mock.html?shot=1&phase=PREP&render=fallback`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.shopbar__cards .scard');
+      await page.evaluate(async () => {
+        const { settingsStore } = await import('/js/ui/settings.js');
+        settingsStore.set({ coverageMap: true });
+        globalThis.__MOCK__.mutate(({ priv }) => {
+          const id = priv.shop.slots.find(s => s?.kind === 'chess' && !s.sold).id;
+          priv.shop.chessStock = { [id]: 4 };
+        });
+      });
+      await page.waitForSelector('.pool-overview__entry[data-positioned]');
+      await page.select('[data-testid="coverage-mode"]', 'all');
+      await page.waitForFunction(() => document.querySelectorAll('.tac-coverage polygon').length === 36);
+      await page.click('.pool-overview__entry');
+      await page.waitForSelector('.pool-overview__card');
+      await page.click('.pool-overview__card');
+      await page.click('[data-testid="wish-toggle"]');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.pool-overview__veil', { hidden: true });
+      await page.waitForSelector('[data-wish]');
+      await page.click('.funds__collapse');
+      await page.waitForSelector('.shopbar-tab__btn');
+      await page.click('.shopbar-tab__btn');
+      await page.waitForSelector('[data-wish]');
+      await page.click('[data-wish]', { button: 'right' });
+      const toggle = '[data-testid="detail-wish"]';
+      await page.waitForSelector(toggle);
+      assert.equal(await page.$eval(toggle, e => e.getAttribute('aria-pressed')), 'true');
+      await page.click(toggle);
+      await page.waitForSelector('[data-wish]', { hidden: true });
+      await page.click(toggle);
+      await page.click('.dpanel__close');
+      await page.waitForSelector('.dpanel__close', { hidden: true });
+      await page.evaluate(async () => (await import('/js/ui/settings.js')).settingsStore.set({ wishShopStars: false }));
+      await page.waitForSelector('.wish-star--shop', { hidden: true });
+      await page.click('.pool-overview__entry');
+      await page.waitForSelector('.pool-overview__cell .wish-star[aria-pressed="true"]');
+      assert.equal(await page.$eval('.pool-overview__options [data-client-preference="settings.wishShopStars"] input', e => e.checked), false);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.pool-overview__veil', { hidden: true });
+      for (const method of ['keyboard', 'button']) {
+        if (method === 'keyboard') await page.keyboard.press('r');
+        else await page.click('.toolbtn--amber');
+        await page.waitForFunction(() => document.body.innerText.includes('仍要刷新吗'));
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !document.body.innerText.includes('仍要刷新吗'));
+        assert.ok(await page.$('[data-wish]'));
+      }
+      await page.evaluate(async () => (await import('/js/ui/settings.js')).settingsStore.set({ wishShopStars: true }));
+      await page.waitForSelector('.wish-star--shop[aria-pressed="true"]');
+      await page.evaluate(async () => (await import('/js/ui/settings.js')).settingsStore.set({ shopWishlist: false }));
+      await page.waitForSelector('[data-wish]', { hidden: true });
+    } finally { await context.close(); }
+  });
+
+  test('shop and pool stars share one list, respect policy and only announce arriving cards', async () => {
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    const entry = '.pool-overview__entry[data-positioned]';
+    const options = '.pool-overview__options';
+    const selector = name => options + ' [data-client-preference="settings.' + name + '"] input';
+    const poolStar = '.pool-overview__cell .wish-star';
+    const closePool = async () => {
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.pool-overview__veil', { hidden: true });
+    };
+    try {
+      await page.setViewport({ width: 1440, height: 900 });
+      await page.goto(`${base}/dev/game-mock.html?shot=1&phase=PREP&render=fallback`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.shopbar__cards .scard');
+      const { index, funds } = await page.evaluate(() => {
+        const mock = globalThis.__MOCK__;
+        const { shop, funds } = mock.S().priv;
+        const index = shop.slots.findIndex(s => s?.kind === 'chess' && !s.sold);
+        mock.mutate(({ priv }) => {
+          priv.shop.chessStock = { [shop.slots[index].id]: 4 };
+          priv.shop.itemStock = { [shop.slots.find(s => s?.kind === 'item').id]: 1 };
+        });
+        return { index, funds };
+      });
+      const card = '[data-shop-slot="' + index + '"]';
+      const star = '.scard-tools:has(' + card + ') .wish-star';
+      await page.hover(card);
+      await page.click(star);
+      await page.waitForSelector(card + '[data-wish]');
+      assert.equal(await page.$eval(card, e => e.dataset.wish), '★');
+      assert.equal(await page.$eval(star, e => e.textContent), '★');
+      assert.equal(await page.$('.dpanel, .scard.is-armed'), null);
+      assert.equal(await page.evaluate(() => globalThis.__MOCK__.S().priv.funds), funds);
+      await checkStarClearance(page);
+      assert.equal(await page.$eval(entry, el => el.ariaLabel), '卡池与心愿单');
+      await page.click(entry);
+      await page.waitForSelector(poolStar + '[aria-pressed="true"]');
+      await page.click(poolStar);
+      await page.waitForSelector(card + '[data-wish]', { hidden: true });
+      await page.click(poolStar);
+      assert.equal(await page.$('.pool-overview__detail'), null);
+      await page.click('.pool-overview__filters button:nth-child(2)');
+      await page.waitForSelector(poolStar + '[data-wish-id^="item/"]');
+      await page.click(poolStar);
+      await page.click('.pool-overview__wishes');
+      await page.waitForFunction(sel => document.querySelectorAll(sel).length === 2, {}, poolStar);
+      assert.equal(await page.$$eval(poolStar, stars => stars.every(el => el.ariaPressed === 'true')), true);
+      for (const key of ['wishGuard', 'wishToast', 'wishShopStars']) assert.equal(await page.$eval(selector(key), e => e.checked), true);
+      await page.click(selector('wishShopStars'));
+      await page.waitForSelector('.wish-star--shop', { hidden: true });
+      assert.equal(await page.$$eval(poolStar, stars => stars.length), 2, 'pool stars remain usable');
+      assert.ok(await page.$(card + '[data-wish]'), 'matching card stays highlighted');
+      assert.equal(await page.evaluate(async () => (await import('/js/ui/settings.js')).settingsStore.get().wishShopStars), false);
+      await page.click(selector('wishGuard'));
+      const lock = locked => page.evaluate(async locked => {
+        const { setClientPreferencePolicy } = await import('/js/clientPreferences.js');
+        setClientPreferencePolicy({ userControls: { 'settings.wishGuard': !locked, 'settings.wishShopStars': !locked } });
+      }, locked);
+      await lock(true);
+      await page.waitForSelector(selector('wishGuard') + ':disabled:checked');
+      await page.waitForSelector(selector('wishShopStars') + ':disabled:checked');
+      await page.waitForSelector('.wish-star--shop[aria-pressed="true"]');
+      await lock(false);
+      await page.waitForSelector(selector('wishGuard') + ':enabled:not(:checked)');
+      await page.waitForSelector(selector('wishShopStars') + ':enabled:not(:checked)');
+      await page.waitForSelector('.wish-star--shop', { hidden: true });
+      await closePool();
+      const nextRow = () => page.evaluate(() => globalThis.__MOCK__.mutate(({ priv }) => {
+        priv.shop.refreshSeq = (priv.shop.refreshSeq || 0) + 1;
+      }));
+      assert.doesNotMatch(await page.$eval('body', e => e.innerText), /心愿单命中 ·/);
+      await nextRow();
+      await page.waitForFunction(() => document.querySelector('.toast-host')?.textContent.includes('心愿单命中 ·'));
+      assert.match(await page.$eval('.toast-host', e => e.textContent), /距精锐还差/);
+      await page.click(entry);
+      await page.waitForSelector(selector('wishToast'));
+      await page.click(selector('wishToast'));
+      await closePool();
+      await page.waitForSelector('.toast--success', { hidden: true });
+      await nextRow();
+      await sleep(250);
+      assert.equal(await page.$('.toast--success'), null);
+      await page.evaluate(async () => (await import('/js/ui/settings.js')).settingsStore.set({ shopWishlist: false }));
+      await page.waitForSelector('.wish-star', { hidden: true });
+      assert.equal(await page.$eval(entry, el => el.ariaLabel), '卡池总览');
+    } finally { await context.close(); }
+  });
+
   test('pool overview resolves a DIY pick and retains the selected tier on a search miss', async () => {
     const page = await browser.newPage();
     try {
@@ -213,6 +459,7 @@ describe('the empty slot of the shop bar', { skip: !ENABLED && 'set SP_E2E=1 (an
       await showStock(false);
       await page.waitForFunction(() => document.querySelectorAll('.shopbar__cards .scard').length === 3 && !document.querySelector('.scard__stock'));
       const baseline = await sizes();
+      await checkStarClearance(page);
       // Upstream renders three 1.55rem-wide cards at about 71 CSS px after fitting at this viewport.
       assert.ok(baseline.card[0] >= 68 && baseline.card[0] <= 74, `card width: ${baseline.card[0]}`);
       await showStock(true);

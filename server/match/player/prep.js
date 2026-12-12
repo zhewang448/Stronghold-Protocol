@@ -36,8 +36,7 @@ export class PlayerPrep {
       // acquireItem records the debt on the receiver's group stock.
       if (handFull) return fail(ERR.HAND_FULL);
     } else if (slot.kind === 'chess') {
-      const rec = this.gd.chess(slot.id);
-      if (!rec || (rec.isDiy && !rec.diyFor) || this.m.chessExcluded(rec)) return fail(ERR.BAD_TARGET);
+      if (!this.acquirableChess(slot.id)) return fail(ERR.BAD_TARGET);
       // Owner decision 2026-10-11 (#498): already displayed operator rewards survive stock exhaustion.
       // acquireChess records the deficit. Displayed item rewards do the same (acquireItem displayed).
       if (handFull) return fail(ERR.HAND_FULL);
@@ -48,18 +47,26 @@ export class PlayerPrep {
     // A pick-one offer closes immediately (every existing caller). `picks` > 1 (规程 促销券 golden: 2 of 6) stays
     // until that many slots are taken. Absent `picks` keeps today's shift-before-acquire order.
     const multi = Number.isInteger(offer.picks) && offer.picks > 1;
+    const taken = offer.taken;
     if (multi) {
       offer.taken = (offer.taken || 0) + 1;
       if (offer.taken >= offer.picks || offer.slots.every((s) => s.sold)) this.offers.shift();
     } else {
       this.offers.shift();
     }
-    if (price > 0) this.spend(price);
+    const gained = this._gainDisplayed(slot, price, 'reward');
+    if (!gained) {
+      if (this.offers[0] !== offer) this.offers.unshift(offer);
+      if (multi) {
+        if (taken === undefined) delete offer.taken;
+        else offer.taken = taken;
+      }
+      return fail(ERR.BAD_TARGET);
+    }
     if (slot.kind === 'item') {
-      const gained = this.acquireItem(slot.id, { source: 'reward', displayed: true });
       // #677: maintainer decision 2026-10-17 (official play memory): one Cathy cell per player/match.
       // [ASSUMED] Only a successful pick from this source counts; Quintus's grant is independent.
-      if (gained && offer.source === 'band:band_cathy' && isMutationCell(slot.id, this.gd.raw)) {
+      if (offer.source === 'band:band_cathy' && isMutationCell(slot.id, this.gd.raw)) {
         this.counters['band:cathy:cellTaken'] = 1;
         // [ASSUMED] Remove the cell from queued Cathy offers too, retaining their other choices without rerolling.
         for (const pending of this.offers) if (pending.source === 'band:band_cathy') {
@@ -67,7 +74,7 @@ export class PlayerPrep {
         }
         this.offers = this.offers.filter((pending) => pending.slots.length);
       }
-    } else this.acquireChess(slot.id, { source: 'reward' });
+    }
     this._afterSpend(price, 'reward');
     this.recompute();
     return OK;

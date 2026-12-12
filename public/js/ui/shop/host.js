@@ -365,6 +365,7 @@ export function viewPaintKey(view) {
     view.armedSlotId, view.armedAt,
     JSON.stringify(view.cardFlags || null),
     JSON.stringify(view.cardMarks || null),
+    JSON.stringify(view.wishStars || null),
     JSON.stringify(view.controls || null),
     JSON.stringify(view.reward || null),
     // The folded shop's copy of the pill is painted from this flag (`state_able/btn_reward`), so a
@@ -422,13 +423,16 @@ export function cardAriaLabel(card, model, marks) {
  * brings it back) would otherwise be last and Tab would walk 1, 2, 0. Controls are created first;
  * this only moves card nodes after one another, so they stay behind the controls.
  * @param {Map<number, HTMLElement>} cardEls
+ * @param {Map<number, HTMLElement>} [stars]
  */
-export function orderCardHotspots(cardEls) {
+export function orderCardHotspots(cardEls, stars) {
   const ordered = [...cardEls.entries()].sort((a, b) => a[0] - b[0]);
-  for (let i = 1; i < ordered.length; i += 1) {
-    const prev = ordered[i - 1][1];
-    const el = ordered[i][1];
-    if (prev.nextElementSibling !== el) prev.after(el);
+  let prev = null;
+  for (const [index, el] of ordered) {
+    if (prev && prev.nextElementSibling !== el) prev.after(el);
+    const star = stars?.get(index);
+    if (star && el.nextElementSibling !== star) el.after(star);
+    prev = star || el;
   }
 }
 
@@ -487,7 +491,7 @@ export function controlHotspotVisible(spec, view, hasBox) {
  *     hotspot and becomes its tooltip. Absent → no control gating (the dev page and old callers).
  *   `options`: `{ themeBase?, fonts?, fontTimeoutMs?, spineMode?, dpr?, particles?, still?, cardTime?,
  *     particleTime?, arrowAt?, status?, cardParticles? }`
- *   `callbacks`: `{ onCard?, onCardDetail?, onOpen?, onClose?, onRefresh?, onFreeze?, onLevelUp?, onReward?, onRefuse?, onFail? }`
+ *   `callbacks`: `{ onCard?, onCardDetail?, onWish?, onOpen?, onClose?, onRefresh?, onFreeze?, onLevelUp?, onReward?, onRefuse?, onFail? }`
  *     `onCardDetail(index)` is the card hotspot's contextmenu (the caller opens the detail without arming);
  *     `onFail(err)` is the host's own fatal path (WebGL context lost / a render throw in the frame loop).
  *     The caller owns the fallback: `update()` rethrows a render failure so its try/catch can run once.
@@ -713,6 +717,7 @@ export async function createShopHost(opts = {}) {
    * `barRef.current.contains(card)`. N is the 0-based display index; the model slotId is N + 1.
    */
   const cardEls = new Map();
+  const wishEls = new Map();
   const gameShop = container.classList.contains('shop-webgl--game');
   const baseDpr = options.dpr != null ? Number(options.dpr) : Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
   let fitKey = '';
@@ -744,6 +749,40 @@ export async function createShopHost(opts = {}) {
     }
     // CSS transforms change the hitboxes without changing ResizeObserver's layout size.
     hud.dispatchEvent(new Event('shop-layout'));
+  }
+
+  // A sibling, never a nested button: the star must not arm a buy or become a W target.
+  function syncWish(index, el, box) {
+    const star = view.wishStars?.[index];
+    if (star?.badge) el.dataset.wish = star.badge;
+    else delete el.dataset.wish;
+    let button = wishEls.get(index);
+    if (!star || star.hidden || !box) {
+      button?.remove();
+      wishEls.delete(index);
+      return;
+    }
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'wish-star wish-star--shop';
+      button.addEventListener('pointerenter', () => scene.slots.setHover(index));
+      button.addEventListener('pointerleave', () => scene.slots.setHover(-1));
+      button.addEventListener('click', () => callbacks.onWish?.(index, button.dataset.wishId));
+      wishEls.set(index, button);
+    }
+    if (button.dataset.wishId !== star.id || button.title !== star.label) {
+      button.dataset.wishId = star.id;
+      button.title = star.label;
+      button.setAttribute('aria-label', star.label);
+      button.setAttribute('aria-pressed', String(star.on));
+      button.textContent = star.on ? '★' : '☆';
+    }
+    const unit = scene.unitCss || 1;
+    // Keep the first card's star clear of the signal bar at the left edge.
+    button.style.left = `${(box.x + box.w) * unit}px`;
+    button.style.top = `${(box.y + box.h * .22) * unit}px`;
+    button.style.setProperty('--card-w', el.style.width);
   }
 
   function createCardEl(index) {
@@ -888,6 +927,8 @@ export async function createShopHost(opts = {}) {
       if (!card || card.isEmpty) {
         el.remove();
         cardEls.delete(index);
+        wishEls.get(index)?.remove();
+        wishEls.delete(index);
       }
     }
     for (let index = 0; index < roots.length; index += 1) {
@@ -898,11 +939,13 @@ export async function createShopHost(opts = {}) {
         el = createCardEl(index);
         cardEls.set(index, el);
       }
-      place(el, visibleBox(scene.frame.boxes.get(roots[index].path) || null));
+      const box = visibleBox(scene.frame.boxes.get(roots[index].path) || null);
+      place(el, box);
+      syncWish(index, el, box);
       syncCardMarks(el, filterMarks(marks[index]));
     }
     // A recreated slot is appended, so it would sit after higher indices (Tab order 1, 2, 0).
-    orderCardHotspots(cardEls);
+    orderCardHotspots(cardEls, wishEls);
   }
 
   /** The mark model the overlay draws: the caller's filtered one, or null when the dev page has none. */

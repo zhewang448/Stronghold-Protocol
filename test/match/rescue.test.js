@@ -23,13 +23,19 @@ function scenario(context, { enabled = true, independentPools = false, donorLp =
   return { harness, match, target, donor, piece };
 }
 
+function rescueRequest(match, target) {
+  const { matchId, rescue } = match.publicView();
+  assert.ok(rescue?.id, 'the client is given a rescue window id');
+  return { t: 'g.rescue', playerId: target.playerId, matchId, round: rescue.round, windowId: rescue.id };
+}
+
 test('rescue deducts exactly 10 LP once and preserves the target stock', (context) => {
   const { harness, match, target, donor, piece } = scenario(context, { independentPools: true });
   assert.ok(target.pendingRescue);
   assert.equal(target.privateView().pendingRescue, true);
   assert.ok(match.rescueWindow.eligible.includes(donor.playerId));
   const before = target.pool.left(piece.id);
-  const request = { t: 'g.rescue', playerId: target.playerId, matchId: match.publicView().matchId, round: match.round };
+  const request = rescueRequest(match, target);
   assert.deepEqual(match.handle(donor.playerId, request), { ok: true });
   assert.equal(donor.lp, 10);
   assert.equal(target.lp, 1);
@@ -46,12 +52,13 @@ test('rescue deducts exactly 10 LP once and preserves the target stock', (contex
 test('unrescued targets are eliminated at the deadline and default mode eliminates immediately', (context) => {
   const { harness, match, target } = scenario(context);
   assert.equal(target.pendingRescue, true);
+  const request = rescueRequest(match, target);
   harness.sched.advance(16000);
   assert.equal(target.pendingRescue, false);
   assert.equal(target.privateView().pendingRescue, undefined);
   assert.equal(target.alive, false);
   assert.equal(target.eliminatedRound, 1);
-  assert.equal(match.handle('p_1', { t: 'g.rescue', playerId: 'p_0', matchId: match.publicView().matchId, round: 1 }).error, 'WRONG_PHASE');
+  assert.equal(match.handle('p_1', request).error, 'WRONG_PHASE');
 });
 
 test('disabled rescue and donors below 11 LP preserve immediate elimination', (context) => {
@@ -65,12 +72,14 @@ test('disabled rescue and donors below 11 LP preserve immediate elimination', (c
 
 test('stale and ineligible rescue requests cannot spend health', (context) => {
   const { match, target, donor } = scenario(context, { donorLp: 10 });
-  const request = { t: 'g.rescue', playerId: target.playerId, matchId: match.publicView().matchId, round: match.round };
+  const request = rescueRequest(match, target);
   assert.ok(match.rescueWindow);
   assert.equal(match.handle(donor.playerId, request).error, 'BAD_TARGET');
   assert.equal(donor.lp, 10);
   assert.equal(match.handle('p_2', { ...request, matchId: 'stale' }).error, 'WRONG_PHASE');
   assert.equal(match.handle('p_2', { ...request, round: 2 }).error, 'WRONG_PHASE');
+  assert.equal(match.handle('p_2', { ...request, windowId: 'stale' }).error, 'WRONG_PHASE');
+  assert.equal(match.players.get('p_2').lp, 20);
   assert.equal(target.pendingRescue, true);
   assert.deepEqual(match.handle('p_2', request), { ok: true });
   assert.equal(match.players.get('p_2').lp, 10);
@@ -78,7 +87,7 @@ test('stale and ineligible rescue requests cannot spend health', (context) => {
 
 test('a rescued target cannot be rescued again in a later round', (context) => {
   const { harness, match, target, donor } = scenario(context);
-  const request = { t: 'g.rescue', playerId: target.playerId, matchId: match.publicView().matchId, round: match.round };
+  const request = rescueRequest(match, target);
   assert.deepEqual(match.handle(donor.playerId, request), { ok: true });
   assert.ok(harness.sched.runUntil(() => match.phase === PHASE.PREP && match.round === 2));
   for (const player of match.alivePlayers()) {
@@ -109,8 +118,7 @@ test('replay records a successful rescue and rewind removes the abandoned event'
   setReplayConfig({ enabled: true });
   context.after(() => setReplayConfig(previous));
   const { match, target, donor } = scenario(context);
-  assert.deepEqual(match.handle(donor.playerId, { t: 'g.rescue', playerId: target.playerId,
-    matchId: match.publicView().matchId, round: 1 }), { ok: true });
+  assert.deepEqual(match.handle(donor.playerId, rescueRequest(match, target)), { ok: true });
   assert.equal(match.replay.rescueEnabled, true);
   assert.deepEqual(match.replay.rounds.find(round => round.phase === 'SETTLE').rescues,
     [{ donorId: 'p_1', targetId: 'p_0', cost: 10 }]);

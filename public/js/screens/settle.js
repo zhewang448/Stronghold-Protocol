@@ -17,22 +17,23 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, DifficultyIcon, Spinner } from '../ui/components.js';
-import { OperatorImage, useGameData, Img, Sprite, PromotionIcon, PlayerAvatar, BondGlyph, BandIcon } from '../ui/gameComponents.js';
-import { normalizeResult, diyRecordFor, cardStandIn, standInForText } from '../ui/gameLogic.js';
+import { OperatorImage, useGameData, Img, Sprite, PromotionIcon, BondGlyph, BandIcon } from '../ui/gameComponents.js';
+import { diyRecordFor, cardStandIn, standInForText } from '../ui/gameLogic.js';
 import { data } from '../data.js';
 import { itemIconUrl, enemyIconUrl, titleIconUrl, chessPortraitUrl, chessAvatarUrl } from '../ui/assetUrls.js';
 import { store, useStore, emptyMatch } from '../store.js';
 import { audio } from '../audio.js';
 import { sentText } from '../ui/lang.js';
-import { reducedMotion } from '../ui/device.js';
-import { recordId, selfRowOf, loadStats, isModdedRecord, recordsOfSeason } from '../ui/stats.js';
-import { UnofficialMark, VersionTag, isModdedRoom } from '../ui/pluginTag.js';
+import { reducedMotion, useDocClass } from '../ui/device.js';
+import { recordId, selfRowOf, loadStats, countsTowardLevel, settlementCredit, recordsOfSeason } from '../ui/stats.js';
+import { UnofficialMark, VersionTag } from '../ui/pluginTag.js';
 import { shownVersion, seasonOf } from '../versions.js';
 import { ResultAvatar, ResultPortrait } from '../ui/resultAvatar.js';
 import { TestMark } from '../ui/testConsole.js';
 import { ladderName } from '../ui/hud.js';
-import { ResultView, resultBonds } from './result.js';
+import { ResultView, resultBonds, creditedResult } from './result.js';
 import { DIFFICULTY_NAMES, DIFFICULTY_COLORS } from '../../../shared/constants.js';
+import { actions } from '../ui/gameActions.js';
 import { t } from '../../../shared/i18n.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
@@ -110,6 +111,8 @@ export function dailyPointsFor(roundsPassed, table) {
   return int(row?.dailyPoint);
 }
 
+export { settlementCredit };
+
 /**
  * This match's level settlement from the local records (ui/stats.js, any order; the match's own record — `id` — and
  * anything after it left out). An official settled match earns its row's `reward` (server/match/results.js rewardFor);
@@ -132,7 +135,7 @@ export function levelProgress(records, { id = null, gain = 0, rounds = 0, trophi
   for (const rec of Array.isArray(records) ? records : []) {
     // a quit record had no settlement: nothing earned
     // (a 测试 match never counts: its record is not kept, and an old or imported one marked test is skipped too)
-    if (!rec || rec.id === id || !Number.isFinite(rec.t) || rec.t > now || rec.end === 'quit' || rec.test === true || isModdedRecord(rec)) continue;
+    if (!rec || rec.id === id || !Number.isFinite(rec.t) || rec.t > now || !countsTowardLevel(rec)) continue;
     const row = selfRowOf(rec);
     total += int(row?.reward);
     cups += int(row?.trophies);
@@ -210,7 +213,7 @@ function useCountUp(to, { ms = 700, delay = 0, from = 0, run = true } = {}) {
  * Fit the 1920×1080 stage (19.2rem × 10.8rem) into the screen: 1rem already fits it to the window (theme.css), but not
  * below the 40px floor (a phone held sideways) or inside the safe-area insets — there it is scaled down (--k on the root).
  */
-function useStageFit(ref) {
+function useStageFit(ref, page) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
@@ -222,9 +225,12 @@ function useStageFit(ref) {
     fit();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
     ro?.observe(el);
+    // The rem scale can settle a frame after a resize, without changing the viewport a second time.
+    const stage = el.querySelector('.settle__stage');
+    if (stage) ro?.observe(stage);
     addEventListener('resize', fit);
     return () => { ro?.disconnect(); removeEventListener('resize', fit); };
-  }, []);
+  }, [page]);
 }
 
 // ---- shared pieces ------------------------------------------------------------------------------------------------------
@@ -424,7 +430,7 @@ function LevelStrip({ prog, milestones }) {
         <span class="slv__gain"><${Sprite} k="settle/reward_normal_icon" class="slv__icon" />${t('获得卫戍认证 +{n}', { n: gain })}</span>
         ${d ? html`<span class=${cx('slv__gain', 'slv__gain--daily', prog.bonus && 'is-done')} title=${t('每日防卫目标：{today}/{need}', { today: d.today, need: d.need })}>
           <${Sprite} k="settle/reward_plus" class="slv__icon" />${t('每日防卫目标 +{n}', { n: prog.bonus })}<small class="num">${d.today}/${d.need}</small></span>` : null}`
-        : html`<span class="slv__gain slv__gain--off">${prog.test ? t('测试对局不计入等级') : t('非官方对局不计入等级')}</span>`}
+        : html`<span class="slv__gain slv__gain--off">${prog.test ? t('测试对局不计入等级') : prog.inherited ? t('接替 AI 不计入等级') : t('非官方对局不计入等级')}</span>`}
     </div>
   </div>`;
 }
@@ -448,6 +454,13 @@ function SettleTestMark({ res }) {
   return html`<span class="settle__test" data-testid="settle-test"><${TestMark} /> ${t('测试对局')}${Number.isInteger(res.testActions) ? html` · ${t('测试指令 {n} 次', { n: res.testActions })}` : null}</span>`;
 }
 
+// Entry animation must not steal keyboard focus from a page control, like button or chat.
+function focusOnEntry(ref, delay) {
+  return setTimeout(() => {
+    if (document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+  }, reducedMotion() ? 0 : delay);
+}
+
 function SelfPage({ r, res, raw, self, gd, prog, content, onNext, version = null }) {
   const cleared = rowCleared(raw, self, r.victory);
   const [leaving, setLeaving] = useState(false);
@@ -461,7 +474,7 @@ function SelfPage({ r, res, raw, self, gd, prog, content, onNext, version = null
   useEffect(() => {
     audio.sfx(cleared ? 'settlementSucceed' : 'settlementFail');
     const sign = medals.length ? setTimeout(() => audio.sfx('settlementBossSign'), 900) : null;
-    const focus = setTimeout(() => nextRef.current?.focus({ preventScroll: true }), 1800);
+    const focus = focusOnEntry(nextRef, 1800);
     return () => { clearTimeout(sign); clearTimeout(focus); };
   }, []);
   const next = () => {
@@ -478,7 +491,7 @@ function SelfPage({ r, res, raw, self, gd, prog, content, onNext, version = null
       <div class="sself__fx" aria-hidden="true"></div>
       <${Logo} />
       <div class="sself__band">${self.bandId ? html`<${BandIcon} bandId=${self.bandId} size="lg" />` : html`<${ResultAvatar} player=${self} self=${true} />`}<i aria-hidden="true"></i></div>
-      <div class="sself__mode"><${ModePill} r=${r} /><${UnofficialMark} room=${{ content, independentPools: res?.independentPools, allowDuplicateBands: res?.allowDuplicateBands, rescueEnabled: res?.rescueEnabled }} class="sself__modmark" /><${VersionTag} version=${version} class="sself__vertag" /><${SettleTestMark} res=${res} /></div>
+      <div class="sself__mode"><${ModePill} r=${r} /><${UnofficialMark} room=${{ content, manualPools: res?.manualPools, independentPools: res?.independentPools, allowDuplicateBands: res?.allowDuplicateBands, rescueEnabled: res?.rescueEnabled }} class="sself__modmark" /><${VersionTag} version=${version} class="sself__vertag" /><${SettleTestMark} res=${res} /></div>
       <${SettleTitle} class="sself__title">${cleared ? t('模拟完成') : t('模拟中断')}</${SettleTitle}>
       <div class="sself__rounds"><span>${t('通过回合')}</span><b class="num">${rounds}</b></div>
       ${medals.length ? html`<div class="sself__medals">${medals.map((m, i) => html`<${Medal} key=${m.kind} m=${m} i=${i} />`)}</div>` : null}
@@ -525,7 +538,40 @@ function titleView(p, gd) {
   };
 }
 
-function TeamCard({ p, i, gd, self, victory, raw }) {
+/** Keep translated text inside the available flex space. Measure unscaled boxes to avoid feedback on resize. */
+function TeamLabel({ as: Tag = 'span', children }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const box = ref.current, text = box.firstElementChild;
+    const fit = () => box.style.setProperty('--fit-label', String(Math.min(1, box.clientWidth / (text.offsetWidth + 3))));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    ro.observe(text);
+    return () => ro.disconnect();
+  }, [children]);
+  return html`<${Tag} class="steam__fit" ref=${ref}><span>${children}</span></${Tag}>`;
+}
+
+function LikeChip({ p, self, likes }) {
+  const [busy, setBusy] = useState(false);
+  if (p.isBot || p.left || !likes?.eligible?.includes(p.playerId) || (likes.eligible.length < 2 && !likes.totals[p.playerId])) return null;
+  const count = likes.totals[p.playerId] || 0;
+  const liked = likes.mine.includes(p.playerId);
+  const thumb = html`<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M2 10h4v11H2zm6 11V10l5-8 1.2.6c.9.5 1.3 1.5 1.1 2.5L14.6 9H20a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21z" /></svg>`;
+  if (self) return html`<span class="tchip team-like is-static" aria-live="polite">${thumb}${t('获赞')}<b class="num">${count}</b></span>`;
+  const like = async () => {
+    if (busy || liked) return;
+    setBusy(true);
+    try { await actions.likePlayer(likes.matchId, p.playerId); } finally { setBusy(false); }
+  };
+  return html`<button type="button" class=${cx('tchip team-like', liked && 'is-liked')} aria-pressed=${liked}
+    aria-label=${t('为{name}点赞', { name: p.name })} disabled=${busy || liked} onClick=${like}>
+    ${thumb}${liked ? t('已赞') : t('点赞')}${count ? html`<b class="num">${count}</b>` : null}
+  </button>`;
+}
+
+function TeamCard({ p, i, gd, self, victory, raw, likes }) {
   const ace = aceOf(p.lineup);
   const v = ace ? unitView(ace, gd) : null;
   const title = titleView(p, gd);
@@ -537,8 +583,8 @@ function TeamCard({ p, i, gd, self, victory, raw }) {
       <${ResultPortrait} player=${p} self=${self} fallbackSrc=${v?.art || v?.avatar} class="tcard__img" fallbackClass=${v?.art ? 'is-portrait' : 'is-avatar'} fallback=${html`<span class="tcard__glyph">${[...(p.name || '?')][0]}</span>`} />
       ${p.left ? html`<span class="tcard__cut">${t('连接中断')}</span>` : null}
       ${title ? html`<div class="tcard__title" title=${title.text}>
-        <${Img} src=${title.icon} class="tcard__ticon" fallback=${html`<${Icon} name="crown" class="tcard__ticon" />`} /><b>${title.name}</b></div>` : null}
-      <div class="tcard__rounds"><span>${t('通过回合')}</span><b class="num">${p.roundsPassed}</b></div>
+        <${Img} src=${title.icon} class="tcard__ticon" fallback=${html`<${Icon} name="crown" class="tcard__ticon" />`} /><${TeamLabel} as="b">${title.name}<//></div>` : null}
+      <div class="tcard__rounds"><${TeamLabel}>${t('通过回合')}<//><b class="num">${p.roundsPassed}</b></div>
     </div>
     <div class="tcard__plate">
       <${Sprite} k=${plateArt(p, self)} class="tcard__platebg" />
@@ -550,44 +596,54 @@ function TeamCard({ p, i, gd, self, victory, raw }) {
     </div>
     <div class="tcard__chips">
       <span class="tchip tchip--cup" title=${t('获得奖杯')}><${Sprite} k="settle/id_info_cup_icon" class="tchip__cup" fallback=${html`<${Icon} name="crown" />`} /><b class="num">+${p.trophies}</b></span>
+      <${LikeChip} p=${p} self=${self} likes=${likes} />
     </div>
   </article>`;
 }
 
-function TeamPage({ r, res, gd, myId, at: when, content, backLabel, onBack, onDetail, version = null }) {
+function TeamPage({ r, res, gd, myId, likes, at: when, content, backLabel, onBack, onDetail, version = null }) {
   const rounds = useCountUp(r.roundsPassed, { ms: 900, delay: 450 });
   const backRef = useRef(null);
   const rawOf = (pid) => (Array.isArray(res?.players) ? res.players.find((x) => x && x.playerId === pid) : null) || null;
   const self = r.players.find((p) => p.playerId === myId) || null;
+  const pages = Math.ceil(r.players.length / 4);
+  useDocClass('sp-settle-pages', pages > 1);
+  const [page, setPage] = useState(() => Math.max(0, Math.floor(r.players.indexOf(self) / 4)));
+  const cards = r.players.slice(page * 4, page * 4 + 4);
   const bg = self?.left ? 'quit' : r.victory ? 'success' : 'fail';
   useEffect(() => {
     audio.sfx('settlementTeam');
-    const id = setTimeout(() => backRef.current?.focus({ preventScroll: true }), 900);
+    const id = focusOnEntry(backRef, 900);
     return () => clearTimeout(id);
   }, []);
   return html`<section class=${cx('steam', r.victory ? 'is-win' : 'is-lose')} data-testid="settle-team">
     <div class="steam__bg" aria-hidden="true"><${Sprite} k=${`settle/settlemen_teamshow_${bg}`} /></div>
     <div class="settle__stage">
       <${Logo} />
-      <div class="steam__cards" style=${`--n:${r.players.length}`}>
-        ${r.players.length ? r.players.map((p, i) => html`<${TeamCard} key=${p.playerId} p=${p} i=${i} gd=${gd} self=${p.playerId === myId} victory=${r.victory} raw=${rawOf(p.playerId)} />`)
+      ${pages > 1 ? html`<nav class="steam__pages">
+        <button type="button" aria-label=${t('上一页')} disabled=${page === 0} onClick=${() => setPage(page - 1)}>❮</button>
+        <span aria-live="polite">${page + 1} / ${pages}</span>
+        <button type="button" aria-label=${t('下一页')} disabled=${page + 1 >= pages} onClick=${() => setPage(page + 1)}>❯</button>
+      </nav>` : null}
+      <div class="steam__cards" style=${`--n:${cards.length}`}>
+        ${cards.length ? cards.map((p, i) => html`<${TeamCard} key=${p.playerId} likes=${likes} p=${p} i=${i} gd=${gd} self=${p.playerId === myId} victory=${r.victory} raw=${rawOf(p.playerId)} />`)
           : html`<p class="steam__none">${t('暂无结算数据')}</p>`}
       </div>
       <div class="settle__barbg steam__barbg" aria-hidden="true"><${Sprite} k="settle/bottom_bg" /></div>
       <div class="steam__outcome">
-        <span class="steam__tags"><${ModePill} r=${r} /><${UnofficialMark} room=${{ content, independentPools: res?.independentPools, allowDuplicateBands: res?.allowDuplicateBands, rescueEnabled: res?.rescueEnabled }} /><${VersionTag} version=${version} /><${SettleTestMark} res=${res} /></span>
+        <${SettleTitle} as="span" class="steam__tags"><${ModePill} r=${r} /><${UnofficialMark} room=${{ content, manualPools: res?.manualPools, independentPools: res?.independentPools, allowDuplicateBands: res?.allowDuplicateBands, rescueEnabled: res?.rescueEnabled }} /><${VersionTag} version=${version} /><${SettleTestMark} res=${res} /></${SettleTitle}>
         <${SettleTitle} as="b" class="steam__title">${r.victory ? t('模拟完成') : t('模拟中断')}</${SettleTitle}>
       </div>
-      <div class="steam__rounds"><span>${t('同盟通过回合')}</span><b class="num">${rounds}</b></div>
+      <div class="steam__rounds"><${TeamLabel}>${t('同盟通过回合')}<//><b class="num">${rounds}</b></div>
       <div class="steam__when">
         <span class="steam__row"><${Sprite} k="settle/date_time_bg" class="steam__rowbg" /><${Sprite} k="settle/time_icon" class="steam__ico" />${fmtDuration(r.durationMs)}</span>
         <span class="steam__row"><${Sprite} k="settle/date_time_bg" class="steam__rowbg" /><${Sprite} k="settle/date_icon" class="steam__ico" />${fmtDate(when)}</span>
       </div>
       <button type="button" class="sbtn sbtn--ghost steam__detail" onClick=${onDetail}>
-        <${SettleButtonArt} ghost=${true} /><${Icon} name="chart" /><span>${t('数据详情')}</span></button>
+        <${SettleButtonArt} ghost=${true} /><${Icon} name="chart" /><${TeamLabel}>${t('数据详情')}<//></button>
       <button type="button" ref=${backRef} class="sbtn sbtn--primary settle__back" onClick=${onBack}>
         <${SettleButtonArt} />
-        <${Sprite} k="settle/btn_back_icon_01" class="sbtn__mark" fallback=${html`<${Icon} name="chevronLeft" />`} /><span>${backLabel}</span></button>
+        <${Sprite} k="settle/btn_back_icon_01" class="sbtn__mark" fallback=${html`<${Icon} name="chevronLeft" />`} /><${TeamLabel}>${backLabel}<//></button>
       <div class="ui-slot steam__slot" data-ui-slot="result.tab" aria-label=${t('界面插件')} dangerouslySetInnerHTML=${{ __html: '' }}></div>
     </div>
   </section>`;
@@ -600,9 +656,9 @@ function TeamPage({ r, res, gd, myId, at: when, content, backLabel, onBack, onDe
  * `content`: the room's content (room.state.content) — gameplay plugins mark the match unofficial (DESIGN §32.6).
  * @param {{ res: any, pub?: any, myId?: string|null, content?: any, backLabel: string, onBack: () => void }} props
  */
-export function SettleFlow({ res, pub = null, myId = null, content = null, backLabel, onBack, version = null }) {
+export function SettleFlow({ res, pub = null, likes = null, myId = null, content = null, backLabel, onBack, version = null }) {
   const gd = useGameData();
-  const r = normalizeResult(res, pub);
+  const r = creditedResult(res, pub, content);
   const self = r.players.find((p) => p.playerId === myId) || null;
   const rawSelf = self && Array.isArray(res?.players) ? res.players.find((x) => x && x.playerId === myId) || null : null;
   const [page, setPage] = useState(() => (!self ? 'team' : reducedMotion() ? 'self' : 'intro'));
@@ -615,18 +671,20 @@ export function SettleFlow({ res, pub = null, myId = null, content = null, backL
     return { records, id, at: own?.t || Date.now() };
   }, []);
   // a 测试 match earns nothing toward the level or the daily goal (its server reward is 0 and its record is not kept)
-  const isTest = res?.test === true;
+  const isTest = (res?.test ?? pub?.test) === true;
+  const counted = settlementCredit(res, pub, self, content);
+  const inherited = Number.isInteger(self?.aiTakeoverRound);
   const prog = useMemo(() => (self ? { ...levelProgress(ctx.records, {
     id: ctx.id, gain: self.reward, rounds: self.roundsPassed, trophies: self.trophies, at: ctx.at,
-    counted: !isTest && !isModdedRoom(content ? { content } : null) && res?.independentPools !== true && pub?.independentPools !== true && res?.rescueEnabled !== true && pub?.rescueEnabled !== true, rewards: gd.config?.rewards, season: seasonOf(version),
-  }), test: isTest } : null), [gd.config]);
+    counted, rewards: gd.config?.rewards, season: seasonOf(version),
+  }), test: isTest, inherited } : null), [gd.config, counted, isTest, inherited, version, self?.reward, self?.roundsPassed, self?.trophies]);
   const rootRef = useRef(null);
-  useStageFit(rootRef);
+  useStageFit(rootRef, page);
   const lose = self ? !rowCleared(rawSelf, self, r.victory) : !r.victory;
   return html`<div ref=${rootRef} class=${cx('screen', 'result', 'settle', `settle--${page}`)} data-testid="settle">
     ${page === 'intro' ? html`<${SettleIntro} players=${r.players} myId=${myId} lose=${lose} onDone=${() => setPage('self')} />` : null}
     ${page === 'self' ? html`<${SelfPage} r=${r} res=${res} raw=${rawSelf} self=${self} gd=${gd} prog=${prog} content=${content} version=${version} onNext=${() => setPage('team')} />` : null}
-    ${page === 'team' ? html`<${TeamPage} r=${r} res=${res} gd=${gd} myId=${myId} at=${ctx.at} content=${content} version=${version} backLabel=${backLabel} onBack=${onBack} onDetail=${() => setDetail(true)} />` : null}
+    ${page === 'team' ? html`<${TeamPage} likes=${likes} r=${r} res=${res} gd=${gd} myId=${myId} at=${ctx.at} content=${content} version=${version} backLabel=${backLabel} onBack=${onBack} onDetail=${() => setDetail(true)} />` : null}
     ${detail ? html`<div class="settle__detail" data-testid="settle-detail">
       <${ResultView} res=${res} pub=${pub} myId=${myId} quiet=${true} slot=${false} content=${content} version=${version} backLabel=${t('返回')} onBack=${() => setDetail(false)} /></div>` : null}
   </div>`;
@@ -642,10 +700,11 @@ export function ResultScreen() {
   const pub = useStore((s) => s.match.public);
   const myId = useStore((s) => s.me.playerId);
   const hasRoom = useStore((s) => !!s.room);
+  const likes = useStore(s => s.room && !s.room.inMatch && s.match.likes?.matchId === s.match.public?.matchId ? s.match.likes : null);
   const content = useStore((s) => s.room?.content ?? null);
   // the official version the match played (DESIGN §35.23): the room's, or the last room's once it is gone
   const version = useStore(shownVersion);
   const back = () => store.set({ match: emptyMatch() });
   if (!res) return html`<div class="screen result settle" data-testid="settle-wait"><${Spinner} size="lg" /></div>`;
-  return html`<${SettleFlow} res=${res} pub=${pub} myId=${myId} content=${content} version=${version} backLabel=${hasRoom ? t('返回同盟') : t('返回大厅')} onBack=${back} />`;
+  return html`<${SettleFlow} likes=${likes} res=${res} pub=${pub} myId=${myId} content=${content} version=${version} backLabel=${hasRoom ? t('返回同盟') : t('返回大厅')} onBack=${back} />`;
 }

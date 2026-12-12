@@ -59,6 +59,17 @@ export class MatchIntents {
       case 'g.watch': return this.watch(ps, msg.fieldId, msg.playerId ?? null);
       case 'g.autoplay': return this.setAutoplay(ps, !!msg.on);
       case 'g.pause': return this.setPause(ps, !!msg.on);
+      case 'g.speedVote': {
+        const vote = this.speedVoteView();
+        if (!vote || msg.matchId !== `${this.roomCode}:${this.battlePrefix}` || typeof msg.on !== 'boolean'
+          || !vote.eligible.includes(ps.playerId)) return fail(ERR.BAD_TARGET);
+        if (msg.on !== this.speedVoters.has(ps.playerId)) {
+          if (msg.on) this.speedVoters.add(ps.playerId);
+          else this.speedVoters.delete(ps.playerId);
+          this.markPublic();
+        }
+        return OK;
+      }
       case 'g.uniteSkipVote': return this.voteSkipUnite(ps, msg);
       case 'g.rescue': return this.rescuePlayer(ps, msg);
       // the stats the board's units start their next battle with (the detail card in prep, user playtest #4 item 7)

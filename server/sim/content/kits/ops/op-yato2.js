@@ -63,7 +63,7 @@
 
 import { num, talentBb, moduleBb, traitBb, skillRec, toggleBuff, up } from '../shared/tier1.js';
 import { RESIST_STATUSES } from '../../../buffs.js';
-import { hasHp } from '../../../damage.js';
+import { hasHp } from '../../../attack.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { noOperatorBeside } from './op-phatom.js';
 

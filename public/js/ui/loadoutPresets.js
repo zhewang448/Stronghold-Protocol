@@ -8,7 +8,7 @@ import { t, N_ } from "../../../shared/i18n.js";
 import { loadoutStore } from "./loadoutSync.js";
 import { skinsStore, skinRandomStore } from "./skins.js";
 import { DEFAULT_PARTS, PRESETS_LIMIT, putPreset, renamePreset, deletePreset, readLibrary, snapshotOf, mergeSnapshot, operatorScope, presetError } from "./loadoutPresetsModel.js";
-import { presetsStore, saveLibrary, capturePreset, presetDirty, presetPermissions, applyPreset, currentPresetState, loadPresetRosters } from "./loadoutPresetsState.js";
+import { presetsStore, saveLibrary, capturePreset, presetDirty, presetPermissions, applyPreset, currentPresetState, loadPresetRosters, presetVersions } from "./loadoutPresetsState.js";
 import { toast } from "./toasts.js";
 
 const PARTS = [["skills", N_("技能选择")], ["modules", N_("模组选择")], ["potential", N_("潜能设置")], ["cultivate", N_("练度设置")],
@@ -26,6 +26,8 @@ function errorText(code) {
     case "scopeEmpty": return t("所选版本没有符合范围的干员，请更换版本或保存范围。");
     case "locked": return t("当前阶段已锁定所选配置，请取消锁定部分后重试。");
     case "data": return t("无法读取所选版本的数据，请检查网络后重试。");
+    case "choice": return t("部分干员在本服无法标记为未持有，未应用预设。");
+    case "unavailable": return t("本服未开放所选的自选编队版本，请取消勾选后重试。");
     case "stale": return t("预设已在其他窗口改变，请重新选择。");
     case "rollback": return t("存储恢复失败，请勿关闭页面，先导出个人数据备份。");
     case "storage": return t("保存失败，请释放浏览器存储空间或允许本地存储后重试；当前配置未改变。");
@@ -48,6 +50,28 @@ function summary(p) {
   return labels.join(" · ");
 }
 
+/** Never reuse a previous welcome's roster, even while the new one is loading. */
+export function usePresetRosters(active) {
+  const list = useStore(s => s.versions);
+  const [loaded, setLoaded] = useState(null);
+  const current = loaded?.list === list ? loaded : null;
+  useEffect(() => {
+    if (!active || current) return;
+    let live = true;
+    loadPresetRosters().then(rosters => { if (live) setLoaded({ list, rosters }); }, () => { if (live) setLoaded({ list, error: true }); });
+    return () => { live = false; };
+  }, [active, list, current]);
+  const versions = presetVersions(list);
+  return { versions, complete: versions.length === VERSIONS.length, rosters: current?.rosters, error: current?.error, retry: () => setLoaded(null) };
+}
+
+/** A reconnect can leave old version selections in an open dialog. Never widen a partial scope. */
+export function readyOperatorScope(mode, ids, rosters) {
+  if (!rosters || !ids?.length || ids.some(id => !rosters[id])) return null;
+  if (mode === 'exclusive' && Object.keys(rosters).length !== VERSIONS.length) return null;
+  return operatorScope(mode, ids, rosters);
+}
+
 export function useLoadoutPresets(ready) {
   const libraryState = useStore(s => s, undefined, presetsStore);
   useStore(s => s, undefined, loadoutStore);
@@ -57,8 +81,8 @@ export function useLoadoutPresets(ready) {
   const [dialog, setDialog] = useState(null);
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [rosters, setRosters] = useState(null);
-  const [rosterError, setRosterError] = useState(false);
+  const { versions: offered, complete, rosters, error: rosterError, retry } =
+    usePresetRosters(dialog?.mode === "save" && dialog.scopeMode !== "all" && !dialog.source);
   const library = libraryState.library;
   const active = library?.items.find(p => p.id === library.activeId);
   const dirty = active ? presetDirty(active) : true;
@@ -71,12 +95,6 @@ export function useLoadoutPresets(ready) {
     parts: { ...(p ? partsOf(p) : DEFAULT_PARTS) }, versions: p ? versionsOf(p) : [],
     scopeMode: source?.scope?.mode || "all", scopeVersions: source?.scope?.versions || [pageVersion()],
     includeDiy: p ? !!versionsOf(p).length : false, overwrite: false, after });
-  useEffect(() => {
-    if (dialog?.mode !== "save" || dialog.scopeMode === "all" || dialog.source || rosters || rosterError) return;
-    let live = true;
-    loadPresetRosters().then(value => { if (live) setRosters(value); }, () => { if (live) setRosterError(true); });
-    return () => { live = false; };
-  }, [dialog?.mode, dialog?.scopeMode, dialog?.source, rosters, rosterError]);
   const application = p => show({ mode: "apply", item: p, parts: { ...partsOf(p) }, versions: versionsOf(p), dropped: null, skip: false });
   const update = () => {
     if (!active) { editor(); return; }
@@ -155,17 +173,17 @@ export function useLoadoutPresets(ready) {
       onInput=${e => { setMessage(null); setDialog({ ...dialog, name: e.currentTarget.value, overwrite: false }); }} /></label>
       <fieldset class="lp-scope"><legend>${t("干员保存范围")}</legend>
         ${[["all", N_("全部已保存配置")], ["roster", N_("所选版本的全部干员")], ["exclusive", N_("所选版本的独有干员")]].map(([mode, label]) => html`<label class="lp-check"><input type="radio" name="preset-scope" data-preset-scope=${mode}
-          checked=${dialog.scopeMode === mode} disabled=${!!dialog.source} onChange=${() => { setMessage(null); setDialog({ ...dialog, scopeMode: mode }); }} />${t(label)}</label>`)}
-        ${dialog.scopeMode !== "all" ? html`<div class="lp-scope-versions">${VERSIONS.map(v => {
-          let count = null;
-          if (rosters) count = operatorScope(dialog.scopeMode, [v.id], rosters).charIds.length;
+          checked=${dialog.scopeMode === mode} disabled=${!!dialog.source || (mode === "exclusive" && !complete)} onChange=${() => { setMessage(null); setDialog({ ...dialog, scopeMode: mode }); }} />${t(label)}</label>`)}
+        ${!complete && !dialog.source ? html`<p class="lp-hint">${t("本服未开放全部版本，无法判断哪些干员为版本独有。")}</p>` : null}
+        ${dialog.scopeMode !== "all" ? html`<div class="lp-scope-versions">${(dialog.source ? VERSIONS : offered).map(v => {
+          const count = dialog.source ? null : readyOperatorScope(dialog.scopeMode, [v.id], rosters)?.charIds.length ?? null;
           return html`<label class="lp-check"><input type="checkbox" data-preset-roster-version=${v.id} checked=${dialog.scopeVersions.includes(v.id)} disabled=${!!dialog.source || !rosters}
             onChange=${() => { setMessage(null); setDialog({ ...dialog, scopeVersions: dialog.scopeVersions.includes(v.id) ? dialog.scopeVersions.filter(id => id !== v.id) : [...dialog.scopeVersions, v.id] }); }} />
             <span>${t(v.label)}${count === null ? "" : html` · ${t("{n} 名干员", { n: count })}`}</span></label>`;
         })}</div>
         ${!dialog.source && !rosters ? html`<p class="lp-hint" role="status">${rosterError ? t("版本名单加载失败，请重试。") : t("正在读取版本干员名单…")}</p>
-          ${rosterError ? html`<button type="button" class="lp-textbtn" onClick=${() => setRosterError(false)}>${t("重试")}<//>` : null}` : null}
-        <p class="lp-hint">${t("独有指其他三个版本都没有的可调配干员；不包含自选专用干员。应用仅覆盖保存时的名单，名单外设置保持不变。")}</p>` : null}
+          ${rosterError ? html`<button type="button" class="lp-textbtn" onClick=${retry}>${t("重试")}<//>` : null}` : null}
+        <p class="lp-hint">${t("独有指其他版本都没有的可调配干员，不含自选专用干员。应用时只覆盖保存的名单。")}</p>` : null}
       </fieldset>
       ${partChoices(dialog.parts, (key, on) => setDialog({ ...dialog, parts: { ...dialog.parts, [key]: on } }))}
       ${dialog.parts.ownership ? html`<p class="lp-hint">${t("持有状态按干员保存，空列表表示全部持有；应用时只覆盖所选范围。")}</p>` : null}

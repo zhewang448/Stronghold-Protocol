@@ -95,6 +95,24 @@ test('settings categories/search: controls, localization, imports, keyboard owne
     assert.equal(await page.$eval('.settings-modal',e=>e.getBoundingClientRect().height),boxHeight);
     checks.push('cross-category search/control/clear');
 
+    const titleIds = await page.$$eval('[data-setting-id]', els => els.map(el => el.dataset.settingId));
+    for (const id of ['homeAccent', 'classicUi', 'upstreamReleaseNotes', 'data0', 'autoSaveReplay', 'damageNumbers']) {
+      assert.ok(titleIds.includes(id), id);
+    }
+    for (const id of ['cornerTools', 'showSignalTools', 'coverageMap', 'shopWishlist', 'wishShopStars', 'wishGuard', 'wishToast', 'wishSound',
+      'deploymentZoom', 'deploySnap', 'shopMarkSkill', 'shopStockAbove', 'shopMarks']) {
+      assert.ok(!titleIds.includes(id), id);
+    }
+    await search('心愿单'); assert.deepEqual(await ids(), []);
+    await search('快捷键'); assert.equal(await page.$$eval('.settings-modal .set-keys', els => els.length), 1);
+    assert.equal(await page.$$eval('.settings-modal .set-key[data-action="retreat"]', els => els.length), 1);
+    await search('伤害数字'); assert.deepEqual(await ids(), ['damageNumbers', 'officialDamageNumbers']);
+    await page.click('[data-setting-id="damageNumbers"] [role="switch"]');
+    await page.waitForSelector('[data-setting-id="officialDamageNumbers"]', { hidden: true });
+    assert.deepEqual(await ids(), ['damageNumbers']);
+    await page.click('[data-setting-id="damageNumbers"] [role="switch"]');
+    await page.waitForSelector('[data-setting-id="officialDamageNumbers"]', { visible: true });
+    checks.push('out-of-match controls, hotkey uniqueness and conditional search');
     await search(' ＢＧＭ '); assert.deepEqual(await ids(),['bgm']);
     await search('作战时查看队友'); assert.deepEqual(await ids(), ['watchDuringBattle']);
     assert.equal(await page.$eval('[data-setting-id=watchDuringBattle] [role=switch]', e => e.getAttribute('aria-checked')), 'true');
@@ -203,4 +221,82 @@ test('settings categories/search: controls, localization, imports, keyboard owne
     await page?.screenshot({path:path.join(out,'final.png')}).catch(()=>{});
     await browser?.close(); await srv.close(); rmSync(dir,{recursive:true,force:true});
   }
+});
+
+test('match settings filter the search index and restore dependent controls without overwriting saved choices', {
+  skip: !enabled, timeout: 90000,
+}, async t => {
+  const { startServer } = await import('../../server/index.js');
+  const puppeteer = (await import('puppeteer-core')).default;
+  const srv = await startServer({ host: '127.0.0.1', port: 0, quiet: true, workers: 0, recovery: false, assetIndex: false });
+  t.after(() => srv.close());
+  const browser = await puppeteer.launch({ browser: firefox ? 'firefox' : 'chrome', executablePath: binary, headless: true, args: ['--no-sandbox'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1440, height: 900 });
+  await page.goto(srv.url + '/dev/game-mock.html?shot=1&phase=PREP&render=fallback', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-testid="settings-btn"]');
+  await page.evaluate(async () => {
+    const { updateSettings } = await import('/js/ui/settings.js');
+    updateSettings({ shopWishlist: true, wishShopStars: true, wishGuard: true, wishToast: true, wishSound: true, combatMetrics: true, hiddenCornerTools: ['metrics'] });
+  });
+  await page.click('[data-testid="settings-btn"]');
+  await page.waitForSelector('.settings-nav');
+  await page.waitForFunction(() => !document.querySelector('.settings-modal').getAnimations().some(a => a.playState === 'running'));
+  const all = await page.$$eval('[data-setting-id]', els => els.map(el => el.dataset.settingId));
+  for (const id of ['cornerTools', 'showSignalTools', 'coverageMap', 'shopWishlist', 'wishShopStars', 'wishSound', 'wishGuard', 'wishToast',
+    'deploymentZoom', 'deploySnap', 'shopMarkSkill', 'shopStockAbove', 'damageNumbers', 'autoSaveReplay']) {
+    assert.ok(all.includes(id), id);
+  }
+  for (const id of ['homeAccent', 'classicUi', 'upstreamReleaseNotes', 'data0']) assert.ok(!all.includes(id), id);
+  const search = value => page.$eval('[data-testid="settings-search"]', (el, query) => {
+    el.value = query;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);
+  const shown = () => page.$$eval('.settings-entry:not([hidden])', els => els.map(el => el.dataset.settingId));
+  const toggle = id => `[data-setting-id="${id}"] [role="switch"]`;
+  const checked = selector => page.$eval(selector, e => e.getAttribute('aria-checked'));
+  await search('主页弹窗主题色');
+  await page.waitForSelector('[data-settings-tab="search"]');
+  assert.deepEqual(await shown(), []);
+  await search('心愿单');
+  await page.waitForSelector(toggle('wishGuard'), { visible: true });
+  assert.deepEqual(await shown(), ['shopWishlist', 'wishShopStars', 'wishGuard', 'wishToast', 'wishSound']);
+  await page.waitForSelector('.wish-star--shop');
+  await page.click(toggle('wishShopStars'));
+  await page.waitForSelector('.wish-star--shop', { hidden: true });
+  assert.equal(await checked(toggle('shopWishlist')), 'true');
+  await page.click(toggle('shopWishlist'));
+  await page.waitForSelector(toggle('wishGuard'), { hidden: true });
+  assert.deepEqual(await shown(), ['shopWishlist']);
+  await page.click(toggle('shopWishlist'));
+  await page.waitForSelector(toggle('wishSound'), { visible: true });
+  assert.equal(await checked(toggle('wishShopStars')), 'false');
+  assert.equal(await checked(toggle('wishGuard')), 'true');
+  assert.equal(await checked(toggle('wishSound')), 'true');
+
+  const metricButton = '[data-setting-id="cornerTools"] [aria-label="作战统计"]';
+  await search('作战统计');
+  await page.waitForSelector(metricButton, { visible: true });
+  await page.click(toggle('combatMetrics'));
+  await page.waitForSelector('[data-setting-id="cornerTools"]', { hidden: true });
+  assert.deepEqual(await shown(), ['combatMetrics']);
+  assert.equal(await page.$(metricButton), null);
+  assert.equal(await page.$$eval('[data-setting-id="cornerTools"] [role="switch"]', els => els.length), 4);
+  await page.click(toggle('combatMetrics'));
+  await page.waitForSelector(metricButton, { visible: true });
+  assert.equal(await checked(metricButton), 'false');
+
+  const policy = config => page.evaluate(async value => {
+    (await import('/js/clientPreferences.js')).setClientPreferencePolicy(value);
+  }, config);
+  await policy({ defaults: { 'settings.shopWishlist': false }, userControls: { 'settings.keys': false, 'settings.shopWishlist': false } });
+  await page.waitForSelector('[data-client-preference="settings.keys"] fieldset:disabled');
+  assert.equal(await page.$$eval('.set-key[data-action]', els => els.length > 0 && els.every(e => e.matches(':disabled'))), true);
+  assert.equal(await page.$(toggle('wishSound')), null);
+  await policy(null);
+  await page.waitForSelector(toggle('wishSound'));
+  assert.equal(await checked(toggle('wishSound')), 'true');
+  assert.equal(await checked(toggle('shopWishlist')), 'true');
+  assert.equal(await checked(toggle('wishShopStars')), 'false');
 });

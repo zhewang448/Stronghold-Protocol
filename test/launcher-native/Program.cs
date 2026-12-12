@@ -29,6 +29,11 @@ if (args.Length == 1 && args[0] == "--download-proxy")
 #endif
 
 #if BOOTSTRAP
+if (args is ["--portable-runtime", var nodePath] && OperatingSystem.IsWindows())
+{
+    await PortableRuntimeChecks.Run(nodePath);
+    return;
+}
 if (args.Length == 1 && args[0] == "--split-install")
 {
 #if SELF_UPDATE
@@ -59,7 +64,8 @@ if (args.Length == 1 && args[0] == "--launcher-location")
         LauncherLocation.Register(locationWork, exe);
         using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(locationWork, "logs/launcher-location.json")));
         if (doc.RootElement.GetProperty("path").GetString() != exe || doc.RootElement.GetProperty("sha256").GetString() != Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(exe))).ToLowerInvariant()) throw new Exception("Location/hash mismatch");
-        Console.WriteLine("RESULT launcher_location=true exact_path_and_hash=true");
+        Console.WriteLine("PASS launcher registration preserves the executable path and hash");
+        Console.WriteLine("RESULT launcher_location=true exact_path_and_hash=true checks=1");
     }
     finally { Directory.Delete(locationWork, true); }
 #else
@@ -119,10 +125,10 @@ if (args.Length == 2 && args[0] == "--read-instance-index")
     return;
 }
 #endif
-if (args.Length == 1 && args[0] == "--instance-management")
+if (args is ["--instance-management"] or ["--instance-management", "--headless"])
 {
 #if DISCOVERY
-    await InstanceManagementChecks.Run();
+    await InstanceManagementChecks.Run(headless: args.Length == 2);
 #else
     Console.WriteLine("RESULT discover=false delete=false checks=0");
 #endif
@@ -235,8 +241,8 @@ try
     routes[$"https://nodejs.org/dist/{version}/SHASUMS256.txt"] = Encoding.UTF8.GetBytes(Hash(runtimeZip) + "  " + runtimeName);
     routes[$"https://nodejs.org/dist/{version}/{runtimeName}"] = runtimeZip;
     var runtime = Path.Combine(work,"runtime");
-    var executable = await installer.EnsureRuntimeAsync(destination:runtime);
-    Check(File.Exists(executable) && File.Exists(Path.Combine(runtime,"npm.cmd")), "portable Node/npm install requires no system installer or preexisting Node");
+    await Reject(() => installer.EnsureRuntimeAsync(destination: runtime), "a valid archive checksum cannot make invalid Node bytes runnable");
+    Check(!Directory.Exists(runtime), "a damaged portable runtime is never published");
     Check(!Directory.GetDirectories(work,".node-install-*").Any(), "portable runtime staging is cleaned");
     Console.WriteLine($"RESULT standalone_install=true multi_instance=true checks={passed}");
 }

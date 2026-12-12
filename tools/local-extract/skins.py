@@ -71,7 +71,7 @@ PART_NAME = re.compile(r'^local-skins(?:-([2-9]|[1-9][0-9]+))?$')
 # The cosmetic plugin's ceilings: shared/plugins/manifest.js PLUGIN_CLASSES.cosmetic.bytes and PLUGIN_LIMITS.files,
 # server/plugins/registry.js WALK_LIMITS.dirs, docs/PLUGINS.md §9's 64 skins per record and 1–64 characters of a name
 # (test/local-extract/skins.test.js keeps them equal). RESERVE leaves room for plugin.json, skins.json and the lock.
-PLUGIN_BYTES = 200 * 1024 * 1024
+PLUGIN_BYTES = 512 * 1024 * 1024
 PLUGIN_FILES = 5000
 PLUGIN_DIRS = 2000
 SKINS_PER_RECORD = 64

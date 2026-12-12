@@ -5,6 +5,7 @@
 //     seat tag, ready waits for it) and sees the banner that leaving restores its own version;
 //   * the host proposes 第二期上半 → the strip on both pages, the guest agrees → both pages switch; a proposal the guest
 //     declines → the host's toast; a solo room switches at once; leaving restores the guest's lobby version;
+//   * an eight-seat HARD room keeps its members and capacity across a switch approved on an 844×390 phone;
 //   * a stats record of another version (an imported fixture) carries its tag in 统计数据;
 //   * a vote opened while a voter has 干员调配 open floats above it (an alertdialog that takes the focus, its countdown not
 //     announced; the room's strip under it aria-hidden),
@@ -197,6 +198,55 @@ describe('official versions (real server, SP_VERSIONS=all)', { skip: !ENABLED &&
       await host.shot('fail-host').catch(() => {});
       await guest.shot('fail-guest').catch(() => {});
       throw err;
+    } finally {
+      await host.close();
+      await guest.close();
+      await srv.stop();
+    }
+  });
+
+  test('an eight-seat HARD room switches periods with a phone guest (844×390)', { timeout: 3 * 60 * 1000 }, async () => {
+    const srv = await startRealServer({ env: { SP_VERSIONS: 'all' } });
+    const P = (await import('puppeteer-core')).default;
+    const host = new Client(P, srv.base, 'host', { prefix: 'versions-eight', w: 1440, h: 900 });
+    const guest = new Client(P, srv.base, 'guest', { prefix: 'versions-eight', w: 844, h: 390 });
+    const checkRoom = async (c, version) => {
+      await waitState(c, s => s.room === version && s.version === version && s.status === 'ready' && !s.vote, version);
+      await c.page.waitForFunction(() => {
+        const players = globalThis.__SP__.store.get().room?.seats.filter(Boolean);
+        return players?.length === 2 && players.every(s => s.content === 'ready');
+      });
+      return c.page.evaluate(() => {
+        const { code, difficulty, capacity, seats } = globalThis.__SP__.store.get().room;
+        return { code, difficulty, capacity, slots: seats.length, players: seats.filter(Boolean).map(s => s.playerId) };
+      });
+    };
+    try {
+      await host.open();
+      await host.enter('凯尔希');
+      await openWith(host, '[data-testid="version-switch"]', null, '[data-testid="version-picker"]');
+      await pickVersion(host, 'act1autochess');
+      await waitState(host, s => s.version === 'act1autochess' && s.status === 'ready', '第一期下半 loaded');
+      assert.deepEqual(await host.page.evaluate(() => ['bands', 'bonds'].map(k => globalThis.__SP__.data.list(k).length)), [30, 18]);
+      const made = await host.page.evaluate(() => globalThis.__SP__.net.request('room.create',
+        { mode: 'coop', difficulty: 'HARD', version: 'act1autochess', capacity: 8 }));
+      assert.equal(made.t, 'ok');
+      const { room, me } = await host.waitFor(s => !!s.room, 'eight-seat room created');
+      await guest.open();
+      await guest.enter('阿米娅');
+      const join = await guest.page.evaluate(code => globalThis.__SP__.net.request('room.join', { code }), room.code);
+      assert.equal(join.t, 'ok');
+      const joined = await guest.waitFor(s => s.room?.code === room.code, 'phone guest joined');
+      const expected = { code: room.code, difficulty: 'HARD', capacity: 8, slots: 8, players: [me, joined.me] };
+      for (const c of [host, guest]) assert.deepEqual(await checkRoom(c, 'act1autochess'), expected);
+
+      await openWith(host, '[data-testid="room-version"]', null, '[data-testid="version-picker"]');
+      await pickVersion(host, 'act2autochess@V2_1');
+      await guest.click('[data-testid="version-agree"]');
+      for (const c of [host, guest]) assert.deepEqual(await checkRoom(c, 'act2autochess@V2_1'), expected);
+      await guest.click('.rs-exit');
+      await waitState(guest, s => s.room === null && s.kind === null && s.config === 'act2autochess', 'guest lobby restored');
+      assert.deepEqual(problemsOf([host, guest]), []);
     } finally {
       await host.close();
       await guest.close();

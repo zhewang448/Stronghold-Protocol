@@ -621,6 +621,34 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
   </header>`;
 }
 
+/** A vote changes the next normal battle. During combat show its locked speed separately from the next vote. */
+export function SpeedVote({ pub, myId, onVote }) {
+  const vote = pub?.speedVote;
+  const [busy, setBusy] = useState(false);
+  if (!vote || !vote.eligible.includes(myId)) return null;
+  // Once the last regular battle starts, neither its Unite waves nor the upcoming boss sample the vote again.
+  if (pub.round === pub.bossRound - 1 && (pub.phase === PHASE.COMBAT || pub.phase === PHASE.UNITE)) {
+    const speed = vote.active ? t('本轮 ×2') : t('本轮原速');
+    const boss = t('领袖战保持原速');
+    return html`<span class="speed-vote" data-testid="speed-vote" role="status" title=${boss}>
+      <b>${speed}</b><span>${boss}</span>
+    </span>`;
+  }
+  const voted = vote.voters.includes(myId);
+  const label = vote.passed ? t('下一战 ×2') : voted ? t('已同意加速') : t('投票加速');
+  const toggle = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await onVote(pub.matchId, !voted); } finally { setBusy(false); }
+  };
+  return html`<button type="button" class="speed-vote" data-testid="speed-vote" disabled=${busy} aria-pressed=${voted}
+    title=${t('全体在线存活真人同意后，下一场普通战斗和联防加速。再次点击可撤回。')}
+    onKeyDown=${e => { if (e.key === ' ') e.stopPropagation(); }} onClick=${toggle}>
+    ${vote.active ? html`<b>${t('本轮 ×2')}</b>` : null}
+    <span>${label}</span><span class="num">${vote.voters.length}/${vote.eligible.length}</span>
+  </button>`;
+}
+
 /** Vote status remains visible to the team; only eligible human seats can cast a vote. */
 export function UniteSkipVote({ pub, myId, onVote }) {
   const unite = pub?.unite;
@@ -629,8 +657,8 @@ export function UniteSkipVote({ pub, myId, onVote }) {
   const eligible = vote.eligible.includes(myId);
   const voted = vote.voters.includes(myId);
   return html`<div class="unite-vote" role="status">
-    <${Button} variant="secondary" size="sm" disabled=${!eligible || voted || vote.passed || !vote.open}
-      onClick=${() => onVote?.(vote.id == null ? {} : { voteId: vote.id })} data-testid="unite-skip-vote"
+    <${Button} variant="secondary" size="sm" disabled=${!vote.id || !eligible || voted || vote.passed || !vote.open}
+      onClick=${() => onVote?.({ voteId: vote.id })} data-testid="unite-skip-vote"
       title=${t('超过半数在线且未托管的人类玩家同意后，本轮打完就跳过后续全部联防，剩余漏怪照常扣除目标生命值')}>
       ${vote.passed ? t('已通过：跳过后续全部联防') : voted ? t('已投票跳过后续全部联防') : t('投票跳过后续全部联防')}
     <//>

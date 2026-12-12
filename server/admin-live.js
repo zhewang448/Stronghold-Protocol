@@ -14,7 +14,7 @@ export const matchId = (m) => {
 };
 export const LIVE_INTENTS = new Set([
   'g.infoReady', 'g.band', 'g.bandSkip', 'g.bandFocus', 'g.buy', 'g.refresh', 'g.freeze', 'g.levelUp',
-  'g.unequip', 'g.offer', 'g.offerRefresh', 'g.uniteSkipVote',
+  'g.unequip', 'g.offer', 'g.offerRefresh', 'g.uniteSkipVote', 'g.speedVote',
   'g.sell', 'g.move', 'g.equip', 'g.art', 'g.destroy', 'g.reward', 'g.choice', 'g.ready', 'g.autoplay', 'g.pause',
 ]);
 const active = (lobby, code, pid) => {

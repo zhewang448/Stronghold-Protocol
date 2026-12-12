@@ -4,7 +4,7 @@ using StrongholdProtocolLauncher.Services;
 
 static class InstanceManagementChecks
 {
-    public static async Task Run()
+    public static async Task Run(bool headless)
     {
         var work = Path.Combine(Path.GetTempPath(), "sp-instance-check-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(work);
@@ -39,13 +39,16 @@ static class InstanceManagementChecks
             File.WriteAllText(lease,"broken");
             try { InstanceDiscovery.ValidateDeletion(profile,[profile],work); throw new Exception("invalid lease"); } catch (JsonException) { Check(true,"unreadable lease cannot authorize deletion"); }
             File.Delete(lease);
-            if (OperatingSystem.IsWindows())
+            // The shell recycle operation can display an error dialog. Keep it in the manual Windows run.
+            var recycle = OperatingSystem.IsWindows() && !headless;
+            if (recycle)
             {
                 await Task.Run(() => Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(one, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                     Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException));
                 Check(!Directory.Exists(one) && Directory.Exists(two), "delete recycles only the selected temporary instance");
             }
-            Console.WriteLine("RESULT discover=true delete=true checks="+count);
+            Console.WriteLine(recycle ? $"RESULT discover=true delete=true checks={count}"
+                : $"RESULT discover=true deletion_validation=true checks={count}");
         }
         finally { if (Directory.Exists(work)) Directory.Delete(work,true); }
     }

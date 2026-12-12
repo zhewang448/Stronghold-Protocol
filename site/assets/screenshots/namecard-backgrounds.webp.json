@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/namecard-backgrounds.webp; original source SHA256 4987b84a0f531f505b6b4c5192ef7d00fa11f88e1faea5d8067fa4de08c7d5db. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:31.360Z"
+  "source": "docs/img/features/namecard-backgrounds.webp",
+  "sourceSha256": "578d02cce16c4128ba3f44b0ce94c345acb0d6a4e276507b8ac70f37f4563cdf",
+  "sha256": "578d02cce16c4128ba3f44b0ce94c345acb0d6a4e276507b8ac70f37f4563cdf",
+  "capturedOn": "2026-12-12",
+  "kind": "local-server",
+  "rights": "NOTICE.md"
 }

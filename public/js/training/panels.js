@@ -6,23 +6,28 @@ import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { Select, Numeric, numeric } from './ui.js';
 import { TRAINING_TIMES } from '../../../shared/training.js';
-import { trainingModeLabel } from './model.js';
+import { trainingModeLabel, trainingCapacity } from './model.js';
+import { trainingRecord } from './placement.js';
 export { TrainingResults } from './results.js';
 
-export function TrainingLibrary({ raw, tab, setTab, query, setQuery, palette, armedItem, tokens, editable, onPick, onItem, onToken, onDrag }) {
+export function TrainingLibrary({ raw, stock, tab, setTab, query, setQuery, palette, armedItem, tokens, editable, onPick, onItem, onToken, onDrag }) {
   const manifest = data.get('assets');
-  const roster = Object.values(raw.chess).filter(r => !r.isGolden && !r.isDiy && !r.isHidden && r.visible !== false)
+  // Ironhide is available through recruitment even though it never appears in the shop.
+  const roster = Object.values(raw.chess).filter(r => !r.isGolden && !r.isDiy &&
+    (r.recruitTierExempt === true || (!r.isHidden && r.visible !== false)))
     .filter(r => `${r.name} ${data.localeName(r.name)} ${r.charId}`.toLowerCase().includes(query.toLowerCase()));
-  const items = Object.entries(raw.items).filter(([, r]) => r.itemType === 'EQUIP' && data.localeName(r.name).includes(query));
+  const items = Object.entries(raw.items).filter(([id, r]) => (!stock || stock.get(id) > 0) && r.itemType === 'EQUIP' && data.localeName(r.name).includes(query));
   const drag = (e, value) => { e.dataTransfer.setData('application/x-training', JSON.stringify(value)); onDrag?.(value); };
   return html`<section class="tf-library" aria-label=${t('单位与装备库')} data-testid="training-library">
-    <header><div class="tf-tabs">${[['chess', t('干员')], ['items', t('装备')], ['tokens', t('召唤物')]].map(([id, label]) => html`<button type="button" key=${id} aria-pressed=${tab === id} onClick=${() => { setTab(id); setQuery(''); }}>${label}</button>`)}</div>
+    <header><div class="tf-tabs">${[['chess', t('干员')], ['items', t('装备')], ['tokens', t('召唤物')]].map(([id, label]) => html`<button type="button" key=${id} disabled=${!!stock && id !== 'items'} aria-pressed=${tab === id} onClick=${() => { setTab(id); setQuery(''); }}>${label}</button>`)}</div>
       <input type="search" aria-label=${t('搜索干员或装备')} placeholder=${t('搜索干员或装备')} value=${query} onInput=${e => setQuery(e.currentTarget.value)} /></header>
-    <div class="tf-catalogue" data-testid="training-roster">${tab === 'chess' ? roster.map(r => html`<button key=${r.chessId} type="button" data-chess=${r.chessId} disabled=${!editable} aria-pressed=${palette?.chessId === r.chessId}
+    <div class="tf-catalogue" data-testid="training-roster">
+      ${stock && !items.length && html`<p class="tf-empty-inline">${t('仅可使用原局装备。先从干员身上卸下装备，再分配给其他干员。')}</p>`}
+      ${tab === 'chess' ? roster.map(r => html`<button key=${r.chessId} type="button" data-chess=${r.chessId} disabled=${!editable} aria-pressed=${palette?.chessId === r.chessId}
       draggable=${editable} onDragStart=${e => drag(e, { kind: 'chess', id: r.chessId })} onClick=${() => onPick(r)}>
       <${UnitThumb} kind="chess" id=${r.chessId} size="md" /><b>${data.localeName(r.name)}</b><span>${r.tier} ${t('阶')}</span></button>`)
       : tab === 'items' ? items.map(([id, r]) => html`<button type="button" key=${id} data-item=${id} disabled=${!editable} aria-pressed=${armedItem === id} draggable=${editable}
-        onDragStart=${e => drag(e, { kind: 'item', id })} onClick=${() => onItem(id)} title=${data.localeName(r.name)}><${Img} src=${itemIconUrl(manifest, r)} fallback=${html`<${Icon} name="box" />`} /><b>${data.localeName(r.name)}</b></button>`)
+        onDragStart=${e => drag(e, { kind: 'item', id })} onClick=${() => onItem(id)} title=${data.localeName(r.name)}><${Img} src=${itemIconUrl(manifest, r)} fallback=${html`<${Icon} name="box" />`} /><b>${data.localeName(r.name)}${stock && ' ×' + stock.get(id)}</b></button>`)
       : tokens.length ? tokens.map(slot => html`<button type="button" key=${`${slot.ownerUid}:${slot.tokenId}`} disabled=${!editable || !slot.remaining}
         draggable=${editable && !!slot.remaining} onDragStart=${e => drag(e, { kind: 'token', id: slot.tokenId, ownerUid: slot.ownerUid })} onClick=${() => onToken(slot)}>
         <${Img} src=${tokenAvatarUrl(manifest, slot.tokenId)} /><b>${data.localeName(slot.name)}</b><span>${slot.remaining} / ${slot.count}</span></button>`)
@@ -30,30 +35,32 @@ export function TrainingLibrary({ raw, tab, setTab, query, setQuery, palette, ar
   </section>`;
 }
 
-export function TrainingInspector({ raw, unit, editable, live, onChange, onForm, onRemove, onEquip, onUnequip, onRotate, onClose }) {
-  const rec = raw.chess[unit?.chessId], shown = rec && (data.lookup('chess', rec.chessId) || rec);
+export function TrainingInspector({ raw, modeId, locked, unit, editable, live, onChange, onForm, onRemove, onEquip, onUnequip, onRotate, onClose }) {
   if (!unit) return html`<section class="tf-inspector tf-empty-inspector"><${Icon} name="user" /><h2>${t('点击场上干员')}</h2><p>${t('在这里换技能、配装备，直接观察攻击范围。')}</p></section>`;
-  const manifest = data.get('assets'), sk = unit.skillIndex ?? rec?.skill?.index;
-  return html`<section class="tf-inspector" data-testid="training-inspector"><header><${UnitThumb} kind=${rec ? 'chess' : 'token'} id=${unit.chessId || unit.tokenId} size="lg" />
-    <div><h2>${data.localeName(rec?.name || raw.tokens[unit.tokenId]?.name || '')}</h2><span>${rec?.isGolden ? t('精锐') : t('普通')}</span></div>
+  const rec = data.lookup('chess', unit.chessId) || raw.chess[unit.chessId];
+  const shown = rec && trainingRecord({ chess: data.get('chess') || raw.chess, backups: data.get('backups') || raw.backups }, unit);
+  const manifest = data.get('assets'), sk = shown?.skill?.index;
+  const slots = rec ? trainingCapacity(raw, modeId, unit.chessId) : 0;
+  return html`<section class="tf-inspector" data-testid="training-inspector"><header><${UnitThumb} kind=${rec ? 'chess' : 'token'} id=${unit.chessId || unit.tokenId} rec=${shown} size="lg" />
+    <div><h2>${shown?.name || data.localeName(raw.tokens[unit.tokenId]?.name || '')}</h2><span>${rec?.isGolden ? t('精锐') : t('普通')}</span></div>
     <button type="button" class="tf-icon-button" aria-label=${t('关闭单位面板')} onClick=${onClose}><${Icon} name="close" /></button></header>
-    ${rec ? html`<div class="tf-icon-choices" aria-label=${t('技能')}>${shown.skills?.map(skill => html`<button type="button" key=${skill.index} data-skill=${skill.index} disabled=${!editable} aria-pressed=${sk === skill.index} title=${skill.name} onClick=${() => onChange({ skillIndex: skill.index })}>
+    ${shown ? html`<div class="tf-icon-choices" aria-label=${t('技能')}>${shown.skills?.map(skill => html`<button type="button" key=${skill.index} data-skill=${skill.index} disabled=${!editable || locked || unit.standIn} aria-pressed=${sk === skill.index} title=${skill.name} onClick=${() => onChange({ skillIndex: skill.index })}>
       <${Img} src=${skillRecordIconUrl(manifest, skill, { empty: false })} fallback=${html`<b>S${skill.index + 1}</b>`} /><span>S${skill.index + 1}</span></button>`)}</div>
       <p class="tf-selected-skill">${shown.skills?.find(s => s.index === sk)?.name || shown.skill?.name}</p>
-      <div class="tf-equipment">${[0, 1].map(i => { const item = raw.items[unit.items?.[i]]; return html`<div key=${i}><button type="button" data-testid=${`training-equip-${i}`} disabled=${!editable} onClick=${() => onEquip(i)} title=${item ? data.localeName(item.name) : t('选择装备')}>
+      <div class="tf-equipment">${Array.from({ length: slots }, (_, i) => { const item = raw.items[unit.items?.[i]]; return html`<div key=${i}><button type="button" data-testid=${`training-equip-${i}`} disabled=${!editable} onClick=${() => onEquip(i)} title=${item ? data.localeName(item.name) : t('选择装备')}>
         ${item ? html`<${Img} src=${itemIconUrl(manifest, item)} />` : html`<${Icon} name="plus" />`}<span>${item ? data.localeName(item.name) : t('装备 {n}', { n: i + 1 })}</span></button>
         ${item && editable ? html`<button type="button" class="tf-unequip" onClick=${() => onUnequip(i)}>${t('卸下')}</button>` : null}</div>`; })}</div>
-      <div class="tf-unit-tools"><button type="button" disabled=${!editable} onClick=${onForm}>${rec.isGolden ? t('切换普通') : t('晋升精锐')}</button><button type="button" disabled=${!editable} onClick=${onRotate}>${t('调整朝向')}</button></div>
-      ${rec.isGolden ? html`<${Select} label=${t('模组')} value=${unit.moduleId ?? rec.modules?.find(m => m.isDefault)?.uniEquipId ?? 'none'} disabled=${!editable}
+      <div class="tf-unit-tools"><button type="button" disabled=${!editable || locked} onClick=${onForm}>${rec.isGolden ? t('切换普通') : t('晋升精锐')}</button><button type="button" disabled=${!editable} onClick=${onRotate}>${t('调整朝向')}</button></div>
+      ${rec.isGolden ? html`<${Select} label=${t('模组')} value=${shown.module?.id || 'none'} disabled=${!editable || locked || unit.standIn}
         options=${[['none', t('无')], ...(shown.modules || []).map(m => [m.uniEquipId, m.name])]} onChange=${moduleId => onChange({ moduleId })} />` : null}
       ${live ? html`<dl class="tf-live-stats"><div><dt>HP</dt><dd>${numeric(live.hp)} / ${numeric(live.maxHp)}</dd></div><div><dt>${t('攻击力')}</dt><dd>${numeric(live.atk)}</dd></div><div><dt>SP</dt><dd>${numeric(live.sp)}</dd></div></dl>` : null}
-      <details><summary>${t('更多配置')}</summary><${Select} label=${t('潜能')} value=${unit.potential ?? 6} disabled=${!editable} options=${[1, 2, 3, 4, 5, 6].map(n => [n, n])} onChange=${n => onChange({ potential: +n })} />
-        <${Select} label=${t('练度')} value=${unit.cultivate ?? 3} disabled=${!editable} options=${[[0, t('未精英化')], [1, t('精英阶段1')], [2, t('精英阶段2')], [3, t('精英2 Lv.60')]]} onChange=${n => onChange({ cultivate: +n })} /></details>
-      <details><summary>${t('干员资料与数值')}</summary><${ChessDetail} chess=${shown} editable=${false} piece=${{ ...unit, id: unit.chessId, items: unit.items.map(id => ({ id })) }}
+      ${!unit.standIn && html`<details><summary>${t('更多配置')}</summary><${Select} label=${t('潜能')} value=${unit.potential ?? 6} disabled=${!editable || locked} options=${[1, 2, 3, 4, 5, 6].map(n => [n, n])} onChange=${n => onChange({ potential: +n })} />
+        <${Select} label=${t('练度')} value=${unit.cultivate ?? 3} disabled=${!editable || locked} options=${[[0, t('未精英化')], [1, t('精英阶段1')], [2, t('精英阶段2')], [3, t('精英2 Lv.60')]]} onChange=${n => onChange({ cultivate: +n })} /></details>`}
+      <details><summary>${t('干员资料与数值')}</summary><${ChessDetail} chess=${rec} standIn=${unit.standIn ? shown : null} editable=${false} piece=${{ ...unit, id: unit.chessId, items: unit.items.map(id => ({ id })) }}
         loadout=${{ [rec.baseId || rec.chessId]: { skill: sk, module: unit.moduleId } }}
         cultOpts=${{ cultivation: { potential: unit.potential ?? 6, cultivate: unit.cultivate ?? 3 } }} live=${live || null} /></details>`
       : html`<button type="button" disabled=${!editable} onClick=${onRotate}>${t('调整朝向')}</button>`}
-    ${editable ? html`<button type="button" class="tf-remove" onClick=${onRemove}>${t('移除单位')}</button>` : html`<p class="tf-note">${t('返回备战后可修改搭配')}</p>`}
+    ${editable ? html`<button type="button" class="tf-remove" disabled=${locked} onClick=${onRemove}>${t('移除单位')}</button>` : html`<p class="tf-note">${t('返回备战后可修改搭配')}</p>`}
   </section>`;
 }
 
@@ -95,6 +102,6 @@ export function TrainingBondStrip({ raw, player, compiled, field, mode, activeBo
       ${mode === 'unit' ? html`<button type="button" onClick=${() => setActiveBond(activeBond ? null : Object.keys(raw.bonds)[0])}>${t('外部盟约加成')}</button>` : null}</div>
     ${bond ? html`<section class="tf-bond-editor"><${Select} label=${mode === 'unit' ? t('盟约加成（测试假设）') : t('盟约')} value=${activeBond} options=${Object.entries(raw.bonds).map(([id, r]) => [id, data.localeName(r.name)])} onChange=${setActiveBond} />
       ${mode === 'unit' ? html`<${Select} label=${t('阶数')} value=${value.tier} disabled=${!editable} options=${Array.from({ length: bond.thresholds.length + 1 }, (_, i) => [i, i ? i : t('未激活')])} onChange=${n => updatePlayer({ bonds: { ...player.bonds, [activeBond]: { ...value, tier: +n } } })} />` : null}
-      <${Numeric} label=${t('层数')} value=${value.layers} onChange=${layers => { if (editable) updatePlayer({ bonds: { ...player.bonds, [activeBond]: { ...value, layers } } }); }} />
+      <${Numeric} label=${t('层数')} disabled=${!editable} value=${value.layers} onChange=${layers => { if (editable) updatePlayer({ bonds: { ...player.bonds, [activeBond]: { ...value, layers } } }); }} />
       <${RichText} text=${bond.desc || bond.effectDesc || ''} /></section>` : null}</div>`;
 }

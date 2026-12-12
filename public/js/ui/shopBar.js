@@ -43,6 +43,7 @@ import { regLook, regulationCharacter, regChromeUrls, regChromeStyle, regChromeT
 import { usePrefabPack } from './prefab/view.js';
 import { t, tParts } from '../../../shared/i18n.js';
 import { itemText } from './showTags.js';
+import { WishStar } from './wishlist.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
@@ -141,7 +142,7 @@ function ArmedTag({ reason }) {
 
 /**
  * Operator card (shop and merge reward). `armed`: first tap done (second tap = `onBuy(idx)`).
- * @param {{ slot:any, idx:number, priv:any, frozen?:boolean, reason?:string|null, free?:boolean, armed?:boolean,
+ * @param {{ slot:any, idx:number, wishlist?:any, priv:any, frozen?:boolean, reason?:string|null, free?:boolean, armed?:boolean,
  *   onTap?:(idx:number)=>void, onBuy:Function, onDetail:Function }} props
  */
 function hasShopStock(slot) {
@@ -151,6 +152,12 @@ function hasShopStock(slot) {
 function shopStockLabel(slot, free) {
   if (free || !hasShopStock(slot)) return '';
   return slot.remaining === null ? t('卡池不限量') : t('卡池剩余 {n} 张', { n: slot.remaining });
+}
+
+function withCardTools(card, reason, armed, wishlist, idx) {
+  const content = reason && reason !== t('已售出') && !armed ? html`<${Tooltip} text=${reason} block=${true} class="scard-wrap">${card}<//>` : card;
+  const star = wishlist?.slots[idx];
+  return star && !star.hidden ? html`<div class="scard-tools">${content}<${WishStar} star=${star} shop=${true} toggle=${wishlist.toggle} /></div>` : content;
 }
 
 function ShopStock({ slot, free }) {
@@ -165,7 +172,7 @@ function ShopStock({ slot, free }) {
       </span>` : null;
 }
 
-export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free = false, armed = false, still = false, faceModel = null, facePack = null, onTap = null, onBuy, onDetail, offBonds = null, reg = false, focusedPortrait = false, backing = null }) {
+export function ChessCard({ slot, idx, priv, wishlist = null, frozen = false, reason = null, free = false, armed = false, still = false, faceModel = null, facePack = null, onTap = null, onBuy, onDetail, offBonds = null, reg = false, focusedPortrait = false, backing = null }) {
   const stockLabel = shopStockLabel(slot, free);
   const c0 = data.lookup('chess', slot.id);
   // 0.2.0 自选编队: a DIY slot the player filled is its operator (shared/diy.js, the pick of m.private.diy)
@@ -202,7 +209,7 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
 
   if (reg) {
     const button = html`<button type="button" class=${cx('scard', 'scard--reg', `scard--t${tier}`, focusedPortrait && 'is-portrait-focus', frozen && 'is-frozen', disabled && 'is-disabled', willMerge && 'is-merge', armed && 'is-armed', si && 'is-standin', repeat && 'is-repeat')}
-      style=${face?.backing?.style} data-shop-slot=${free ? undefined : idx} aria-keyshortcuts=${free ? undefined : hotkeyLabelOf('buy')}
+      style=${face?.backing?.style} data-shop-slot=${free ? undefined : idx} data-wish=${wishlist?.slots[idx]?.badge} aria-keyshortcuts=${free ? undefined : hotkeyLabelOf('buy')}
       title=${free || reason ? undefined : t('购买鼠标指向的商品 · {key}', { key: hotkeyLabelOf('buy') })}
       onClick=${tap} onContextMenu=${(e) => { e.preventDefault(); onDetail(slot.id, 'chess', hint); }}
       aria-label=${`${t('{name}，价格 {price}', { name, price: slot.price })}${stockLabel ? ` · ${stockLabel}` : ''}${armed ? (disabled ? t('，无法购买') : t('，再次点击确认')) : ''}`} aria-pressed=${onTap ? String(!!armed) : undefined}>
@@ -235,10 +242,10 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
       ${armed ? html`<${ArmedTag} reason=${reason} free=${free} />` : null}
       <${ShopStock} slot=${slot} free=${free} />
     </button>`;
-    return reason && reason !== t('已售出') && !armed ? html`<${Tooltip} text=${reason} block=${true} class="scard-wrap">${button}<//>` : button;
+    return withCardTools(button, reason, armed, wishlist, idx);
   }
   const card = html`<button type="button" class=${cx('scard', `scard--t${tier}`, focusedPortrait && 'is-portrait-focus', frozen && 'is-frozen', disabled && 'is-disabled', willMerge && 'is-merge', armed && 'is-armed', si && 'is-standin', repeat && 'is-repeat', backing && 'has-backing')}
-      style=${backing?.style} data-shop-slot=${free ? undefined : idx} aria-keyshortcuts=${free ? undefined : hotkeyLabelOf('buy')}
+      style=${backing?.style} data-shop-slot=${free ? undefined : idx} data-wish=${wishlist?.slots[idx]?.badge} aria-keyshortcuts=${free ? undefined : hotkeyLabelOf('buy')}
       title=${free || reason ? undefined : t('购买鼠标指向的商品 · {key}', { key: hotkeyLabelOf('buy') })}
       onClick=${tap} onContextMenu=${(e) => { e.preventDefault(); onDetail(slot.id, 'chess', hint); }}
       aria-label=${`${t('{name}，价格 {price}', { name, price: slot.price })}${armed ? (disabled ? t('，无法购买') : t('，再次点击确认')) : ''}`} aria-pressed=${onTap ? String(!!armed) : undefined}>
@@ -275,7 +282,7 @@ export function ChessCard({ slot, idx, priv, frozen = false, reason = null, free
     ${frozen ? html`<span class="scard__ice" aria-hidden="true"><${Icon} name="snow" /></span>` : null}
     ${armed ? html`<${ArmedTag} reason=${reason} />` : null}
   </button>`;
-  return reason && reason !== t('已售出') && !armed ? html`<${Tooltip} text=${reason} block=${true} class="scard-wrap">${card}<//>` : card;
+  return withCardTools(card, reason, armed, wishlist, idx);
 }
 
 /** The loadout's skill (icon; name + 已调配 in the tooltip) and an elite's module type, on an operator card. */
@@ -295,10 +302,10 @@ function SkillBadge({ chess, lo, standIn = false }) {
 
 /**
  * Item card (the bar's item slot): the same two taps as an operator card.
- * @param {{ slot:any, idx:number, frozen?:boolean, reason?:string|null, armed?:boolean, onTap?:(idx:number)=>void,
+ * @param {{ slot:any, idx:number, wishlist?:any, frozen?:boolean, reason?:string|null, armed?:boolean, onTap?:(idx:number)=>void,
  *   onBuy:Function, onDetail:Function }} props
  */
-export function ItemCard({ slot, idx, frozen = false, reason = null, free = false, armed = false, still = false, faceModel = null, facePack = null, onTap = null, onBuy, onDetail, reg = false, backing = null }) {
+export function ItemCard({ slot, idx, wishlist = null, frozen = false, reason = null, free = false, armed = false, still = false, faceModel = null, facePack = null, onTap = null, onBuy, onDetail, reg = false, backing = null }) {
   const it = data.lookup('items', slot.id);
   const m = data.get('assets');
   const disabled = !!reason;
@@ -308,7 +315,7 @@ export function ItemCard({ slot, idx, frozen = false, reason = null, free = fals
     const face = faceModel;
     const tierView = regCardTierView(face, facePack, still);
       const button = html`<button type="button" class=${cx('scard', 'scard--item', 'scard--reg', `scard--t${tier}`, frozen && 'is-frozen', disabled && 'is-disabled', armed && 'is-armed')}
-      style=${face?.backing?.style} data-shop-slot=${free ? undefined : idx} aria-keyshortcuts=${free ? undefined : hotkeyLabelOf('buy')}
+      style=${face?.backing?.style} data-shop-slot=${free ? undefined : idx} data-wish=${wishlist?.slots[idx]?.badge} aria-keyshortcuts=${free ? undefined : hotkeyLabelOf('buy')}
       title=${free || reason ? undefined : t('购买鼠标指向的商品 · {key}', { key: hotkeyLabelOf('buy') })}
       onClick=${tap} onContextMenu=${(e) => { e.preventDefault(); onDetail(slot.id, 'item'); }}
       aria-label=${`${t('{name}，价格 {price}', { name: it?.name || t('装备'), price: slot.price })}${armed ? (disabled ? t('，无法购买') : t('，再次点击确认')) : ''}`}
@@ -327,10 +334,10 @@ export function ItemCard({ slot, idx, frozen = false, reason = null, free = fals
       ${armed ? html`<${ArmedTag} reason=${reason} />` : null}
       <${ShopStock} slot=${slot} free=${free} />
     </button>`;
-    return reason && reason !== t('已售出') && !armed ? html`<${Tooltip} text=${reason} block=${true} class="scard-wrap">${button}<//>` : button;
+    return withCardTools(button, reason, armed, wishlist, idx);
   }
   const card = html`<button type="button" class=${cx('scard', 'scard--item', frozen && 'is-frozen', disabled && 'is-disabled', armed && 'is-armed', backing && 'has-backing')}
-      style=${backing?.style} data-shop-slot=${free ? undefined : idx} aria-keyshortcuts=${free ? undefined : hotkeyLabelOf('buy')}
+      style=${backing?.style} data-shop-slot=${free ? undefined : idx} data-wish=${wishlist?.slots[idx]?.badge} aria-keyshortcuts=${free ? undefined : hotkeyLabelOf('buy')}
       title=${free || reason ? undefined : t('购买鼠标指向的商品 · {key}', { key: hotkeyLabelOf('buy') })}
       onClick=${tap} onContextMenu=${(e) => { e.preventDefault(); onDetail(slot.id, 'item'); }}
       aria-label=${`${t('{name}，价格 {price}', { name: it?.name || t('装备'), price: slot.price })}${armed ? (disabled ? t('，无法购买') : t('，再次点击确认')) : ''}`}
@@ -349,7 +356,7 @@ export function ItemCard({ slot, idx, frozen = false, reason = null, free = fals
     ${frozen ? html`<span class="scard__ice" aria-hidden="true"><${Icon} name="snow" /></span>` : null}
     ${armed ? html`<${ArmedTag} reason=${reason} />` : null}
   </button>`;
-  return reason && reason !== t('已售出') && !armed ? html`<${Tooltip} text=${reason} block=${true} class="scard-wrap">${card}<//>` : card;
+  return withCardTools(card, reason, armed, wishlist, idx);
 }
 
 /**
@@ -560,7 +567,7 @@ export function rewardFronts(chessSlots, itemCards, offerSlots) {
 
 /**
  * The bar.
- * @param {{ priv:any, editable:boolean, collapsed:boolean, refreshBusy?:boolean, onCollapse:(c:boolean)=>void,
+ * @param {{ priv:any, wishlist?:any, editable:boolean, collapsed:boolean, refreshBusy?:boolean, onCollapse:(c:boolean)=>void,
  *   onBuy:(i:number)=>void, onLevel:Function, onRefresh:Function, onFreeze:Function, onDetail:(id:string, kind?:string, hint?:string|null)=>void,
  *   onDetailClose?: () => void, onRefuse?: (reason: string) => void, barRef:any,
  *   reward?: any, onReward?: (idx:number)=>void, onRewardLater?: Function, offBonds?: Set<string>|null }} props — offBonds:
@@ -632,7 +639,7 @@ function useRegFit(clusterRef, on) {
   }, [on]);
 }
 
-export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onCollapse, onBuy, onLevel, onRefresh, onFreeze, onDetail, onDetailClose, onRefuse, barRef,
+export function ShopBar({ priv, wishlist = null, editable, collapsed, refreshBusy = false, onCollapse, onBuy, onLevel, onRefresh, onFreeze, onDetail, onDetailClose, onRefuse, barRef,
   reward = null, onReward, onRewardLater, onArm = null, offBonds = null }) {
   const settings = useSettings();
   const themeCharacter = themePack(settings?.uiTheme)?.character || null;
@@ -772,7 +779,7 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
               if (!s) return html`<${EmptyCard} key=${`e${i}`} reg=${true} face=${emptyFace} />`;
               if (s.sold) return html`<${SoldCard} key=${`s${i}`} reg=${true} face=${emptyFace} />`;
               const reason = shopBlockReason('buy', { config: data.get('config'), priv, editable, slot: s, ...LOOKUPS });
-              return html`<${ChessCard} key=${`c${i}:${s.id}`} slot=${s} idx=${i} priv=${priv} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} offBonds=${offBonds} focusedPortrait=${focusedPortrait}
+              return html`<${ChessCard} key=${`c${i}:${s.id}`} slot=${s} idx=${i} wishlist=${wishlist} priv=${priv} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} offBonds=${offBonds} focusedPortrait=${focusedPortrait}
                   reg=${true} faceModel=${faceModels?.chess?.[Math.max(1, Math.min(6, Number(data.lookup('chess', s.id)?.tier) || 1)) - 1]} facePack=${facePack} still=${still}
                   reason=${reason} armed=${armed === armKey('c', i, s)} onTap=${editable ? (idx) => tapCard('c', idx, s, 'chess', reason, onBuy) : null} />`;
             })}
@@ -783,7 +790,7 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
                 if (!s) return html`<${EmptyCard} key=${`ie${i}`} item=${true} reg=${true} face=${emptyFace} />`;
                 if (s.sold) return html`<${SoldCard} key=${`is${i}`} item=${true} reg=${true} face=${emptyFace} />`;
                 const reason = shopBlockReason('buy', { config: data.get('config'), priv, editable, slot: s, ...LOOKUPS });
-                return html`<${ItemCard} key=${`i${i}:${s.id}`} slot=${s} idx=${i} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} reason=${reason}
+                return html`<${ItemCard} key=${`i${i}:${s.id}`} slot=${s} idx=${i} wishlist=${wishlist} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} reason=${reason}
                   reg=${true} faceModel=${faceModels?.item?.[Math.max(1, Math.min(6, Number(data.lookup('items', s.id)?.tier) || 1)) - 1]} facePack=${facePack} still=${still}
                   armed=${armed === armKey('i', i, s)} onTap=${editable ? (idx) => tapCard('i', idx, s, 'item', reason, onBuy) : null} />`;
               })
@@ -826,7 +833,7 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
           if (!s) return html`<${EmptyCard} key=${`e${i}`} face=${emptyFace} />`;
           if (s.sold) return html`<${SoldCard} key=${`s${i}`} face=${emptyFace} />`;
           const reason = shopBlockReason('buy', { config: data.get('config'), priv, editable, slot: s, ...LOOKUPS });
-          return html`<${ChessCard} key=${`c${i}:${s.id}`} slot=${s} idx=${i} priv=${priv} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} offBonds=${offBonds}
+          return html`<${ChessCard} key=${`c${i}:${s.id}`} slot=${s} idx=${i} wishlist=${wishlist} priv=${priv} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} offBonds=${offBonds}
               focusedPortrait=${focusedPortrait} backing=${covenantBacking} reason=${reason} armed=${armed === armKey('c', i, s)} onTap=${editable ? (idx) => tapCard('c', idx, s, 'chess', reason, onBuy) : null} />`;
         })}
       </div>`}
@@ -836,7 +843,7 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
             if (!s) return html`<${EmptyCard} key=${`ie${i}`} item=${true} face=${emptyFace} />`;
             if (s.sold) return html`<${SoldCard} key=${`is${i}`} item=${true} face=${emptyFace} />`;
             const reason = shopBlockReason('buy', { config: data.get('config'), priv, editable, slot: s, ...LOOKUPS });
-            return html`<${ItemCard} key=${`i${i}:${s.id}`} slot=${s} idx=${i} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} reason=${reason}
+            return html`<${ItemCard} key=${`i${i}:${s.id}`} slot=${s} idx=${i} wishlist=${wishlist} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} reason=${reason}
               backing=${covenantBacking} armed=${armed === armKey('i', i, s)} onTap=${editable ? (idx) => tapCard('i', idx, s, 'item', reason, onBuy) : null} />`;
           })
           : layout?.item === 0 ? null : html`<${EmptyCard} item=${true} face=${emptyFace} />`}

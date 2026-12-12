@@ -19,7 +19,8 @@ test('top bond popup shows live pool copies without changing member actions on d
   for (const [width, height] of [[1440, 900], [844, 390]]) {
     const page = await browser.newPage(), errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.setViewport({ width, height });
+    const phone = width === 844;
+    await page.setViewport({ width, height, isMobile: phone, hasTouch: phone });
     await page.goto(server.url + '/dev/game-mock.html?shot=1&phase=PREP&render=fallback', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!globalThis.__MOCK__);
     await page.waitForFunction(() => !document.querySelector('.pbanner--overlay'));
@@ -66,10 +67,31 @@ test('top bond popup shows live pool copies without changing member actions on d
         const rectangle = child.getBoundingClientRect(); return rectangle.left >= bounds.left - 1 && rectangle.right <= bounds.right + 1;
       });
     });
+    const star = '.bpop__wish-member:has([data-stock-id="' + id + '"]) .wish-star';
+    await page.waitForSelector(star);
+    if (phone) {
+      assert.ok(await page.$eval(star, button => {
+        const avatar = button.parentElement.querySelector('.square-op-thumb').getBoundingClientRect();
+        return button.getBoundingClientRect().width <= avatar.width * .51
+          && !!document.elementFromPoint(avatar.x + avatar.width / 2, avatar.y + avatar.height / 2)?.closest('.bpop__member');
+      }), 'the star follows the portrait size and leaves its centre tappable');
+      assert.ok(await page.$eval('.bpop', panel => {
+        const r = panel.getBoundingClientRect();
+        return [...document.querySelectorAll('.wish-star--shop')].every(star => {
+          const s = star.getBoundingClientRect(), x = s.x + s.width / 2, y = s.y + s.height / 2;
+          return x < r.left || x > r.right || y < r.top || y > r.bottom || document.elementFromPoint(x, y) !== star;
+        });
+      }), 'shop stars stay behind the open bond panel');
+      await page.tap(star);
+    } else await page.click(star);
+    await page.waitForSelector(star + '[aria-pressed="true"]');
+    assert.equal(await page.$('.dpanel'), null, 'a star click does not open the member');
+    assert.equal(await page.$('.bpop__wish-member:has(.is-banned) .wish-star'), null);
     await page.screenshot({ path: 'test/e2e/out/bond-stock-' + width + '.png' });
     assert.equal(fits, true, 'stock labels stay within the existing member grid');
     await page.$eval(stockSelector, element => element.closest('.bpop__member').click());
     await page.waitForSelector('.dpanel');
+    await page.waitForSelector('[data-testid="detail-wish"][aria-pressed="true"]');
     assert.ok(await page.evaluate(() => {
       const detail = document.querySelector('.dpanel');
       const popup = document.querySelector('.bpop-nav') || document.querySelector('.bpop');

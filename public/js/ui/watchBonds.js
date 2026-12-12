@@ -279,7 +279,8 @@ export function toggleBond(open, id, ownerId, from) {
 export function popupStock({ pub, priv, myId, ownerId }) {
   const counts = priv?.shop?.chessStock;
   if (!isObj(counts) || !myId || priv.playerId !== myId) return null;
-  const group = Array.isArray(pub?.poolGroups) ? pub.poolGroups.find(entry => entry.playerIds?.includes(myId)) : null;
+  const stocks = pub?.stockGroups ?? pub?.poolGroups;
+  const group = Array.isArray(stocks) ? stocks.find(entry => entry.playerIds?.includes(myId)) : null;
   if (ownerId === myId) return { counts, scope: pub?.independentPools === true ? 'independent' : group?.playerIds.length > 1 ? 'shared' : 'personal' };
   if (pub?.independentPools === true || !group?.playerIds.includes(ownerId)) return null;
   const privateSlots = new Set(Object.keys(priv.diy || {}));

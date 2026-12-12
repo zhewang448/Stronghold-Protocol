@@ -5,6 +5,7 @@ import { html, Icon, BondDisc } from './components.js';
 import { UnitThumb, BandIcon, RichText } from './gameComponents.js';
 import { bondDisplay, visibleStripBonds } from './bondStrip.js';
 import { bondIconUrl } from './assetUrls.js';
+import { useHudMeasure } from './hudDock.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 
@@ -66,6 +67,34 @@ function BandPopup({ band, onClose }) {
     </header>
     <${RichText} as="p" text=${rec.descRaw || rec.desc} />
   </div>`;
+}
+
+// The DOM stock strip sits above its card. The canvas spans the whole HUD, so only its visible
+// hotspots describe occupied space. Keep cards below the roster and tools to the right of it.
+const SHOP_CARDS = '.shopbar__row, .scard__stock, .shop-webgl--game .shop-webgl__slot:not([hidden]), [data-shop-webgl-action="levelUp"]:not([hidden])';
+const SHOP_TOOLS = '.shopbar__tools .toolbtn, .shopbar__remain, .shopbar-tab, .pool-overview__entry, .shop-webgl--game .shop-webgl__hit:not([hidden])';
+
+function fitRoster(panel, list, hud, open) {
+  const frame = hud.getBoundingClientRect();
+  let bottom = frame.bottom;
+  if (open) {
+    for (const card of hud.querySelectorAll(SHOP_CARDS)) {
+      const r = card.getBoundingClientRect();
+      if (r.width && r.height) bottom = Math.min(bottom, r.top - 4);
+    }
+  }
+  panel.style.setProperty('--team-shop-clearance', `${frame.bottom - bottom}px`);
+  if (panel.classList.contains('team--many')) {
+    panel.removeAttribute('data-scroll');
+    return;
+  }
+  // scrollHeight also counts the transparent 44px hit areas of the first/last controls.
+  const last = list.lastElementChild;
+  const height = last ? last.getBoundingClientRect().bottom - list.getBoundingClientRect().top + list.scrollTop : 0;
+  panel.style.setProperty('--team-height', `${height}px`);
+  const corner = parseFloat(getComputedStyle(hud).getPropertyValue('--hud-corner-clearance')) || 0;
+  const available = Math.min(bottom, frame.bottom - corner) - panel.getBoundingClientRect().top;
+  panel.toggleAttribute('data-scroll', height > available + 1);
 }
 
 export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, viewKey = null, openRequest = null, avatarClickGap = 500, hoverExpand = false, layersDisabled = false, bondsForPlayer = null, onBond = null, onOp = null }) {
@@ -135,44 +164,50 @@ export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, vi
     drag.current = null;
     dragged.current = false;
   }, [open]);
-  useEffect(() => {
-    if (!open) return;
+  useHudMeasure(panelRef, () => {
     const panel = panelRef.current, list = panel?.querySelector('.team__list');
     if (!list) return;
-    let frame = 0;
+    const hud = panel.closest('.gm__hud');
+    if (hud) fitRoster(panel, list, hud, open);
+    if (!open) return;
+    const base = panel.getBoundingClientRect(), box = list.getBoundingClientRect();
+    const effects = hud?.querySelector('.gm__effects');
+    const edge = effects?.getBoundingClientRect();
+    let right = Math.min(innerWidth, hud?.getBoundingClientRect().right ?? innerWidth) - 8;
+    if (edge?.width && edge.left > base.right) right = Math.min(right, edge.left - 8);
+    for (const tool of hud?.querySelectorAll(SHOP_TOOLS) || []) {
+      const r = tool.getBoundingClientRect();
+      if (r.width && r.height && r.top < box.bottom && r.bottom > box.top && r.right > base.right) right = Math.min(right, r.left - 8);
+    }
+    const minSquare = panel.classList.contains('team--many') && matchMedia('(pointer: coarse)').matches ? 44 : 0;
+    let end = 0;
+    const rows = [...list.querySelectorAll('.team__row[data-player-id]')].map((row) => {
+      const rect = row.getBoundingClientRect(), top = rect.top - box.top + list.scrollTop;
+      const square = Math.min(rect.height, Math.max(minSquare, row.querySelector('.pavatar')?.getBoundingClientRect().height || rect.height));
+      const item = { id: row.dataset.playerId, height: rect.height, square, gap: Math.max(0, top - end) };
+      end = top + rect.height;
+      return item;
+    });
+    const next = { rows, bottom: Math.max(0, list.scrollHeight - end), top: box.top - base.top, height: list.clientHeight,
+      backdropLeft: -base.left, backdropWidth: right, width: Math.max(0, right - base.right) };
+    setLayout((old) => JSON.stringify(old) === JSON.stringify(next) ? old : next);
+  }, [open, ids, panelRef], open ? '.gm__effects, .pool-overview__entry, .shopbar__tools, .scard__stock' : '');
+  useEffect(() => {
+    const list = panelRef.current?.querySelector('.team__list');
+    if (!open || !list) return;
+    // Opening the watch action can grow a row or shorten the list. Reveal it once, then allow
+    // scrolling back to the other players without snapping to the selected avatar again.
+    const selected = list.querySelector('.team__row.is-open');
+    if (selected && list.scrollHeight > list.clientHeight) {
+      const row = selected.getBoundingClientRect(), box = list.getBoundingClientRect();
+      if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
+      else if (row.top < box.top) list.scrollTop -= box.top - row.top;
+    }
     const sync = () => { if (scroll.current) scroll.current.scrollTop = list.scrollTop; };
-    const measure = () => {
-      frame = 0;
-      const base = panel.getBoundingClientRect(), box = list.getBoundingClientRect();
-      const effects = panel.closest('.gm')?.querySelector('.gm__effects');
-      const edge = effects?.getBoundingClientRect();
-      const right = edge?.width > 0 && edge.left > base.right ? Math.min(innerWidth - 8, edge.left - 8) : innerWidth - 8;
-      const minSquare = matchMedia('(pointer: coarse)').matches ? 44 : 0;
-      let end = 0;
-      const rows = [...list.querySelectorAll('.team__row[data-player-id]')].map((row) => {
-        const rect = row.getBoundingClientRect(), top = rect.top - box.top + list.scrollTop;
-        const square = Math.min(rect.height, Math.max(minSquare, row.querySelector('.pavatar')?.getBoundingClientRect().height || rect.height));
-        const item = { id: row.dataset.playerId, height: rect.height, square, gap: Math.max(0, top - end) };
-        end = top + rect.height;
-        return item;
-      });
-      const next = { rows, bottom: Math.max(0, list.scrollHeight - end), top: box.top - base.top, height: list.clientHeight,
-        backdropLeft: -base.left, backdropWidth: right, width: Math.max(0, right - base.right) };
-      setLayout((old) => JSON.stringify(old) === JSON.stringify(next) ? old : next);
-      sync();
-    };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
-    const resize = new ResizeObserver(schedule);
-    resize.observe(panel);
-    resize.observe(list);
-    const effects = panel.closest('.gm')?.querySelector('.gm__effects');
-    if (effects) resize.observe(effects);
-    for (const row of list.querySelectorAll('.team__row')) resize.observe(row);
+    sync();
     list.addEventListener('scroll', sync, { passive: true });
-    window.addEventListener('resize', schedule);
-    measure();
-    return () => { cancelAnimationFrame(frame); resize.disconnect(); list.removeEventListener('scroll', sync); window.removeEventListener('resize', schedule); };
-  }, [open, ids, panelRef]);
+    return () => list.removeEventListener('scroll', sync);
+  }, [open, ids, panelRef, openRequest, layout?.height]);
   useEffect(() => {
     const window = scroll.current?.parentElement;
     if (!open || !window) return;

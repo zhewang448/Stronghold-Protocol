@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/training-report.webp; original source SHA256 a60b126d08eba24fb7f7b076c5c687f2f229182bc7263be26ce7b64f08ffad9e. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:32.132Z"
+  "source": "docs/img/features/training-report.webp",
+  "sourceSha256": "952ad6fe37d95345d024f2f0b799c7a68c89e8985bcdf156dc5020ff8071fadf",
+  "sha256": "952ad6fe37d95345d024f2f0b799c7a68c89e8985bcdf156dc5020ff8071fadf",
+  "capturedOn": "2026-12-12",
+  "kind": "training-or-replay",
+  "rights": "NOTICE.md"
 }

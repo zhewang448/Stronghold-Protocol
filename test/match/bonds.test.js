@@ -43,7 +43,7 @@ const state = ({ board = [], hand = [], layers = {} } = {}) => {
 const members = (bond, n, extra = () => true) => Object.values(DATA.chess).filter((c) => c.visible && !c.isGolden && c.bonds.includes(bond) && extra(c)).slice(0, n).map((c) => c.chessId);
 
 test('BOARD: distinct base chess on the board; normal + elite of one operator count once; the hand does not count', () => {
-  const [a, b, c] = members('yanShip', 3, (x) => x.bonds.length === 1 || true);
+  const [a, b, c] = members('yanShip', 3);
   let s = computeBonds(gd, state({ board: [piece(a), piece(b)], hand: [piece(c)] }));
   assert.equal(s.yanShip.count, 2);
   assert.equal(s.yanShip.active, false);

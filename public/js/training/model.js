@@ -1,10 +1,26 @@
 import { parseTraining, TRAINING_STORAGE } from '../../../shared/training.js';
+import { equipmentCapacity } from '../../../shared/itemRules.js';
+import { SCENARIO_EQUIP_LIMIT } from '../../../shared/studio/scenario.js';
 import { parseStoredByChar, parseStoredOps, parseStored, charKeyMap, entriesToChar } from '../ui/loadoutModel.js';
 import { t } from '../../../shared/i18n.js';
 
 /** Official mode names are shared across solo/co-op, but their rule identities are distinct. */
 export function trainingModeLabel(mode, displayName = mode.name) {
   return `${mode.type === 'MULTI' ? t('同盟模拟') : t('独立模拟')} · ${displayName}`;
+}
+
+export function trainingCapacity(raw, modeId, chessId) {
+  const config = raw.config;
+  const fallback = config.modes[modeId]?.economy?.equipPerChess ?? config.economy?.equipPerChess;
+  return Math.min(SCENARIO_EQUIP_LIMIT, equipmentCapacity(raw.chess[chessId], fallback));
+}
+
+// Items are a dense list. A free slot appends, a full loadout requires an explicit replacement.
+export function equipTrainingItem(unit, id, capacity, slot = unit.items.length) {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= capacity) return null;
+  const items = [...unit.items];
+  items[Math.min(slot, items.length)] = id;
+  return items;
 }
 
 export function readLibrary(storage) {

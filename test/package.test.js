@@ -130,20 +130,25 @@ test('the real tracked tree: runtime in, the rest out; every shipped import, npm
   }
   // the design document (the index docs/DESIGN.md and its parts in docs/design/, docs/history/) stays out too
   for (const f of got) if (!AUTHOR_TEST_FILES.includes(f)) assert.ok(!/^(?:test|handoff|\.github|types|docs\/design|docs\/history)\//.test(f)
-    && (!f.startsWith('docs/img/') || f.startsWith('docs/img/features/')), f);
+    && (!f.startsWith('docs/img/') || f.startsWith('docs/img/features/') || f.startsWith('docs/img/theme-guide/')), f);
   // A player reading the packaged README must get its screenshots, local guides and tunnel launchers.
   const readme = rewritePlayerDoc(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8'), 'README.md', got, p.version);
   for (const [, href] of readme.matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^(?:[a-z]+:|#)/i.test(href)) continue;
     assert.ok(got.has(href.split('#')[0]), `README link missing from the release: ${href}`);
   }
-  for (const f of ['scripts/start-tunnel.bat', 'scripts/start-tunnel.mjs', 'scripts/stop-server.bat', 'scripts/free-port.mjs',
+  for (const f of ['docs/img/theme-guide/settings.jpg', 'scripts/start-tunnel.bat', 'scripts/start-tunnel.mjs', 'scripts/stop-server.bat', 'scripts/free-port.mjs',
     'scripts/host-runtime.mjs', 'scripts/recover-release.mjs']) {
     assert.ok(got.has(f), `extension launcher missing from the release: ${f}`);
   }
   const code = [...got].filter((f) => /\.(?:m?js|py)$/.test(f));
   for (const f of code) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    // Module workers (including the backup catalogue) are loaded by URL, outside the static import graph.
+    for (const m of src.matchAll(/\bnew Worker\(\s*new URL\(\s*['"](\.{1,2}\/[^'"]+\.m?js)['"],\s*import\.meta\.url\s*\)/g)) {
+      const worker = path.posix.join(path.posix.dirname(f), m[1]);
+      assert.ok(got.has(worker), f + ' launches missing worker ' + worker);
+    }
     // research tables named in shipped code (nodeData.js, fetch-assets.mjs, plan.mjs …)
     for (const m of src.matchAll(/\b(\d\d-[a-z-]+\.json)\b/g)) assert.ok(got.has(`docs/research/${m[1]}`), `${f} names ${m[1]}`);
     // files a shipped script starts or reads by path.join(ROOT, 'dir', …, 'file.ext') — setup's tools, launch's setup
@@ -565,8 +570,8 @@ test('asset pack plan: the listed art with the effects and the default page; man
   try {
     const p = assetPackPlan(dir, { env: ENV });
     assert.deepEqual(p.problems, []);
-    assert.equal(p.name, 'Stronghold-Protocol-v9.9.9-assets');
-    assert.equal(assetPackName('0.3.0'), 'Stronghold-Protocol-v0.3.0-assets');
+    assert.equal(p.name, 'Stronghold-Protocol-v9.9.9-import');
+    assert.equal(assetPackName('0.3.0'), 'Stronghold-Protocol-v0.3.0-import');
     assert.deepEqual(p.files, PACK_ART);
     assert.deepEqual(p.notListed, ['public/assets/local/fx/prefabs/unused.json', 'public/assets/local/g/x.png', 'public/fonts/x.woff2'],
       'the full zip ships them; the import would skip them');
@@ -597,7 +602,7 @@ test('--assets: a dry run lists the pack and writes nothing; it never combines w
     const dry = runTool(['--root', dir, '--assets', '--dry-run', '--list']);
     assert.equal(dry.status, 0, dry.stdout + dry.stderr);
     assert.deepEqual(listed(dry.stdout), [...PACK_ART, ASSET_PACK_README]);
-    assert.match(dry.stdout, /^asset pack: Stronghold-Protocol-v9\.9\.9-assets\.zip · version 9\.9\.9/m);
+    assert.match(dry.stdout, /^asset pack: Stronghold-Protocol-v9\.9\.9-import\.zip · version 9\.9\.9/m);
     assert.match(dry.stdout, /^left out: 3 files the full zip ships from public\/ that no manifest lists/m);
     assert.match(dry.stdout, /^checks: ok$/m);
     assert.deepEqual(fs.readdirSync(dir).sort(), before, 'a dry-run writes nothing');
@@ -664,7 +669,7 @@ test('a --assets build zips exactly the plan and README.txt in one folder, and t
     const r = runTool(['--root', dir, '--assets', '--out', out]);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /^not a release asset: offer it for download elsewhere/m);
-    const name = 'Stronghold-Protocol-v9.9.9-assets';
+    const name = 'Stronghold-Protocol-v9.9.9-import';
     const zip = path.join(out, `${name}.zip`);
     assert.deepEqual(fs.readdirSync(out), [`${name}.zip`], 'the stage is removed after zipping');
     if (hasUnzip) {
@@ -718,7 +723,7 @@ test('a --assets build of a development version needs --allow-dev', { skip: !has
     assert.deepEqual(fs.readdirSync(out), []);
     const dev = runTool(['--root', dir, '--assets', '--out', out, '--allow-dev']);
     assert.equal(dev.status, 0, dev.stdout + dev.stderr);
-    assert.ok(fs.existsSync(path.join(out, 'Stronghold-Protocol-v9.9.9-dev-assets.zip')));
+    assert.ok(fs.existsSync(path.join(out, 'Stronghold-Protocol-v9.9.9-dev-import.zip')));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(out, { recursive: true, force: true });

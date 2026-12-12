@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { releaseArtifactNames } from '../server/release-artifacts.js';
 import { readZip } from '../server/release-zip.js';
 import { isSetupArt, parseManifest, pathProblem, removalProblem } from '../server/update.js';
 import { zipFolder } from './package.mjs';
@@ -18,9 +19,8 @@ export function splitRelease(fullZip, tag, out, { ledgerPath } = {}) {
   if (!/^v\d+\.\d+\.\d+(?:-extended\.\d+)?$/.test(tag)) throw new Error('invalid release tag');
   const destination = path.resolve(out);
   fs.mkdirSync(destination, { recursive: true });
-  const names = ['common', 'local', 'fx', 'dynamic'].map(group => `Stronghold-Protocol-${tag}-${group}-art.zip`);
-  const indexName = `Stronghold-Protocol-${tag}-art-index.json`;
-  for (const name of [...names, indexName]) if (fs.existsSync(path.join(destination, name))) throw new Error(`output exists: ${name}`);
+  const { groups: names, artIndex: indexName } = releaseArtifactNames(tag);
+  for (const name of [...Object.values(names), indexName]) if (fs.existsSync(path.join(destination, name))) throw new Error(`output exists: ${name}`);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-split-release-'));
   const files = {}, seen = new Set(), program = new Map();
   let ledger = {};
@@ -58,10 +58,10 @@ export function splitRelease(fullZip, tag, out, { ledgerPath } = {}) {
       if (!got || got.size !== expected.size || got.sha256 !== expected.sha256) throw new Error(`package program differs from manifest: ${rel}`);
     }
     const groups = {};
-    for (const [index, group] of ['common', 'local', 'fx', 'dynamic'].entries()) {
+    for (const [group, name] of Object.entries(names)) {
       if (!Object.values(files).some(file => file.group === group)) continue;
-      zipFolder(path.join(work, group), path.join(destination, names[index]));
-      groups[group] = names[index];
+      zipFolder(path.join(work, group), path.join(destination, name));
+      groups[group] = name;
     }
     fs.writeFileSync(path.join(destination, indexName), JSON.stringify({ format: 1, tag, app: manifest.app, groups, files }));
     return { index: indexName, groups, files: Object.keys(files).length };

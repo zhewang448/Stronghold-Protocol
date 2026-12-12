@@ -95,7 +95,7 @@ test('MatchBondRow: greyed by state (✕ when the mode never activates it, the o
   assert.equal([...walk(row)].some((v) => hasClass(v, 'brief-bond__ban')), false);
   // 奥术: switched off by the mode — greyed, ✕, no corner, no tier, tip 本局禁用
   assert.ok(hasClass(cell('arcaneShip'), 'is-off') && !hasClass(cell('arcaneShip'), 'is-incomplete'));
-  assert.deepEqual([disc('arcaneShip').props.disabled, disc('arcaneShip').props.active, disc('arcaneShip').props.tier], [true, false, 0]);
+  assert.deepEqual([disc('arcaneShip').props.disabled, disc('arcaneShip').props.active], [true, false]);
   assert.deepEqual([disc('arcaneShip').props.cross, disc('arcaneShip').props.tag], [true, null]);
   assert.equal(tipOf('arcaneShip').props.text, '奥术：本局禁用（该盟约不会激活）');
   // 坚守: drawn (D) — greyed as well, marked incomplete: the official corner instead of the ✕, the 阵容不完整 tip
@@ -113,7 +113,11 @@ test('MatchBondRow: greyed by state (✕ when the mode never activates it, the o
   assert.ok(!hasClass(cell('deputShip'), 'is-off') && !hasClass(cell('deputShip'), 'is-partial'));
   assert.deepEqual([disc('deputShip').props.cross, disc('deputShip').props.tag], [false, null]);
   assert.equal(tipOf('deputShip').props.text, '助力');
-  assert.equal(disc('deputShip').props.tier, DATA.bonds.deputShip.thresholds.length);
+  // The briefing describes the first activation threshold, not a tier earned during a match.
+  for (const id of ['arcaneShip', 'steadShip', 'preciShip', 'deputShip']) {
+    assert.equal(disc(id).props.minCount, DATA.bonds[id].thresholds[0], id);
+    assert.equal(disc(id).props.tier, undefined, id);
+  }
   // the box beside the tip: one line per banned member (avatar, name, its bonds with this one highlighted); none ⇒ null
   const aside = tipOf('preciShip').props.aside;
   const ops = [...walk(aside)].filter((v) => hasClass(v, 'brief-bantip__op'));

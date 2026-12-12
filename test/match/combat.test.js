@@ -1,10 +1,9 @@
 // COMBAT orchestration, watchers, SETTLE (LP, coins, layers, elimination), 联防, error isolation — with FakeBattle.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PHASE } from '../../shared/constants.js';
-import { GEO } from '../../shared/constants.js';
+import { GEO, PHASE } from '../../shared/constants.js';
 import { FakeBattle } from './fakeBattle.js';
-import { DATA, makeMatch, give, checkInvariants, chessOfTier, legalTileFor } from './harness.js';
+import { makeMatch, give, checkInvariants, chessOfTier, legalTileFor } from './harness.js';
 
 const normalFields = () => FakeBattle.instances.filter((b) => b.kind === 'normal');
 
@@ -227,9 +226,10 @@ test('error isolation: a battle that throws is force-ended as a timeout; a const
   const h = makeMatch({ mode: 'coop', humans: 2, seed: 36, fake: true, script: (b) => (b.fieldId === 'n:p_0' ? { throwAt: 10 } : b.fieldId === 'n:p_1' ? { throwInCtor: true } : {}) }).start();
   const m = h.m;
   h.toPrep(1);
+  const initialLp = h.ps('p_1').lp;
   h.drive(() => m.phase === PHASE.SETTLE);
   assert.ok(m.errorCount >= 2, 'both failures reported');
-  assert.equal(h.ps('p_1').lp, h.ps('p_1').lp, 'still alive');
+  assert.equal(h.ps('p_1').lp, initialLp, 'a failed constructor does not charge phantom leaks');
   assert.ok(h.ps('p_0').alive && h.ps('p_1').alive);
   h.drive(() => m.phase === PHASE.PREP && m.round === 2);
   assert.equal(m.round, 2, 'the match continues');

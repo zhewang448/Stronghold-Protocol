@@ -2,13 +2,34 @@ import { loadBrowserSim } from '../battle/simLoader.js';
 import { simulateTraining } from './simulation.js';
 import { TrainingSimulation } from './session.js';
 
+import { traceBattle } from './timeline.js';
+import { trialResult } from './batch.js';
+
+let trials;
 let session, queue = Promise.resolve();
 async function dispatch(msg) {
-  if (msg.method === 'start') {
+  if (msg.method === 'prepareTrials') {
+    const { builds, raw } = msg;
+    for (const compiled of Object.values(builds)) {
+      for (const [file, records] of Object.entries(compiled.extraData || {})) raw[file] = { ...raw[file], ...records };
+    }
+    trials = { builds, sim: await loadBrowserSim({ data: raw, cs: Object.values(builds)[0].cs }) };
+    return true;
+  }
+  if (msg.method === 'trial') {
+    const row = { seed: msg.seed };
+    for (const [side, build] of Object.entries(trials.builds)) {
+      const compiled = { ...build, spec: { ...build.spec, seed: msg.seed } };
+      row[side] = trialResult(await simulateTraining(compiled, trials.sim, { yieldTask: () => Promise.resolve() }));
+    }
+    return row;
+  }
+  if (msg.method === 'start' || msg.method === 'timeline') {
     session?.stop();
     const raw = { ...msg.raw };
     for (const [file, records] of Object.entries(msg.compiled.extraData || {})) raw[file] = { ...raw[file], ...records };
     const sim = await loadBrowserSim({ data: raw, cs: msg.compiled.cs });
+    if (msg.method === 'timeline') return traceBattle(msg.compiled, sim, msg.inputs);
     session = new TrainingSimulation(msg.compiled, sim);
     return session.packet([], true);
   }

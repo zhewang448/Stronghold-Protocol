@@ -16,10 +16,13 @@ import { SIM_DATA_FILES } from '../battle/simLoader.js';
 import { createReplayPlayer } from '../battle/replayPlayer.js';
 import {
   checkReplayCompatibility,
+  replayNoteKey,
   serializeReplayFile,
   encodeReplayShareCode,
 } from '../battle/replayStore.js';
 import { toast, toastError } from '../ui/toasts.js';
+import { canReplan, openReplan } from '../training/replan.js';
+import { Timeline } from '../ui/timeline.js';
 import { copyText } from '../ui/clipboard.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
@@ -106,6 +109,7 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
   const fieldMetaRef = useRef(null);
   const snapMapRef = useRef(new Map());
 
+  const [timeline, setTimeline] = useState(false);
   const [battleIdx, setBattleIdx] = useState(0);
   const [pState, setPState] = useState({ playing: false, speed: 1, seeking: false, tick: 0, time: 0, finished: false, duration: null, outcome: null });
   const [viewReady, setViewReady] = useState(false);
@@ -267,6 +271,7 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
     const player = playerRef.current;
     if (!viewReady || !player || !activeEntry) return;
     setLoadError(null);
+    setTimeline(false);
     setMissingCs(null);
     setDetailTarget(null);
     dragTimeRef.current = null;
@@ -287,7 +292,8 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        if (exportOpen) setExportOpen(false);
+        if (timeline) setTimeline(false);
+        else if (exportOpen) setExportOpen(false);
         else if (detailTarget) setDetailTarget(null);
         else onBack();
       } else if (e.key === ' ') {
@@ -303,7 +309,7 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [exportOpen, detailTarget, onBack]);
+  }, [timeline, exportOpen, detailTarget, onBack]);
 
   const applyCameraLayer = useCallback((layer) => {
     const v = viewRef.current;
@@ -479,6 +485,21 @@ export function BattleReplayView({ replay, onBack, onDelete = null }) {
       }}
     />` : null}
 
+    ${ready && activeEntry && !loadError && !blockedCs && html`<div class="tac-replay-tools">
+      <button type="button" data-testid="replay-events" aria-pressed=${timeline} onClick=${() => { playerRef.current?.pause(); setTimeline(!timeline); }}>${t('战斗事件')}</button>
+      <button type="button" data-testid="replay-replan" onClick=${() => {
+        if (!canReplan(activeEntry)) { toast(t('仅支持不含自选槽的单阵地普通战斗。')); return; }
+        playerRef.current?.pause();
+        try { openReplan(replay, activeEntry); } catch { toast(t('请允许打开新标签页并启用浏览器存储。')); }
+      }}>${t('重新推演')}</button>
+    </div>`}
+    ${timeline && activeEntry && html`<${Timeline} key=${battleIdx} now=${pState.time} noteKey=${onDelete ? replayNoteKey(replay, battleIdx) : null}
+      onClose=${() => setTimeline(false)} onSeek=${at => { playerRef.current?.pause(); playerRef.current?.seekToTime(at); }}
+      load=${async () => {
+        const content = await resolveBrowserReplayContent(activeEntry.spec.cs || null, { vanillaCs: store.get().content?.vanilla || null });
+        if (content.scripts?.length) throw new Error('TRAINING_VERSION');
+        return { compiled: { spec: activeEntry.spec, cs: content.cs, cap: activeEntry.spec.timeLimit || 300 }, raw: content.data, inputs: activeEntry.inputs };
+      }} />`}
     <footer class="rp-controls" data-testid="replay-controls">
       <div class="rp-controls__btns">
         <${Button} variant="primary" size="sm" icon=${pState.playing ? 'close' : 'play'} data-testid="replay-play"

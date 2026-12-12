@@ -858,6 +858,8 @@ for a dodge fx whose payload is `num: 'm'` (PRTS 作战机制 「伤害红字（
 digits in that mode. The mark is computed in the sim; the random offset above the model is client-side. The
 simplified board uses the same mark with a fixed slot. The title footer links the project repository in a new tab.
 
+「显示伤害数字」同时控制 Pixi 棋盘和简化棋盘的资源飘字。官方模式显示情报官技能、冲锋手击杀回费和行商扣费，普通模式另显示尖兵技能回费。技力只显示盟约、天赋与技能的额外回复。按实际到账量分别显示白色 COST、红色扣费、青色 SP，零变化不显示。来源范围、位置和小数位约定见 [§37.3](../history/0.4.0.md)。
+
 ### Official versions (DESIGN §35.23, M1)
 
 Presentation assets cover the union of the installed official builds by operator/enemy/icon identity, including
@@ -1029,8 +1031,9 @@ The own track sits in the audio manager's buffer cache like any track. `_buffer`
 entry is still cached, and `_trimBuffers` drops a size without its entry, so a track switched off, deleted or replaced
 while it was read or decoding can no longer leave its PCM in the budget (a 4-minute song is ~90 MB, past the whole
 budget: every sound was then evicted right after it was added, until a reload; #814 review). The loop that plays or is
-being started (`bgmStarting`) is never evicted; it counts toward the 64 MB budget, but the other sounds always keep at
-least half of it [ASSUMED], and when the budget is over, idle buffers above 16 MB (music) leave before the LRU walk [ASSUMED: the 16 MB line, a quarter of the budget]. Before, a track past the budget — the official 190.9 s
+being started (`bgmStarting`) is never evicted. It counts toward the 64 MiB budget (20 MiB on low-memory devices,
+see [client memory budgets](../ASSETS.md#other-fallbacks)). Other sounds keep at least half the budget [ASSUMED]. When over budget,
+idle buffers above a quarter of it (16 or 5 MiB) leave before the LRU walk [ASSUMED]. Before, a track past the budget — the official 190.9 s
 m_bat_kazimierz2_2_loop, or a long own song — flushed every sound and then itself on each start, because `bgm` is still
 null while a track loads. The own music replaces every `lobby`-key screen and, in this browser, a cosmetic plugin's
 `audio.bgm.lobby`; leaving the lobby screens, it is re-read from the stored file and decoded again on return when the
@@ -1356,6 +1359,12 @@ policy. The initial count and tier layout are visible in [BV1qvWi6tEd4](https://
 
 ### Studio class size limits (§37.17)
 
+[ASSUMED] Cosmetic plugin folders may contain 512 MiB. Other classes retain 200 MiB and all retain 5000 files.
+Studio aggregate writes and staged candidates enforce the manifest's class ceiling, using the incoming class for a
+manifest replacement. Downloads and catalogue entries use the 512 MiB outer cap until the extracted manifest is checked.
+
+### Appearance settings
+
 设置 → 外观 is the shared heading for installed skins and personal cosmetic plugins. Both settings branches show 外观 / APPEARANCE; plugin classification and permissions stay unchanged. The installed catalogue currently has 146 operators / 224 outfits, all with a front-model record. Picture-only plugin support does not imply a shipped picture-only outfit.
 
 ### Settings groups and automatic release notices (2026-10-26)
@@ -1424,7 +1433,7 @@ The local console room overview, waiting-room names and active player rows show 
 
 ### 控制台同时更新 Windows 启动器（2026-10-26）
 
-Windows 控制台升级、回退或同版修复时，若 Release 包含启动器附件，在游戏包准备后继续下载启动器。要求同一标签的 Ed25519 签名和 SHA-256；附件损坏、未签名、路径或 EXE 格式异常在停服前拒绝。非 Windows 不下载，旧 Release 无附件保留原版。
+同版修复素材会保留启动器。Windows 控制台升级或回退程序时，若 Release 包含启动器附件，在游戏包准备后继续下载启动器。要求同一标签的 Ed25519 签名和 SHA-256；附件损坏、未签名、路径或 EXE 格式异常在停服前拒绝。非 Windows 不下载，旧 Release 无附件保留原版。
 
 安装目标为游戏根目录 StrongholdProtocolLauncher.exe，以及新版启动器在所选实例 logs/launcher-location.json 自行登记的绝对路径和精确哈希；不扫描任意 EXE。游戏和启动器共用更新备份，失败及手动回滚同时恢复；原先不存在的根目录 EXE 回滚时移除。
 
@@ -1512,14 +1521,14 @@ Hub 卡片和弹窗共用一条目录轮询，平时 10 秒、打开弹窗 4 秒
 ### 命名调配预设（2026-10-27）
 
 `[ASSUMED]` 用户指定的浏览器便利功能：跨四版本共享最多20个命名预设，名称去首尾空格后1–24个Unicode字符。
-调配按charId保存完整已选部分快照，自选编队可分别勾选四个版本；空编队是显式清空。未选择的部分及版本保持原状。
+调配按charId保存完整已选部分快照，自选编队可分别勾选六个版本；空编队是显式清空。未选择的部分及版本保持原状。
 不包含干员持有、站位、装备或对局资料；不新增服务端协议，不改变战斗、卡池或golden。
 卡片和列表共用选择器与保存按钮，宽屏位于顶栏筛选之前，≤1100px独立成行。管理弹窗桌面左右分栏，小屏单列。
 预设手动保存；切换未保存配置先询问保存并切换/直接切换/取消，删除预设不改变当前配置。关联刷新后保留，内容重新比较。
 所选配置应用前校验、重新检查阶段锁并完成可回滚存储，再发布状态给原同步流程；自选局外生效，技能模组沿用原锁定规则。
 不可用自选项列出版本/干员/名额，明确确认跳过后才能写入；未安装皮肤保留选择并沿用原回退。
 预设库 `sp.pref.loadoutPresets` v1 已纳入个人数据备份；损坏或新版库拒绝覆盖，存储失败不报告成功。
-保存范围可为全部配置或多版本的全部／独有干员；独有指其他三个版本均无该charId的官方可调配项，不含自选专用干员。
+保存范围可为全部配置或多版本的全部／独有干员。筛选和预设只读取服务器开放版本的名单，未提供版本列表时只使用第二期下半。全部版本开放时才能选择独有干员，即其余版本均无该 charId 的官方可调配项，不含自选专用干员。
 保存时固定名单，应用仅替换名单内所选字段，名单外保留；旧预设无scope仍全局，自选编队版本单独选择。随机策略是全局项，界面提示。
 读取兼容v1，首次保存scope预设时库标记升v2，使旧页面拒绝而非忽略名单范围。
 卡片页预设工具栏跟随顶栏420ms/250ms右入场；外层标题容器补淡入，减少动态效果时禁用。列表沿用整体淡入，不另引入卡片转场。
@@ -1528,7 +1537,7 @@ Hub 卡片和弹窗共用一条目录轮询，平时 10 秒、打开弹窗 4 秒
 名单文件为v3，extension v2，旧页面拒绝以避免全局清空；原生无范围/上游兼容继续v2。导入原子提交，只覆盖有效范围内选中字段。
 实现与验证入口见 [本地开发说明](../LOCAL-DEV.md#命名调配预设2026-10-27)。
 
-命名预设可选择保存持有状态：以 charId 保留未持有名单，空名单表示全部持有；应用仅改所选范围，旧预设没有该部分时保持现状。库 v3 和文件 v4 保证旧页面拒绝未知格式；先校验四版本可下掉名单，再原子写入和同步。对局期间持有状态不可应用。
+命名预设可选择保存持有状态。以 charId 保留未持有名单，空名单表示全部持有。应用仅改所选范围，旧预设没有该部分时保持现状。库 v3 和文件 v4 保证旧页面拒绝未知格式。优先用当前表校验，缺项时补查其他开放版本。仍无法核对时保留原配置，全部通过后再写入和同步。对局期间持有状态不可应用。
 
 同盟等待室每个 AI 席位有房主可选的策略下拉框；观战名单显示服务器实际上限并可滚动。队友救援开启时，联防结束后合格的真人收到目标按钮，待救者看到等待提示；救援成功不显示淘汰弹窗，未获救而被淘汰时仍显示。救援请求带对局和回合身份，结算及统计标记非官方；主机控制台也将救援对局归为自定义规则。
 
@@ -1650,6 +1659,8 @@ Hub 卡片和弹窗共用一条目录轮询，平时 10 秒、打开弹窗 4 秒
 
 控制台持久化 `logs/release-download-options.json` 的 `includeDynamic`；新装默认关闭，旧实例检测到已装动画首次默认开启。关掉时只走 lite＋缺失基础分包，保留已有动态文件；开关变化使已准备的不同范围暂存失效。之后勾选并修复当前版补装。原 v9/v10 更新器经全素材增量首次升级，之后才获得下载选择；旧版无独立分包时需完整素材。启动器 1.4.0 新装同样默认不下动画，已有实例用控制台补装。未安装动画的服务端清单视图省略不完整动态记录，静态皮肤图保留，生成源数据不变。
 
+修复当前版本只替换已校验且发生变化的素材、字体与索引。源码目录、本地修改和未修改的发行版沿用相同范围，程序、依赖、安装清单和版本记录保持原样。下载选项只影响素材范围。升级前独立核对[必启动的迁移版本](../DEPLOY.md#本库控制台的增量链与素材分包)。
+
 详细步骤与图示见 [特色图鉴](../FORK-FEATURES.md)。
 
 ### Regulation equipment row
@@ -1674,6 +1685,12 @@ Covenant rooms with the independent equipment-row choice off retain the mixed ha
 ### 规程迁移补充（2026-11-09）
 
 队友速查从成员栏右侧展开，按实际席位行定位并跟随名单垂直滚动；每行使用盟约、在场干员、策略三列，盟约仅显示图标与层数，禁用盟约不进入速查。盟约和干员单元格各自支持鼠标拖动、触屏横滑和键盘滚动，策略在同行固定；圆片打开对应玩家的盟约详情，干员打开其普通／精锐详情，策略打开姓名与效果卡。回合／阶段切换、战场身份或共享战场查看对象切换、外部操作及 Escape 收起。设置 → 战斗中的「悬停展开队友速查」默认关闭。开启后悬停 100 ms 展开，移开后收起。点击队友头像直接保持速查展开，并保留原观战按钮及双击快捷查看；切换战场优先收起，停留的指针不立即重新展开。触屏通过队友头像展开速查。展开使用 180 ms 向右揭开，收起使用 120 ms 回收；退出期间内容 inert，快速重开取消退出，减少动态效果模式改为 80 ms 淡入淡出。黑色单元格内边收窄，保持图标大小与二十席滚动对齐。保留本库公开在场名册，不增加数据通道或手牌数据。布局来自 MovCloud PR #922 `b3a9a994`；悬停、头像保持、动效与可用宽度为维护者要求的本库适配 [ASSUMED]。规程大厅每阶六个正式槽，策略后另页带入零至二名，不展示旧候补；原四版本仍在简报按既有候补规则带入零至二名。
+
+### 横屏队友速查
+
+四人对局中，触屏与鼠标使用相同的头像排布。头像之间保留 `.14rem` 的行距，触屏通过透明区域扩大点按范围。选中队友后，策略名称和「前往查看」按实际高度排版，速查三列与对应头像居中对齐。
+
+速查展开时，右侧留出效果栏、卡池入口和商店操作按钮，下沿避开库存条、卡牌和左下角工具。WebGL 商店按可见按钮和卡槽的实际位置计算。高度不足时名单上移，仍放不下则可上下滚动。展开的队友行自动进入可视范围，之后可自由滚动查看其他席位。超过六席的名单沿用小头像和独立滚动，触屏保留 44 px 最小行高。
 
 ## 界面主题与旧偏好迁移（2026-11-15）
 
@@ -1761,6 +1778,34 @@ Covenant rooms with the independent equipment-row choice off retain the mixed ha
 ### 第 84 轮设置与名片
 
 设置按界面、声音、战斗显示、操作、外观和资源分组，可搜索名称及说明。设置锁定沿用服主规则。名片选择涵盖各期官方名单，沿用独立皮肤、立绘和取景。规程按盟约阶段表显示阶段，圆盘沿用已验收主题素材。
+
+### 局内外设置的显示范围
+
+标题页、大厅和等待室共用局外设置。主页弹窗主题色、经典界面、上游与扩展更新提醒、素材存储与清理只在局外显示。左下角工具按钮、表情与标点栏、休整期覆盖热力图、心愿单、部署缩放与吸附、商店卡面标记与库存位置只在局内显示。画布商店的专属标记仍需所选主题支持。两边都能调整作战统计、伤害数字、战场状态条、自动保存回放、快捷键、画质与声音。
+
+搜索只包含当前可用的设置。关闭心愿单时隐藏商店星标、刷新保护、命中提示和提示音的设置，关闭伤害数字时隐藏官方伤害数字，关闭作战统计时仅隐藏左下角工具组中对应的按钮选项。显隐按服主策略生效后的值判断，隐藏时保留个人偏好。快捷键在「操作」分类中只显示一组，遵守服主修改权限。
+
+### 横屏标点栏与商店
+
+自动停靠的标点栏按商店完成缩放后的点击范围避让升级卡、价格徽标和画布商店的升级按钮。空间不足时只缩短可滚动的标点列表，给弹幕、表情设置和收起按钮留出空间。切换字号、字体加载完成或商店重新展开后重新测量。手动拖动的位置仍使用本机偏好。
+
+### 商店心愿单
+
+本局关注的干员和装备按对局和玩家区分，保存在当前标签页。点击「卡池与心愿单」里的卡片星标、本人盟约成员的星标、商店卡片上的星标，或使用详情按钮，都能添加及移除目标。点击星标不会购买或打开详情。卡池中的「★ 心愿单」合并列出干员和装备。
+
+「卡池与心愿单」底部的「显示商店星标」与局内「设置 → 战斗显示 → 在商店显示心愿单星标」共用同一开关，默认开启。鼠标悬停或键盘聚焦商店卡片时显示空心星标，触屏直接显示，已关注的星标常显。卡片悬停上浮或选中放大时，星标跟随卡片。关闭该选项会移除普通商店和画布商店的星标按钮，保留金框、其他关注入口、提示和刷新保护。
+
+商店星标的可见宽度约为卡宽的四分之一。普通商店用卡片同一套 rem 单位，画布商店按卡宽计算，两者随商店一起缩放。触屏单独按 `--tap-min` 扩大点击范围，向左上延伸，保留卡片中心的购买操作。与上方冻结、刷新按钮相遇时，优先响应这些按钮。
+
+卡池与盟约面板的星标分别跟随卡池格子和成员头像的尺寸。窄屏下触控区向下扩展，横向为头像中心留出查看详情的位置。面板打开时，下方的商店星标不能盖住成员或截获点击。
+
+商店卡片只用一颗 ★ 标记关注状态，命中时用金框高亮。短提示合并本次刷到的目标，干员的精锐进度只在短提示内显示。当前商店仍有目标时，点击刷新或按快捷键均须确认。已售出、已有精锐的干员及奖励选项不触发提醒。命中提示和刷新保护默认开启，提示音默认关闭。卡池面板和局内设置共用同一份偏好，保留已保存的选择并服从主机限制。关闭心愿单时入口恢复为「卡池总览」，本局星标保留。
+
+### 本机战斗回放与试算
+
+录像包的参战名单上限取自 `MAX_SEATS`，单场人数上限仍为 8。录制器按 `m.public.replayCuts` 排除回档撤销的战斗，保留同轮不同视角和多波联防。结算自动保存失败时同局提示一次。
+
+本机回放库在首次升级时为旧录像逐条建立摘要。打开列表只读摘要，按 ID 播放时才读取正文。保存时在同一 IndexedDB 读写事务内计算配额、淘汰旧录像、更新正文和摘要，提交后再清理对应标记并通知同源标签页。详见[本机存储](../PRIVACY.md)和[作战试算](../TRAINING.md)。
 
 ### 规程新版大厅与主题（上游 v0.4.1）
 

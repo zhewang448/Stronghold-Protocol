@@ -5,30 +5,16 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { DATA_SHIM_JS } from './http/static.js';
+import { DEFAULT_VERSION } from '../shared/versions.js';
+import { officialCs } from './plugins/identity.js';
+import { replayForContent } from './match/replay.js';
 
 export const REPLAY_ID = /^[\w-]+\.json$/;
-const DATA = ['chess', 'enemies', 'tokens', 'stages', 'waves', 'bonds', 'items', 'garrisons', 'bands', 'effects', 'backups'];
 
-/** Content fingerprint, computed at console startup; excludes paths and timestamps. */
-export function replayIdentity(root) {
-  const files = [];
-  const walk = (dir) => {
-    for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
-      const rel = `${dir}/${e.name}`;
-      if (e.isDirectory()) walk(rel);
-      else if (e.name.endsWith('.js') && e.name !== 'nodeData.js') files.push(rel);
-    }
-  };
-  walk('server/sim'); walk('shared');
-  files.push('public/js/battle/runner.js', ...DATA.map((f) => `data/${f}.json`));
-  const versionsDir = path.join(root, 'data', 'versions');
-  if (fs.existsSync(versionsDir)) for (const entry of fs.readdirSync(versionsDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    for (const name of fs.readdirSync(path.join(versionsDir, entry.name))) if (name.endsWith('.json')) files.push('data/versions/' + entry.name + '/' + name);
-  }
-  const hash = createHash('sha256');
-  for (const f of files.sort()) hash.update(f).update('\0').update(fs.readFileSync(path.join(root, f))).update('\0');
-  return hash.update(DATA_SHIM_JS).digest('hex');
+/** Playback depends on the browser runner and one content set. Server-side economy rules are recovery-only. */
+export function replayIdentity(root, version = DEFAULT_VERSION, cs = officialCs(root, version, DATA_SHIM_JS)) {
+  const runner = createHash('sha256').update(fs.readFileSync(path.join(root, 'public/js/battle/runner.js'))).digest('hex');
+  return `replay2:${runner}:${version}:${cs}`;
 }
 
 export function replayFiles(dir) {
@@ -75,7 +61,7 @@ export function replayAdminLogs(dir, clear = false) {
   return count;
 }
 
-export function readReplay(dir, id, identity) {
+export function readReplay(dir, id, identity, csOf = null) {
   if (!REPLAY_ID.test(id || '')) return null;
   try {
     const replay = rawReplay(dir, id);
@@ -83,6 +69,11 @@ export function readReplay(dir, id, identity) {
     if (!replay.made || !Array.isArray(replay.players) || replay.rounds.some((r) => !r || !Number.isInteger(r.round)
       || !Array.isArray(r.fields) || !Array.isArray(r.admin) || r.fields.some((f) => !f || !Array.isArray(f.players)
         || !f.spec || !Array.isArray(f.spec.players) || !Array.isArray(f.spec.spawns)))) return { error: '回放内容损坏或缺少战斗输入' };
+    if (csOf) {
+      const version = replay.version ?? DEFAULT_VERSION;
+      const cs = csOf(version, replay.cs);
+      identity = cs && (!replay.cs || replay.cs === cs) ? replayForContent(identity, version, cs) : null;
+    }
     replay.compatible = !!identity && replay.made?.identity === identity;
     replay.currentIdentity = identity;
     for (const round of replay.rounds) for (const f of round.fields) {

@@ -7,7 +7,7 @@
 import { PHASE, ERR, SETUP_REROLL_COOLDOWN_MS as REROLL_COOLDOWN_MS } from '../../../shared/constants.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
 import { setupMatchWaves } from '../waves.js';
-import { drawDisabledBonds, createPoolGroups } from '../pool.js';
+import { drawDisabledBonds, createMatchPools } from '../pool.js';
 import { OK, fail } from './common.js';
 
 // One start per seat per cooldown: the vote freezes the INFO_CHECK countdown, so an endless restart loop would stall
@@ -95,8 +95,7 @@ export class MatchSetupVote {
       const stage = setup.stageId ? this.gd.stage(setup.stageId) : null;
       const bans = drawDisabledBonds(this.gd, rng);
       // Keep the opening seat groups and their scaled copies; every player's transactions use playerPools.
-      const poolGroups = createPoolGroups(this.gd, this.order, { banned: bans.banned, independent: this.independentPools });
-      const draftGroups = this.independentPools ? createPoolGroups(this.gd, this.order, { banned: bans.banned }) : poolGroups;
+      const { poolGroups, draftGroups } = createMatchPools(this, bans.banned);
       if (!poolGroups.length || poolGroups.some((g) => !g.pool.entries.size)) throw new Error('rerolled chess pool is empty');
       const playerPools = new Map(poolGroups.flatMap((g) => g.playerIds.map((id) => [id, g.pool])));
       const off = new Set([...bans.drawn, ...bans.staticOff]);

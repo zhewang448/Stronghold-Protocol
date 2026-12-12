@@ -12,7 +12,7 @@ import { waveSource } from '../enemyPicks.js';
 import { bossPairSalt, pairPlayers } from '../finalAssault.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
 import { OK, fail, DELAYS, BAND_TURN_SECONDS } from './common.js';
-import { createPoolGroups, bannedChessForBonds } from '../pool.js';
+import { createMatchPools, bannedChessForBonds } from '../pool.js';
 import { botPickBondGroup } from '../botBondGroups.js';
 import { LEGACY_BOT } from '../botStrategyContract.js';
 import { diySlot, diySlotIds } from '../../../shared/diy.js';
@@ -208,7 +208,7 @@ export class MatchPhases {
    * Make group `idx` the active one: the other group's bonds join the drawn set (on a switch, the group left before
    * leaves it), and the banned chess, the pool and every player's provisional 自选 stock are rebuilt from that set.
    * `null` takes the choice back to none (both groups open, the match's opening state; pickBotBondGroup only).
-   * No RNG or stock is consumed (bannedChessForBonds, createPoolGroups, buildDiyStock), so a switch leaves the match where a
+   * No RNG or stock is consumed (bannedChessForBonds, createMatchPools, buildDiyStock), so a switch leaves the match where a
    * first pick of the same group would.
    */
   applyBondGroup(idx) {
@@ -219,13 +219,13 @@ export class MatchPhases {
     const base = this.disabledBonds.filter((b) => !left.includes(b));
     const drawn = [...base, ...(idx === null ? [] : choice.groups[1 - idx])].sort();
     const banned = bannedChessForBonds(this.gd, drawn, this.staticInactiveBonds);
-    const groups = createPoolGroups(this.gd, this.order, { banned, independent: this.independentPools });
+    const { poolGroups: groups, draftGroups } = createMatchPools(this, banned);
     const off = new Set([...drawn, ...this.staticInactiveBonds]);
     const stocks = this.order.map(p => p.buildDiyStock(off));
     this.disabledBonds = drawn;
     this.bannedChess = banned;
     this.poolGroups = groups;
-    this.draftGroups = this.independentPools ? createPoolGroups(this.gd, this.order, { banned }) : groups;
+    this.draftGroups = draftGroups;
     this.playerPools = new Map(groups.flatMap((group) => group.playerIds.map((id) => [id, group.pool])));
     this.pool = groups[0].pool;
     this.bondChoice.picked = idx;

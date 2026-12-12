@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/online-players.webp; original source SHA256 824a7ad09f985f1577dfa8d6e656c7643903eb0f7b164124e1df4165a32a96f2. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:31.819Z"
+  "source": "docs/img/features/online-players.webp",
+  "sourceSha256": "199e2c64c1286f72df36f56b22f3af7b54231f01da1cb215f66380bd8b31903a",
+  "sha256": "199e2c64c1286f72df36f56b22f3af7b54231f01da1cb215f66380bd8b31903a",
+  "capturedOn": "2026-12-12",
+  "kind": "local-server",
+  "rights": "NOTICE.md"
 }

@@ -188,6 +188,7 @@ import { GameData } from './match/gamedata.js';
 import { getUniteLayerGains, getAllowRoomUniteLayerGains, getSocialSettings } from './match/hostSettings.js';
 import { getShowPwaInstall, getAllowAiTakeover, getSeatAvatars } from './match/hostSettings.js';
 import { getEmoteBarrage, getSignalBar, getEmoteBarrageRate } from './match/hostSettings.js';
+import { validPoolOrder } from '../shared/playerCapacity.js';
 import { ROOM_CONFIG_FIELDS, getRoomCreation, roomHostCanChange, roomCreationFrame } from './match/hostSettings.js';
 import { clientPreferenceFrame } from './clientPreferences.js';
 import { isSharedAvatar } from '../shared/avatar.js';
@@ -296,18 +297,6 @@ function freezeSkins(skins, hasOperator) {
 }
 
 /** One room: 4 seat slots, host, difficulty, optional running match. */
-const CHESS_IDS = new WeakMap();
-function chessCharIds(data) {
-  const chess = data && typeof data.chess === 'object' ? data.chess : null;
-  if (!chess) return new Set();
-  let ids = CHESS_IDS.get(chess);
-  if (!ids) {
-    ids = new Set();
-    for (const c of Object.values(chess)) if (c && !c.isDiy && c.visible !== false && typeof c.charId === 'string') ids.add(c.charId);
-    CHESS_IDS.set(chess, ids);
-  }
-  return ids;
-}
 export class Room {
   /** @param {string} code @param {'solo'|'coop'} mode @param {string} difficulty @param {number} now */
   constructor(code, mode, difficulty, now, capacity = DEFAULT_SEATS, version = DEFAULT_VERSION) {
@@ -334,6 +323,8 @@ export class Room {
     this.versionVote = null; this.versionVoteSeq = 0; this.versionProposeAt = -Infinity; this.versionRetryAt = -Infinity; this.soloUnlimited = false;
     this.convenience = roomConvenience(Object.fromEntries(CONVENIENCE_KEYS.map(key => [key, defaults['convenience.' + key]])));
     this.enemyHpMultiplier = defaults.enemyHpMultiplier;
+    this.poolOrder = null;
+    this.speedVoteEnabled = mode === 'coop' && defaults.speedVoteEnabled;
     this.independentPools = mode !== 'solo' && defaults.independentPools;
     this.allowDuplicateBands = mode !== 'solo' && defaults.allowDuplicateBands === true;
     this.rescueEnabled = mode !== 'solo' && defaults.rescueEnabled;
@@ -357,7 +348,7 @@ export class Room {
     this.lastSummary = null;
     /**
      * Frames of the last match's end, replayed on resync to humans who have not moved on yet.
-     * @type {{ publicFrame: string | null, frames: Map<string, string>, pending: Set<string> } | null}
+     * @type {{ publicFrame: string | null, frames: Map<string, string>, pending: Set<string>, likes: {matchId: string, participants: Set<Seat>, sent: Map<string, Set<string>>, totals: Map<string, number>, sentInitial?: boolean} | null } | null}
      */
     this.replay = null;
     /** @type {string[] | null} plugins of the room's set that changed on disk — the host not told yet (Lobby.pluginsChanged) */
@@ -427,6 +418,7 @@ export class Room {
       uniteLayerGains: this.uniteLayerGains,
       convenience: { ...this.convenience },
       ...(this.enemyHpMultiplier !== 1 ? { enemyHpMultiplier: this.enemyHpMultiplier } : {}),
+      ...(this.mode === 'coop' ? { poolOrder: this.poolOrder, speedVoteEnabled: this.speedVoteEnabled } : {}),
       ...(this.independentPools ? { independentPools: true } : {}),
       ...(this.allowDuplicateBands ? { allowDuplicateBands: true } : {}),
       ...(this.rescueEnabled ? { rescueEnabled: true } : {}),
@@ -766,6 +758,7 @@ export class Lobby {
       'room.setCapacity': 'capacity', 'room.setMaxSeats': 'capacity', 'room.setPrivate': 'private',
       'room.setAiPicksLast': 'aiPicksLast', 'room.setSeatAvatars': 'seatAvatars', 'room.setAiTakeover': 'aiTakeoverEnabled',
       'room.setUniteLayerGains': 'uniteLayerGains', 'room.setEnemyHpMultiplier': 'enemyHpMultiplier',
+      'room.setPoolOrder': 'independentPools', 'room.setSpeedVote': 'speedVoteEnabled',
       'room.setIndependentPools': 'independentPools', 'room.setRescue': 'rescueEnabled',
       'room.setAllowDuplicateBands': 'allowDuplicateBands',
       'room.setSoloUnlimited': 'convenience.soloUnlimited', 'room.setPlugins': 'plugins',
@@ -789,6 +782,9 @@ export class Lobby {
       case 'room.setSoloUnlimited': return this.setSoloUnlimited(session, msg);
       case 'room.setConvenience': return this.setConvenience(session, msg);
       case 'room.setEnemyHpMultiplier': return this.setEnemyHpMultiplier(session, msg);
+      case 'room.like': return this.likePlayer(session, msg);
+      case 'room.setPoolOrder': return this.setPoolOrder(session, msg);
+      case 'room.setSpeedVote': return this.setSpeedVote(session, msg);
       case 'room.setIndependentPools': return this.setIndependentPools(session, msg);
       case 'room.setAllowDuplicateBands': return this.setAllowDuplicateBands(session, msg);
       case 'room.setRescue': return this.setRescue(session, msg);
@@ -976,7 +972,7 @@ export class Lobby {
     if (cur && cur.match) return fail(ERR.ROOM_STARTED, 'leave your running match first');
     // User-requested remake feature (DESIGN §29.15): reserve before leaving the current room.
     const customCode = requestedCode?.toUpperCase();
-    if (customCode && this.rooms.has(customCode)) return fail(ERR.ROOM_CODE_TAKEN);
+    if (customCode && (this.rooms.has(customCode) || this.recovery?.reserved(customCode))) return fail(ERR.ROOM_CODE_TAKEN);
     if (this.rooms.size >= this.opts.maxRooms) return fail(ERR.INTERNAL, 'too many rooms');
     const key = session.limitKey || null;
     if (key && this.opts.maxRoomsPerAddr > 0) {
@@ -1221,10 +1217,11 @@ export class Lobby {
       if (['difficulty', 'version', 'plugins'].includes(field.key) || field.key.startsWith('convenience.')) continue;
       values[field.key] = choose(field.key, room[field.key]);
     }
+    values.poolOrder = roomHostCanChange('independentPools') ? null : room.poolOrder;
     values.capacity = room.mode === 'solo' ? 1 : values.capacity;
     values.spectatorLimit ??= this.opts.maxSpectators;
     if (room.seats.slice(values.capacity).some(Boolean) || room.spectators.length > values.spectatorLimit) return fail(ERR.ROOM_RESET_BLOCKED);
-    if (room.mode === 'solo') for (const key of ['private', 'aiPicksLast', 'aiTakeoverEnabled', 'independentPools', 'allowDuplicateBands', 'rescueEnabled']) values[key] = false;
+    if (room.mode === 'solo') for (const key of ['private', 'aiPicksLast', 'aiTakeoverEnabled', 'independentPools', 'speedVoteEnabled', 'allowDuplicateBands', 'rescueEnabled']) values[key] = false;
     if (!getAllowAiTakeover() || content?.vanilla === false) values.aiTakeoverEnabled = false;
     values.convenience = Object.fromEntries(CONVENIENCE_KEYS.map(key => [key,
       content?.rules && Object.hasOwn(content.rules, key) ? room.convenience[key] : choose('convenience.' + key, room.convenience[key])]));
@@ -1277,6 +1274,7 @@ export class Lobby {
         room.pluginsChanged = null; room.pluginNoticeKeys = {};
       }
       if ((before?.cs ?? null) !== (room.content?.cs ?? null)) for (const seat of [...room.seats, ...room.spectators]) if (seat && !seat.isBot) { seat.content = null; seat.consentCs = null; }
+      this.checkSeatCards(room);
       for (const seat of room.seats) if (seat && !seat.isBot && seat.playerId !== room.hostId) seat.ready = false;
       this.broadcastState(room);
     }
@@ -1463,7 +1461,7 @@ export class Lobby {
       if ((before?.cs ?? null) !== (content?.cs ?? null)) for (const s of [...room.seats, ...room.spectators]) if (s && !s.isBot)  { s.content = null; s.consentCs = null; }
       // 名片干员 (header, DESIGN §37.326): a card the room's new content lacks (a plugin operator of the set it left) is
       // taken off the seat; the session keeps it, as humanSeat leaves it off a room without that operator
-      for (const s of room.seats) if (s && !s.isBot && s.card && !this.cardAllowed(room, s.card)) { s.card = null; s.cardSkin = null; }
+      this.checkSeatCards(room);
       this.log.info(`[lobby] ${room.code} plugins: ${content?.plugins?.length ? content.plugins.map((p) => `${p.id}@${p.version}`).join(', ') : 'none'}${room.modded ? ` (content ${content.cs.slice(0, 8)})` : ''}`);
     }
     this.broadcastState(room);
@@ -2041,7 +2039,10 @@ export class Lobby {
     else try { seed = this.seedFn() >>> 0; } catch { seed = randomInt(2 ** 32); }
     const modded = room.modded;
     const versioned = room.version !== DEFAULT_VERSION;
-    if (versioned && !(room.modded ? this.hosts : this.versionHosts) && this.MatchClass === DefaultMatch) return fail(ERR.INTERNAL, 'no match host for this version');
+    const hosts = modded ? this.hosts : versioned ? this.versionHosts : null;
+    if ((versioned || restored && modded) && !hosts && this.MatchClass === DefaultMatch) return fail(ERR.INTERNAL, 'no match host for this version');
+    const capture = this.recovery && !room.test && room.content?.execution !== 'sandbox';
+    if (this.recovery && !room.test && !capture) this.log.warn(`[recovery] ${room.code} sandbox plugin matches do not support automatic recovery`);
     try {
       const opts = {
         roomCode: room.code,
@@ -2049,12 +2050,14 @@ export class Lobby {
         difficulty: room.difficulty,
         // a plugin mode the host chose (header "Gameplay plugins"), a laddered room's official mode (规程's solo), else the
         // official mode of the difficulty
-        modeId: room.content?.modeId || room.modeId || modeIdFor(room.mode, room.difficulty),
+        modeId: restored?.modeId || room.content?.modeId || room.modeId || modeIdFor(room.mode, room.difficulty),
         // 「AI 队友最后选择」 (GitHub #338): fixed for the match
         aiPicksLast: room.mode !== 'solo' && room.aiPicksLast === true,
         uniteLayerGains: room.uniteLayerGains,
         convenience: { ...room.convenience },
         ...(room.enemyHpMultiplier !== 1 ? { enemyHpMultiplier: room.enemyHpMultiplier } : {}),
+        ...(room.poolOrder ? { poolOrder: room.poolOrder.slice() } : {}),
+        ...(room.speedVoteEnabled ? { speedVoteEnabled: true } : {}),
         ...(room.independentPools ? { independentPools: true } : {}),
         ...(room.allowDuplicateBands ? { allowDuplicateBands: true } : {}),
         ...(room.rescueEnabled ? { rescueEnabled: true } : {}),
@@ -2071,9 +2074,13 @@ export class Lobby {
 
         // the room's match number: with the seed it keeps battleIds unique across the room's matches (DESIGN §14)
         matchNo: restored?.matchNo ?? room.matchCount + 1,
-        ...(versioned && this.recovery ? { captureRecovery: true, onRecoveryPayload: payload => this.recovery.savePayload(room, payload) } : {}),
-        ...(restored && versioned ? { restoreRecord: restored } : {}),
-        ...(this.recovery ? { onPrepSnapshot: (m, snap) => this.recovery.save(room, m, snap) } : {}),
+        ...(capture && hosts ? { captureRecovery: true, onRecoveryPayload: payload => {
+          if (ctx.live && room.matchCtx === ctx) this.recovery.savePayload(room, payload);
+        } } : {}),
+        ...(restored && hosts ? { restoreRecord: restored, onRestored: () => {
+          if (ctx.live && room.matchCtx === ctx) this.recovery.confirmed(room);
+        } } : {}),
+        ...(capture && !hosts ? { onPrepSnapshot: (m, snap) => this.recovery.save(room, m, snap) } : {}),
         // the room's content hash (header "Content identity"): copied into every BattleSpec; its visual set too (a
         // replay names the art), and with gameplay plugins a b.result must name the room's cs (header "Gameplay plugins")
         ...(room.content ? { cs: room.content.cs } : {}),
@@ -2090,10 +2097,13 @@ export class Lobby {
         now: this.now,
         send: (playerId, msg, encoded) => (ctx.live ? this.matchSend(room, ctx, playerId, msg, encoded) : false),
         broadcast: (msg, encoded) => { if (ctx.live) this.matchBroadcast(room, ctx, msg, encoded); },
-        onEnd: (summary) => this.onMatchEnd(room, ctx, summary),
+        onEnd: (summary) => {
+          if (ctx.live && room.matchCtx === ctx && this.recovery?.interrupted(room, summary)) return;
+          this.onMatchEnd(room, ctx, summary);
+        },
       };
       // a room with gameplay plugins plays in its content set's match host; every other room here, as always
-      const match = modded && this.hosts ? this.hosts.create(room.content.cs, opts) : versioned && this.versionHosts ? this.versionHosts.create(room.content.cs, opts) : new this.MatchClass(opts);
+      const match = hosts ? hosts.create(room.content.cs, opts) : new this.MatchClass(opts);
       ctx.match = match;
       room.match = match;
       room.matchCtx = ctx;
@@ -2102,15 +2112,17 @@ export class Lobby {
       room.matchCount++;
       this.log.info(`[lobby] ${room.code} match #${room.matchCount} starting (${room.mode}/${room.difficulty}, ${seats.length} seats, seed ${seed}${room.test ? ', test' : ''}${modded ? `, content ${room.content.cs.slice(0, 8)}${match.hosted ? ' in its match host' : ''}` : ''})`);
       this.broadcastState(room);
-      if (restored && !versioned) this.recovery.restoreMatch(match, restored);
-      else match.start();
+      if (restored && !hosts) {
+        this.recovery.restoreMatch(match, restored);
+        this.recovery.confirmed(room);
+      } else match.start();
     } catch (e) {
       this.log.error(`[lobby] ${room.code} match failed to start`, e);
       if (room.matchCtx === ctx) { room.match = null; room.matchCtx = null; room.matchKey = null; }
       this.disposeMatchCtx(ctx);
       this.broadcastState(room);
       // the match hosts refuse one content set more than they run (PLUGIN_BUSY: server/match/host/index.js)
-      return fail(e && isErrCode(e.code) ? e.code : ERR.INTERNAL, 'match failed to start');
+      return fail(e && isErrCode(e.code) ? e.code : ERR.INTERNAL, restored ? String(e?.message || e) : 'match failed to start');
     }
     return OK;
   }
@@ -2162,7 +2174,7 @@ export class Lobby {
     if (msg.t === 'm.public') afterReconcile(this, room, reconcileAiTakeover(this, room));
     const data = this.broadcastRoom(room, msg, encoded);
     if (data == null) return;
-    if (msg.t === 'm.public') ctx.lastPublic = data;
+    if (msg.t === 'm.public') { ctx.lastPublic = data; ctx.matchId = msg.matchId; }
     else if (msg.t === 'm.result') ctx.sharedResult = data;
   }
 
@@ -2179,7 +2191,39 @@ export class Lobby {
       if (frame) frames.set(s.playerId, frame);
     }
     if (frames.size === 0) return null;
-    return { publicFrame: ctx.lastPublic, frames, pending: new Set(frames.keys()) };
+    const humans = room.activeHumans().filter(s => frames.has(s.playerId));
+    const likes = humans.length > 1 && ctx.matchId ? {
+      matchId: ctx.matchId, participants: new Set(humans), sent: new Map(), totals: new Map(),
+    } : null;
+    return { publicFrame: ctx.lastPublic, frames, pending: new Set(frames.keys()), likes };
+  }
+
+  // Personal votes travel only to their owner. Keeping the seat objects excludes a departed player who rejoined.
+  sendLikes(room, session, from = null) {
+    const likes = room.replay?.likes;
+    const id = session.playerId;
+    if (!likes || !likes.participants.has(room.seatOf(id)) || !room.replay.pending.has(id)) return;
+    sendSession(session, { t: 'room.likes', matchId: likes.matchId,
+      eligible: room.activeHumans().filter(s => likes.participants.has(s)).map(s => s.playerId),
+      mine: [...(likes.sent.get(id) || [])], totals: Object.fromEntries(likes.totals),
+      ...(from ? { from: from.name } : {}) });
+  }
+
+  likePlayer(session, { matchId, playerId }) {
+    const room = this.roomOf(session);
+    if (!room) return fail(ERR.NOT_IN_ROOM);
+    const likes = room.replay?.likes;
+    const id = session.playerId;
+    if (room.match || !likes || likes.matchId !== matchId || !room.replay.pending.has(id)) return fail(ERR.WRONG_PHASE);
+    const from = room.seatOf(id);
+    if (id === playerId || !likes.participants.has(from) || !likes.participants.has(room.seatOf(playerId))) return fail(ERR.BAD_TARGET);
+    const sent = likes.sent.get(id) || new Set();
+    if (sent.has(playerId)) return OK;
+    sent.add(playerId);
+    likes.sent.set(id, sent);
+    likes.totals.set(playerId, (likes.totals.get(playerId) || 0) + 1);
+    for (const peer of this.memberSessions(room)) this.sendLikes(room, peer, peer.playerId === playerId ? from : null);
+    return OK;
   }
 
   /** The replay frames still owed to a player (null when they moved on). @returns {string[] | null} */
@@ -2244,7 +2288,10 @@ export class Lobby {
       return;
     }
     const frames = this.replayFor(room, session.playerId);
-    if (frames) for (const frame of frames) sendSessionFrame(session, frame);
+    if (frames) {
+      for (const frame of frames) sendSessionFrame(session, frame);
+      this.sendLikes(room, session);
+    }
   }
 
   clearResync(playerId) {
@@ -2406,19 +2453,31 @@ export class Lobby {
   }
 
   cardAllowed(room, charId) {
+    if (this.officialCardIds().has(charId)) return true;
     const data = this.dataFor(room);
-    return this.officialCardIds().has(charId) || Object.hasOwn(data['seat-art']?.chars || {}, charId)
+    return Object.hasOwn(this.safeData()['seat-art']?.chars || {}, charId) || Object.hasOwn(data['seat-art']?.chars || {}, charId)
       || cardEntries(data.chess, data.backups).has(charId);
+  }
+
+  cardSkinAllowed(room, charId, skinId) {
+    const data = this.dataFor(room), root = this.safeData();
+    const installed = root.assets?.chars?.[charId]?.skins?.[skinId] || data.assets?.chars?.[charId]?.skins?.[skinId];
+    return [root, data].some(d => d['seat-art']?.chars?.[charId]?.choices?.some(s => s.id === skinId))
+      || !!(installed?.portrait || installed?.portraitE2 || installed?.illust);
+  }
+
+  checkSeatCards(room) {
+    for (const seat of room.seats) {
+      if (!seat || seat.isBot) continue;
+      if (seat.card && !this.cardAllowed(room, seat.card)) seat.card = null;
+      if (seat.cardSkin && (!seat.card || !this.cardSkinAllowed(room, seat.card, seat.cardSkin))) seat.cardSkin = null;
+    }
   }
 
   /** Seat posters are cosmetic and never change battle outfits or loadouts. */
   card(session, { charId, skinId = '' }) {
     const room = this.roomOf(session);
-    const data = this.dataFor(room);
-    const all = data['seat-art']?.chars || {};
-    const installed = this.safeData().assets?.chars?.[charId]?.skins?.[skinId] || data.assets?.chars?.[charId]?.skins?.[skinId];
-    const knownSkin = all[charId]?.choices?.some(s => s.id === skinId) || installed && (installed.portrait || installed.portraitE2 || installed.illust);
-    if (charId && (!this.cardAllowed(room, charId) || skinId && !knownSkin)) return fail(ERR.BAD_MSG, 'unknown operator or skin');
+    if (charId && (!this.cardAllowed(room, charId) || skinId && !this.cardSkinAllowed(room, charId, skinId))) return fail(ERR.BAD_MSG, 'unknown operator or skin');
     if (!charId && skinId) return fail(ERR.BAD_MSG, 'unknown operator or skin');
     session.card = charId; session.cardSkin = skinId;
     const seat = room?.seatOf(session.playerId);
@@ -2443,7 +2502,8 @@ export class Lobby {
   /** Cosmetic preferences may change during a match; they never touch its battle specification. */
   humanSeat(idx, session, room = null) {
     const card = session.card && this.cardAllowed(room, session.card) ? session.card : null;
-    const cardFields = session.card ? (card ? { card, cardSkin: session.cardSkin || null } : {}) : { card: null, cardSkin: null };
+    const cardSkin = card && session.cardSkin && this.cardSkinAllowed(room, card, session.cardSkin) ? session.cardSkin : null;
+    const cardFields = session.card && !card ? {} : { card, cardSkin };
     return {
       seat: idx, playerId: session.playerId, name: session.name, isBot: false, ready: false, connected: session.connected, left: false,
       loadout: session.loadout || null,
@@ -2589,13 +2649,14 @@ export class Lobby {
 
   genCode(releasable = null) {
     if (this.opts.roomCode) {
+      if (this.recovery?.reserved(this.opts.roomCode)) return null;
       const held = this.rooms.get(this.opts.roomCode);
       return !held || held === releasable ? this.opts.roomCode : null;
     }
     for (let attempt = 0; attempt < 1000; attempt++) {
       let code = '';
       for (let i = 0; i < ROOM_CODE_LEN; i++) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
-      if (!this.rooms.has(code)) return code;
+      if (!this.rooms.has(code) && !this.recovery?.reserved(code)) return code;
     }
     return null;
   }
@@ -2655,6 +2716,11 @@ export class Lobby {
     if (!room.match) for (const seat of room.seats) {
       if (seat?.isBot && seat.botBand && !this.validBotBand(room, seat.botBand)) seat.botBand = null;
     }
+    // Empty seats do not count towards pool sizes. A changed roster invalidates the old partition.
+    if (!room.match && room.poolOrder && !validPoolOrder(room.poolOrder, room.seats)) {
+      room.poolOrder = null;
+      for (const seat of room.activeHumans()) if (seat.playerId !== room.hostId) seat.ready = false;
+    }
     this.matchmaking.reconcile(room);
     const rec = reconcileAiTakeover(this, room);
     if (rec && typeof rec.then === 'function') {
@@ -2683,6 +2749,15 @@ export class Lobby {
     const data = encode(room.toState(this.now()));
     for (const session of this.memberSessions(room)) sendRaw(session.ws, data);
     this.broadcastAvatars(room);
+    if (room.replay?.likes) {
+      const likes = room.replay.likes;
+      const remaining = room.activeHumans().filter(s => likes.participants.has(s));
+      if (!likes.sentInitial || remaining.length !== likes.participants.size) {
+        likes.participants = new Set(remaining);
+        likes.sentInitial = true;
+        for (const session of this.memberSessions(room)) this.sendLikes(room, session);
+      }
+    }
   }
 
   sendState(room, session, includeChat = true) {
@@ -2749,6 +2824,39 @@ export class Lobby {
     return OK;
   }
 
+  setPoolOrder(session, { order }) {
+    const room = this.roomOf(session);
+    if (!room) return fail(ERR.NOT_IN_ROOM);
+    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
+    if (room.match) return fail(ERR.ROOM_STARTED);
+    if (room.mode !== 'coop' || room.independentPools || (order !== null && !validPoolOrder(order, room.seats))) return fail(ERR.BAD_TARGET);
+    if (room.poolOrder?.join() !== order?.join()) {
+      room.poolOrder = order?.slice() ?? null;
+      this.changeCoopRule(room, session);
+    }
+    return OK;
+  }
+
+  setSpeedVote(session, { on }) {
+    const room = this.roomOf(session);
+    if (!room) return fail(ERR.NOT_IN_ROOM);
+    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
+    if (room.match) return fail(ERR.ROOM_STARTED);
+    if (room.mode !== 'coop' || typeof on !== 'boolean') return fail(ERR.BAD_TARGET);
+    if (room.speedVoteEnabled !== on) {
+      room.speedVoteEnabled = on;
+      this.changeCoopRule(room, session);
+    }
+    return OK;
+  }
+
+  changeCoopRule(room, session) {
+    this.dropReplay(room, session.playerId);
+    for (const seat of room.activeHumans()) if (seat.playerId !== room.hostId) seat.ready = false;
+    this.matchmaking.leave(session);
+    this.broadcastState(room);
+  }
+
   setIndependentPools(session, { on }) {
     const room = this.roomOf(session);
     if (!room) return fail(ERR.NOT_IN_ROOM);
@@ -2757,11 +2865,9 @@ export class Lobby {
     if (room.mode !== 'coop') return fail(ERR.BAD_TARGET);
     if (typeof on !== 'boolean') return fail(ERR.BAD_MSG);
     if (room.independentPools !== on) {
-      this.dropReplay(room, session.playerId);
       room.independentPools = on;
-      for (const seat of room.seats) if (seat && !seat.isBot && seat.playerId !== room.hostId) seat.ready = false;
-      this.matchmaking.leave(session);
-      this.broadcastState(room);
+      room.poolOrder = null;
+      this.changeCoopRule(room, session);
     }
     return OK;
   }
@@ -2981,8 +3087,7 @@ export class Lobby {
     room.pluginsChanged = null;
     room.pluginNoticeKeys = {};
     room.replay = null;
-    const data = this.dataFor(room);
-    const operators = chessCharIds(data);
+    this.checkSeatCards(room);
     for (const s of [...room.seats, ...room.spectators]) {
       if (!s || /** @type {any} */ (s).isBot) continue;
       const seat = /** @type {Seat} */ (s);
@@ -2994,7 +3099,6 @@ export class Lobby {
       if (s.playerId !== room.hostId) s.ready = false;
       s.loadout = null; s.ops = null; s.notOwned = null; s.diy = null;
       s.loadoutCs = null; s.notOwnedCs = null; s.diyCs = null;
-      if (s.card && !operators.has(s.card)) s.card = null;
     }
     this.log.info(`[lobby] ${room.code} version → ${version} (${how})`);
     this.broadcastState(room);

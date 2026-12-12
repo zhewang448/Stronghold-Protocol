@@ -26,6 +26,7 @@ import { serialize, deserialize } from 'node:v8';
 //                                           'end' back; a match that cannot be created posts 'failed', and so does one whose
 //                                           opts.version (absent: act2autochess) is not the installed data's version
 //                                           (shared/versions.js versionOfData; DESIGN §35.23 — an official version's host)
+//                                           A restore posts 'restored' only after re-entering PREP successfully.
 //   { type: 'call', matchId, method, args, id? }   one MATCH INTERFACE call; with `id` its answer is posted as 'reply'
 //   { type: 'dispose', matchId }            the match is disposed and forgotten
 // Logs go to the main process ('log': its logger prefixes them with the set's `[cs:<8 hex>]`).
@@ -216,24 +217,46 @@ function diag(match) {
   };
 }
 
+// IPC bounds error strings by UTF-8 bytes. A long localized validation error must still reach the lobby.
+function errorText(error) {
+  let bytes = 0, result = '';
+  for (const ch of String(error?.message || error)) {
+    bytes += Buffer.byteLength(ch);
+    if (bytes > HOST_IPC_LIMITS.error) break;
+    result += ch;
+  }
+  return result;
+}
+
 function create(matchId, opts) {
   // an official version's match runs on that version's data only (DESIGN §35.23): never another version's data set
   const want = typeof opts.version === 'string' ? opts.version : DEFAULT_VERSION;
   if (want !== versionOfData(installed)) {
     log.error(`[host] match ${matchId} asks for version ${want}, this host runs ${versionOfData(installed)}`);
-    post({ type: 'failed', matchId, error: `version ${want} is not this host's (${versionOfData(installed)})` });
+    post({ type: 'failed', matchId, error: errorText(`version ${want} is not this host's (${versionOfData(installed)})`) });
     return;
   }
   const sched = options.virtualTime && VirtualScheduler ? new VirtualScheduler({ start: Date.now() }) : null;
+  const { restoreBytes, ...matchOpts } = opts;
+  let restoring = !!restoreBytes;
+  const onPrepSnapshot = (m, snap) => {
+    // rewindToPrep captures the very PREP being restored before it can tell whether restoration succeeded.
+    if (restoring) return;
+    const bytes = serialize(recoveryTools.recoveryPayload(m, snap)).toString('base64');
+    const message = { type: 'recovery', matchId, bytes };
+    if (boundedJson(message, HOST_IPC_LIMITS.message)) post(message);
+    else log.error('[recovery] snapshot exceeds IPC limit');
+  };
   let match;
-  extensions.syncExtensionSettings(opts.extensionSettings);
   try {
+    if (sandbox && restoring) throw new Error('sandbox matches cannot restore binary snapshots');
+    extensions.syncExtensionSettings(opts.extensionSettings);
     match = new MatchClass({
       ...(options.matchOptions || {}),
-      ...opts,
+      ...matchOpts,
       // the content set installed at boot (server/data.js getData)
       data: installed,
-      ...(opts.captureRecovery ? { onPrepSnapshot: (m, snap) => { const bytes = serialize(recoveryTools.recoveryPayload(m, snap)).toString('base64'); const message = { type: 'recovery', matchId, bytes }; if (boundedJson(message, HOST_IPC_LIMITS.message)) post(message); else log.error('[recovery] snapshot exceeds IPC limit'); } } : {}),
+      ...(opts.captureRecovery && !sandbox ? { onPrepSnapshot } : {}),
       // the match names itself in its lines ([match <code>] …), as in the server process (the host adds [cs:<8 hex>])
       log,
       now: Date.now,
@@ -253,15 +276,21 @@ function create(matchId, opts) {
     });
   } catch (e) {
     log.error(`[host] match ${matchId} could not be created`, e);
-    post({ type: 'failed', matchId, error: String(e?.message || e).slice(0, 300) });
+    post({ type: 'failed', matchId, error: errorText(e) });
     return;
   }
   matches.set(matchId, match);
-  try { if (opts.restoreBytes) recoveryTools.restoreMatch(match, deserialize(Buffer.from(opts.restoreBytes, 'base64'))); else match.start(); } catch (e) {
+  try {
+    if (restoring) {
+      recoveryTools.restoreMatch(match, deserialize(Buffer.from(restoreBytes, 'base64')));
+      restoring = false;
+      post({ type: 'restored', matchId });
+    } else match.start();
+  } catch (e) {
     log.error(`[host] match ${matchId} failed to start`, e);
     matches.delete(matchId);
     try { match.dispose?.(); } catch { /* ignore */ }
-    post({ type: 'failed', matchId, error: String(e?.message || e).slice(0, 300) });
+    post({ type: 'failed', matchId, error: errorText(e) });
     return;
   }
   if (sched) pump(match, sched);
@@ -326,8 +355,8 @@ function run() {
     booted = true;
     post({ type: 'ready' });
     for (const m of queue.splice(0)) handle(m);
-  }, (e) => {
-    post({ type: 'boot-error', error: String(e?.message || e).slice(0, 300) });
+  }).catch((e) => {
+    post({ type: 'boot-error', error: errorText(e) });
     log.error('[host] the content set did not boot', e);
     setTimeout(() => process.exit(1), 50);
   });

@@ -154,9 +154,10 @@ function filesJson(files) {
   return `{${block([...files].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(fileLine))}}`;
 }
 
-/** MANIFEST.json's text (server/update.js parseManifest reads it). @param {{ app: string, files: Map }} m */
-export function manifestText({ app, files }) {
-  return `{"format":${UPDATE_FORMAT},"app":${JSON.stringify(app)},"files":${filesJson(files)}}\n`;
+/** MANIFEST.json's text (server/update.js parseManifest reads it). @param {{ app: string, files: Map, runtimeTools?: string[] }} m */
+export function manifestText({ app, files, runtimeTools }) {
+  const tools = runtimeTools ? `"runtimeTools":${JSON.stringify(runtimeTools)},` : '';
+  return `{"format":${UPDATE_FORMAT},"app":${JSON.stringify(app)},${tools}"files":${filesJson(files)}}\n`;
 }
 
 /**

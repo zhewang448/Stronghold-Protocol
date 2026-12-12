@@ -80,7 +80,18 @@ export class MatchCombat {
     };
   }
 
+  // [ASSUMED] The preference survives rounds. Only the normal battle boundary samples it, before either runner starts.
+  speedVoteView() {
+    if (!this.speedVoteEnabled || ![PHASE.PREP, PHASE.COMBAT, PHASE.UNITE].includes(this.phase)
+      || this.round >= this.gd.bossRound) return null;
+    const eligible = this.humans().filter(ps => ps.alive && ps.connected).map(ps => ps.playerId);
+    const voters = eligible.filter(id => this.speedVoters.has(id));
+    return { eligible, voters, passed: eligible.length > 0 && eligible.length === voters.length,
+      active: this.phase !== PHASE.PREP && this.gameSpeed > this.baseGameSpeed };
+  }
+
   startCombat() {
+    if (this.speedVoteEnabled) this.gameSpeed = this.baseGameSpeed * (this.speedVoteView()?.passed ? 2 : 1);
     if (this.clientCombat) { this._startCombatClient(); return; }
     this.phase = PHASE.COMBAT;
     const alive = this.alivePlayers();

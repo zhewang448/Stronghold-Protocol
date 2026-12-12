@@ -8,26 +8,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findSpecifiers } from '../tools/check-imports.mjs';
-import { isPlayerFile, plan, resolveSpecifier, trackedFiles } from '../tools/package.mjs';
+import { isPlayerFile, plan, resolveSpecifier } from '../tools/package.mjs';
 import {
   LLM_RELEASE_EXCLUDE, LLM_RELEASE_MARKER, LLM_RELEASE_MARKER_TEXT, isLlmReleasePath, omitLlmFromRelease,
 } from '../server/match/llmRelease.js';
-import { llmIntegrationEnabled, llmIntegrationEnabledNow, LLM_IGNORED_LOG, releaseIgnoresExternalAi, EXTERNAL_BOT } from '../server/match/llmGate.js';
+import { llmIntegrationEnabled, llmIntegrationEnabledNow, LLM_IGNORED_LOG } from '../server/match/llmGate.js';
 import { BOT_STRATEGIES, getBotStrategy } from '../server/match/botStrategies.js';
 import { TestClient } from './helpers/wsClient.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Tracked paths, plus the gate modules when this checkout has not indexed them yet. */
-function releasePaths() {
-  const tracked = trackedFiles(ROOT);
-  const have = new Set(tracked);
-  const extra = ['server/match/llmGate.js', 'server/match/llmRelease.js'].filter((rel) => !have.has(rel) && fs.existsSync(path.join(ROOT, rel)));
-  return extra.length ? [...tracked, ...extra] : tracked;
-}
-
 test('the release file list omits the LLM integration and still ships the built-in bot', () => {
-  const p = plan(ROOT, { paths: releasePaths(), lite: true, allowDirty: true, scan: false, measure: false });
+  const p = plan(ROOT, { lite: true, allowDirty: true, scan: false, measure: false });
   assert.deepEqual(p.problems, []);
   const shipped = new Set(p.files);
   for (const rel of LLM_RELEASE_EXCLUDE) {

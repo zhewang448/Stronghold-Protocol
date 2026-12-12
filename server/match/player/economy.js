@@ -247,6 +247,27 @@ export class PlayerEconomy {
     this.dirty();
   }
 
+  /** Gain and merge hooks see the paid price and sold slot. Undo that reservation if acquisition refuses
+   * the card, before dispatching purchase or spending effects. Reward charges retain their effect ledger. */
+  _gainDisplayed(slot, price, source) {
+    const reason = source === 'buy' ? 'buy' : 'effect';
+    if (price > 0) this.spend(price, reason);
+    const piece = slot.kind === 'chess' ? this.acquireChess(slot.id, { source }) : this.acquireItem(slot.id, { source, displayed: true });
+    if (piece) return piece;
+    slot.sold = false;
+    if (price > 0) {
+      this.funds += price;
+      this.stats.gold -= price;
+      this.round.spent -= price;
+      if (this.economy) {
+        const { expense } = this.economy;
+        expense[reason] -= price;
+        if (!expense[reason]) delete expense[reason];
+      }
+    }
+    return null;
+  }
+
   /**
    * g.buy {slot}. A full regular hand refuses every purchase, also one whose copy would complete a merge at once (PRTS
    * 卫戍协议/帮助 §手牌区 "当常规手牌区全满无空位时，玩家将无法执行使手牌溢出的操作" — "例如招募/购入等通常情况下会增加手牌的
@@ -262,28 +283,15 @@ export class PlayerEconomy {
     const price = this.priceOf(slot);
     if (this.funds < price) return fail(ERR.NO_FUNDS);
     const handFull = this.equipHand ? this.handSlot(slot.kind) < 0 : freeSlot(this.hand) < 0;
-    let piece;
     if (slot.kind === 'chess') {
-      const rec = this.gd.chess(slot.id);
-      // a DIY slot sells only as this player's own 自选 piece (a slotted slot's record carries `diyFor`)
-      if (!rec || (rec.isDiy && !rec.diyFor) || this.m.chessExcluded(rec)) return fail(ERR.BAD_TARGET);
-      // Already displayed operators stay purchasable after stock runs out (#498; 路标月报#2,
-      // BV1eLXXBqEgF 2:50–2:57: nine owned + four shop offers => thirteen owned).
-      // acquireChess records every copy, including the deficit; future rolls still exclude empty stock.
-      if (handFull) return fail(ERR.HAND_FULL);
-      this.spend(price, 'buy');
-      slot.sold = true;
-      piece = this.acquireChess(slot.id, { source: 'buy' });
-    } else {
-      if (!this.gd.item(slot.id)) return fail(ERR.BAD_TARGET);
-      // Already displayed equipment stays purchasable after stock runs out (#624, maintainer 2026-10-14).
-      // acquireItem records the debt on the receiver's group stock. Future rolls still exclude empty stock.
-      // SOLD_OUT is only this slot, already sold.
-      if (handFull) return fail(ERR.HAND_FULL);
-      this.spend(price, 'buy');
-      slot.sold = true;
-      piece = this.acquireItem(slot.id, { source: 'buy', displayed: true });
-    }
+      if (!this.acquirableChess(slot.id)) return fail(ERR.BAD_TARGET);
+    } else if (slot.kind !== 'item' || !this.gd.item(slot.id)) return fail(ERR.BAD_TARGET);
+    // Already displayed operators (#498, BV1eLXXBqEgF 2:50–2:57) and equipment (#624, maintainer 2026-10-14)
+    // stay purchasable after stock runs out. The acquisition records the deficit for future rolls.
+    if (handFull) return fail(ERR.HAND_FULL);
+    slot.sold = true;
+    const piece = this._gainDisplayed(slot, price, 'buy');
+    if (!piece) return fail(ERR.BAD_TARGET);
     this.stats.buys++;
     this.round.buys++;
     this.m.dispatch(this, 'onBuy', { piece, slot, price, kind: slot.kind });

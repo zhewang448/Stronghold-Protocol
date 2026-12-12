@@ -2068,8 +2068,8 @@ export class UnitView {
 
   // ---- per frame -------------------------------------------------------------------------------------------
 
-  /** @param {number} dt real seconds @param {any} cam camera @param {number} t real clock */
-  update(dt, cam, t) {
+  /** @param {number} dt playback seconds @param {any} cam camera @param {number} t clock @param {number} [frameDt] visual transition time */
+  update(dt, cam, t, frameDt = dt) {
     if (this.destroyed) return;
     this._syncMotes(dt * (this.ctx.animRate?.() ?? 1));
     if (this._pendingDeployElapsed != null) this._pendingDeployElapsed += dt * (this.ctx.animRate?.() || 1);
@@ -2151,7 +2151,7 @@ export class UnitView {
     this.placed = true;
     const s = p.s;
     // fades
-    if (this.fadeIn < 1) this.fadeIn = Math.min(1, this.fadeIn + dt * 4);
+    if (this.fadeIn < 1) this.fadeIn = Math.min(1, this.fadeIn + frameDt * 4);
     // Spawn metadata can precede a first snapshot: an immediately loaded passenger is absent from it.
     let alpha = this._seen === false ? 0 : this.fadeIn;
     if (this.down) {
@@ -2199,7 +2199,7 @@ export class UnitView {
     // model / fallback
     const spineShown = this.actor && this.spineReady;
     if (spineShown) {
-      if (this.swapT < 1) this.swapT = Math.min(1, this.swapT + dt * 5);
+      if (this.swapT < 1) this.swapT = Math.min(1, this.swapT + frameDt * 5);
       this.fallback.alpha = 1 - this.swapT;
       this.fallback.visible = this.swapT < 1;
       const sc = s * UNIT.modelScale * this.modelK;

@@ -2,6 +2,7 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
+import { seedReleaseRead } from '../helpers/releaseNotes.js';
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const ENABLED = process.env.SP_E2E === '1' && existsSync(CHROME);
 describe('personal data backup and domain migration', { skip: !ENABLED }, () => {
@@ -26,6 +27,7 @@ describe('personal data backup and domain migration', { skip: !ENABLED }, () => 
     page.setDefaultTimeout(30000);
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewport({ width, height });
+    await seedReleaseRead(page, { film: true });
     const seed = await page.evaluateOnNewDocument((large) => {
       localStorage.setItem('sp.name', 'BackupDoc');
       localStorage.setItem('sp.pref.localAccount', JSON.stringify({ tag: '4321' }));
@@ -43,10 +45,19 @@ describe('personal data backup and domain migration', { skip: !ENABLED }, () => 
     const handle = await page.evaluateHandle((selector, label) => [...document.querySelectorAll(selector)].find((b) => b.textContent.trim() === label), selector, label);
     await handle.asElement().click(); await handle.dispose();
   }
-  async function panel(page) {
-    const entry = await page.evaluateHandle(() => [...document.querySelectorAll('.hub-right .hub-tile')].find((b) => b.textContent.includes('导出 / 导入个人数据')));
+  async function personalTools(page) {
+    await page.click('[data-testid=hub-personal-data]');
+    await page.waitForSelector('.hub-personal-tools .hub-tile');
+    await page.evaluate(() => document.getAnimations().forEach((a) => { if (a.effect?.getTiming().iterations !== Infinity) a.finish(); }));
+  }
+  async function openBackup(page) {
+    const entry = await page.evaluateHandle(() => [...document.querySelectorAll('.hub-personal-tools .hub-tile')].find((b) => b.textContent.includes('导出 / 导入个人数据')));
     await entry.asElement().click(); await entry.dispose();
     await page.waitForSelector('.personal-data-modal'); await page.evaluate(() => document.getAnimations().forEach((a) => { if (a.effect?.getTiming().iterations !== Infinity) a.finish(); }));
+  }
+  async function panel(page) {
+    await personalTools(page);
+    await openBackup(page);
   }
   test('deployment migration default is prefilled and stays editable', async (t) => {
     const { page } = await open(t);
@@ -175,6 +186,7 @@ describe('personal data backup and domain migration', { skip: !ENABLED }, () => 
     const { context, page, errors } = await open(t);
     const old = await context.newPage();
     old.setDefaultNavigationTimeout(90000);
+    await seedReleaseRead(old, { film: true });
     await old.goto(oldServer.url, { waitUntil: 'domcontentloaded' });
     await old.waitForFunction(() => !!globalThis.__SP__);
     await old.evaluate(() => { localStorage.setItem('sp.name', 'OldDoc'); localStorage.setItem('sp.pref.localAccount', '{"tag":"6789"}'); });
@@ -199,13 +211,18 @@ describe('personal data backup and domain migration', { skip: !ENABLED }, () => 
   for (const [width, height] of [[1920, 1080], [1280, 720], [844, 390], [640, 360]]) {
     test(`entry inherits statistics sizing; dialog scroll and focus at ${width}x${height}`, async (t) => {
       const { page, errors } = await open(t, width, height, true);
-      const boxes = await page.evaluate(() => [...document.querySelectorAll('.hub-right .hub-tile')].map((e) => {
-        const r = e.getBoundingClientRect(); return { text: e.textContent, x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height, font: getComputedStyle(e.querySelector('.hub-tile__label')).fontSize };
+      await personalTools(page);
+      const boxes = await page.$$eval('.hub-personal-tools .hub-tile', (tiles) => tiles.map((e) => {
+        const r = e.getBoundingClientRect(), label = e.querySelector('.hub-tile__label');
+        return { text: label.textContent.trim(), x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width,
+          font: getComputedStyle(label).fontSize, hit: e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
       }));
-      const stats = boxes.find((b) => b.text.includes('统计数据')), personal = boxes.find((b) => b.text.includes('导出 / 导入个人数据'));
+      assert.deepEqual(boxes.map((b) => b.text), ['统计数据', '导出 / 导入个人数据', '找回数据']);
+      const [stats, personal, recovery] = boxes;
       assert.equal(personal.width, stats.width); assert.equal(personal.font, stats.font);
-      assert.ok(personal.y >= stats.bottom && personal.right <= width && personal.bottom <= height);
-      await panel(page);
+      assert.ok(personal.y >= stats.bottom && recovery.y >= personal.bottom, JSON.stringify(boxes));
+      assert.ok(personal.hit && personal.x >= 0 && personal.y >= 0 && personal.right <= width && personal.bottom <= height, JSON.stringify(personal));
+      await openBackup(page);
       await page.screenshot({ path: `.cache/personal-data/dialog-${width}.png` });
       const fit = await page.$eval('.personal-data-modal', (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, scroll: e.scrollWidth, client: e.clientWidth }; });
       assert.ok(fit.x >= 0 && fit.y >= 0 && fit.right <= width && fit.bottom <= height);
@@ -217,7 +234,8 @@ describe('personal data backup and domain migration', { skip: !ENABLED }, () => 
       await page.screenshot({ path: `.cache/personal-data/dialog-${width}.png` });
       await page.keyboard.press('Escape');
       await page.waitForSelector('.personal-data-modal', { hidden: true });
-      assert.equal(await page.evaluate(() => document.activeElement?.textContent.includes('导出 / 导入个人数据')), true);
+      // The tools dialog closes when backup opens, so focus returns to the persistent lobby entry.
+      assert.equal(await page.evaluate(() => document.activeElement?.matches('[data-testid=hub-personal-data]')), true);
       await page.screenshot({ path: `.cache/personal-data/hub-${width}.png` });
       assert.deepEqual(errors, []);
     });
@@ -246,24 +264,39 @@ describe('personal data backup and domain migration', { skip: !ENABLED }, () => 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.title-screen');
     await page.evaluate(() => document.getAnimations().forEach((a) => { if (a.effect?.getTiming().iterations !== Infinity) a.finish(); }));
-    for (const [width,height] of [[1920,1080],[1280,720],[844,390],[640,360]]) {
-      await page.setViewport({width,height});
-      await page.screenshot({path:`.cache/personal-data/title-data-actions-${width}.png`});
-      const layout=await page.evaluate(()=>{
-        const group=document.querySelector('.title-data-actions'),start=document.querySelector('.title-login > .btn--primary');
-        const startBox=start.getBoundingClientRect(),groupBox=group.getBoundingClientRect();
-        return {top:groupBox.top,startBottom:startBox.bottom,right:groupBox.right,bottom:groupBox.bottom,
-          corner:document.querySelectorAll('.title-corner--tr .title-personal-data,.title-corner--tr .title-data-recover').length,
-          controls:[...group.querySelectorAll('button')].map(e=>{const r=e.getBoundingClientRect(),label=e.querySelector('.btn__label').getBoundingClientRect();return {text:e.textContent.trim(),height:r.height,x:r.x,y:r.y,right:r.right,bottom:r.bottom,hit:e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),fits:label.left>=r.left&&label.right<=r.right+1};})};
+    async function checkActions(width, height, suffix = '') {
+      await page.setViewport({ width, height });
+      await page.screenshot({ path: `.cache/personal-data/title-data-actions-${width}${suffix}.png` });
+      const layout = await page.evaluate(() => {
+        const group = document.querySelector('.title-data-actions');
+        return {
+          top: group.getBoundingClientRect().top,
+          startBottom: document.querySelector('.title-login > .btn--primary').getBoundingClientRect().bottom,
+          footerTop: document.querySelector('.title-foot').getBoundingClientRect().top,
+          corner: document.querySelectorAll('.title-corner--tr .title-personal-data,.title-corner--tr .title-data-recover').length,
+          controls: [...group.querySelectorAll('button')].map((e) => {
+            const b = e.getBoundingClientRect(), label = e.querySelector('.btn__label').getBoundingClientRect();
+            return { text: e.textContent.trim(), height: b.height, x: b.x, y: b.y, right: b.right, bottom: b.bottom,
+              hit: e.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)),
+              fits: label.left >= b.left && label.right <= b.right + 1 };
+          }),
+        };
       });
-      assert.equal(layout.corner,0);assert.ok(layout.top>=layout.startBottom,JSON.stringify(layout));
-      assert.equal(layout.controls.length,2);
-      for(const row of layout.controls){assert.ok(row.hit,JSON.stringify({width,height,layout}));assert.ok(row.height>=44);assert.ok(row.fits,JSON.stringify({width,height,layout}));assert.ok(row.x>=0&&row.y>=0&&row.right<=width&&row.bottom<=height,JSON.stringify({width,height,layout}));}
+      const detail = JSON.stringify({ width, height, layout });
+      assert.equal(layout.corner, 0);
+      assert.ok(layout.top >= layout.startBottom, detail);
+      assert.equal(layout.controls.length, 2);
+      for (const row of layout.controls) {
+        assert.ok(row.hit && row.height >= 44 && row.fits, detail);
+        assert.ok(row.x >= 0 && row.y >= 0 && row.right <= width && row.bottom <= Math.min(height, layout.footerTop), detail);
+      }
     }
-    await page.evaluate(async()=>{const {switchLang}=await import('/js/ui/lang.js');await switchLang('en');});
-    await page.screenshot({path:'.cache/personal-data/title-data-actions-640-en.png'});
-    assert.equal(await page.$eval('.title-data-actions',group=>[...group.querySelectorAll('button')].every(e=>{const r=e.getBoundingClientRect(),label=e.querySelector('.btn__label').getBoundingClientRect();return r.height>=44&&label.right<=r.right+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})),true);
-    await page.evaluate(async()=>{const {switchLang}=await import('/js/ui/lang.js');await switchLang('zh');});
+    for (const [width, height] of [[1920, 1080], [1280, 720], [844, 390], [640, 360]]) {
+      await checkActions(width, height);
+    }
+    await page.evaluate(async () => { const { switchLang } = await import('/js/ui/lang.js'); await switchLang('en'); });
+    await checkActions(640, 360, '-en');
+    await page.evaluate(async () => { const { switchLang } = await import('/js/ui/lang.js'); await switchLang('zh'); });
     await page.screenshot({ path: '.cache/personal-data/title-640.png' });
     const button = await page.evaluateHandle(() => [...document.querySelectorAll('.title-screen button')].find((b) => b.textContent.trim() === '导出 / 导入个人数据'));
     assert.equal(await button.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), true);

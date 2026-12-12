@@ -26,7 +26,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { runningInstance } from '../server/instance.js';
-import { acquireLease, superviseServer, openTunnel } from './host-runtime.mjs';
 // 打开浏览器只有一份实现（走 shell 关联 = 默认浏览器，且不会把浏览器拉成提权）
 import { openBrowser as openInBrowser } from './open-browser.mjs';
 
@@ -38,9 +37,10 @@ if (Number(process.versions.node.split('.')[0]) < 22) {
   process.exit(1);
 }
 
-const { c, mark } = await import('../tools/setup.mjs');
-const { probePort, classifyAddresses, hostUrl, KIND_LABEL } = await import('../tools/doctor.mjs');
-const { applyPendingUpdate, UPDATE_FILE } = await import('../server/update.js');
+const { applyPendingUpdate, UPDATE_FILE, launchImportError } = await import('../server/update.js');
+const [{ c, mark }, { probePort, classifyAddresses, hostUrl, KIND_LABEL }, { acquireLease, superviseServer, openTunnel }] =
+  await Promise.all([import('../tools/setup.mjs'), import('../tools/doctor.mjs'), import('./host-runtime.mjs')])
+    .catch(error => launchImportError(ROOT, error));
 const { parseTestModeEnv, testModeGate, unrecognizedTestMode } = await import('../server/testMode.js');
 
 /** The values --scripts takes: off, or a mode server/plugins/policy.js reads from SP_PLUGIN_SCRIPTS. */

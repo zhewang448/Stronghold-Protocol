@@ -188,6 +188,7 @@ test('boot apply: a file the server runs that does not match MANIFEST.json stops
     const { lines, log } = quiet();
     const r = applyPendingUpdate(dir, { log });
     assert.equal(r.state, 'failed');
+    assert.deepEqual([r.passed, r.checked], [0, 2]);
     assert.deepEqual(r.fatal, ['data/chess.json', 'server/index.js']);
     assert.ok(has(dir, 'server/old.js') && has(dir, UPDATE_FILE) && !has(dir, APPLIED_FILE));
     const text = lines.filter(([k]) => k === 'error').map((l) => l[1]).join('\n');
@@ -224,6 +225,8 @@ test('boot apply: a missing or foreign MANIFEST.json stops the start; docs-only 
     q = quiet();
     const r = applyPendingUpdate(c, { log: q.log });
     assert.equal(r.state, 'applied');
+    assert.deepEqual([r.passed, r.checked], [1, 5]);
+    assert.ok(q.lines.some(([level, text]) => level === 'log' && text.includes('1/5 files verified')));
     assert.deepEqual(r.notes, ['README.md', 'node_modules/ws/README.md', 'scripts/start.sh']);
     assert.deepEqual(r.art, ['public/assets/x.png']);
     const warned = q.lines.filter(([k]) => k === 'warn').map((l) => l[1]).join('\n');
@@ -325,7 +328,9 @@ test('what MANIFEST.json lists and what stops an update', () => {
   for (const f of ['server/index.js', 'data/chess.json', 'node_modules/ws/index.js', 'public/vendor/pixi.min.js', 'README.md', 'packs/index.json']) {
     assert.ok(inManifest(f), f);
   }
+  // A format-1 installation without runtimeTools must still protect its boot and recovery dependencies.
   for (const f of ['server/index.js', 'shared/constants.js', 'data/chess.json', 'public/js/main.js', 'public/vendor/pixi.min.js', 'packs/index.json',
+    'tools/assets/sources.mjs', 'scripts/host-runtime.mjs', 'scripts/apply-release-update.mjs', 'scripts/recover-release.mjs',
     'node_modules/ws/package.json', 'node_modules/ws/lib/websocket.js', 'node_modules/x/license.js', 'docs/research/03-operators.json', 'package.json']) {
     assert.ok(affectsRuntime(f), `${f} stops an update`);
   }

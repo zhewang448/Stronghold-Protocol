@@ -21,7 +21,7 @@ export class MatchUnite {
     const plan = this.unitePlan;
     if (this.phase !== PHASE.UNITE || !plan || plan.round >= plan.roundsMax || !uniteReserveHelpers(plan).length) return null;
     const eligible = this.uniteSkipVoters().map((ps) => ps.playerId);
-    return { id: `unite:${this.battlePrefix}:${this.round}:${plan.round}`,
+    return { id: plan.voteId,
       eligible, voters: eligible.filter((pid) => plan.skipVotes.has(pid)),
       needed: Math.floor(eligible.length / 2) + 1, passed: plan.skipRemaining, open: !!this.fields[0]?.live };
   }
@@ -42,7 +42,7 @@ export class MatchUnite {
   voteSkipUnite(ps, { voteId } = {}) {
     const vote = this.uniteSkipVoteView();
     if (!vote || !vote.open) return fail(ERR.WRONG_PHASE);
-    if (voteId != null && voteId !== vote.id) return fail(ERR.WRONG_PHASE);
+    if (!voteId || voteId !== vote.id) return fail(ERR.WRONG_PHASE);
     if (!vote.eligible.includes(ps.playerId)) return fail(ERR.BAD_TARGET, 'only connected manual humans may vote');
     if (vote.passed || this.unitePlan.skipVotes.has(ps.playerId)) return OK;
     this.unitePlan.skipVotes.add(ps.playerId);
@@ -51,6 +51,8 @@ export class MatchUnite {
   }
 
   startUnite(plan) {
+    // Each new wave gets a fresh identity, including a replay of the same wave after a console rewind.
+    plan.voteId = this.nextDraftId('unite-vote');
     if (this.clientCombat) { this._startUniteClient(plan); return; }
     this.phase = PHASE.UNITE;
     this.unitePlan = plan;

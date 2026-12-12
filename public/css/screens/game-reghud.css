@@ -29,6 +29,9 @@
   display: flex; flex-direction: column; align-items: flex-end;
   max-width: none; pointer-events: none;
   --reg-k-max: 1.3;
+  /* useRegFit publishes the scaled hit boxes immediately. The global reduced-motion
+     duration would otherwise start a 1ms transition from the previous scale. */
+  transition-property: none;
   transform: scale(var(--reg-k, var(--reg-k-max))); transform-origin: bottom right;
 }
 .shopbar--reg .shopbar__row {

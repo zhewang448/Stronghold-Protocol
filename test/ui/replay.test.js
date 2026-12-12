@@ -105,36 +105,76 @@ function makeRunnerRig() {
   };
 }
 
-/** Minimal in-memory IndexedDB fake for quota pruning & silent-fail tests. */
+/** Only the v2 requests used by the store. The browser tests exercise the actual schema upgrade. */
 function fakeIdb() {
-  const map = new Map();
-  const makeReq = (fn) => {
-    const req = {};
-    queueMicrotask(() => {
-      try { req.result = fn(); req.onsuccess?.(); } catch (e) { req.error = e; req.onerror?.(); }
-    });
-    return req;
-  };
-  const db = {
-    objectStoreNames: { contains: () => true },
-    createObjectStore() {},
-    transaction(_name, _mode) {
-      const tx = {};
-      const os = {
-        getAll: () => makeReq(() => [...map.values()]),
-        get: (id) => makeReq(() => map.get(id)),
-        put: (val) => { map.set(val.id, val); },
-        delete: (id) => { map.delete(id); },
-        clear: () => { map.clear(); },
-      };
-      queueMicrotask(() => tx.oncomplete?.());
-      return Object.assign(tx, { objectStore: () => os });
+  const stores = { replays: new Map(), metas: new Map() };
+  const idb = {
+    stores,
+    failNextMetaPut: false,
+    open(_name, version) {
+      assert.equal(version, 2);
+      const req = { result: db };
+      queueMicrotask(() => req.onsuccess?.());
+      return req;
     },
   };
-  return {
-    map,
-    open: () => makeReq(() => db),
+  const db = {
+    transaction(names, mode) {
+      const pending = [];
+      const writes = mode === 'readwrite';
+      const scope = new Map();
+      for (const name of Array.isArray(names) ? names : [names]) {
+        if (!Object.hasOwn(stores, name)) throw new Error('unknown replay store');
+        scope.set(name, writes ? new Map(stores[name]) : stores[name]);
+      }
+      let aborted = false;
+      function request(run) {
+        const req = {};
+        pending.push(() => { req.result = run(); req.onsuccess?.(); });
+        return req;
+      }
+      function mutate(run) {
+        if (!writes) throw new Error('read-only transaction');
+        return request(run);
+      }
+      const tx = {
+        abort() { aborted = true; },
+        objectStore(name) {
+          const rows = scope.get(name);
+          if (!rows) throw new Error('store outside transaction');
+          return {
+            get: id => request(() => structuredClone(rows.get(id))),
+            index(key) {
+              if (name !== 'metas' || key !== 'recordedAt') throw new Error('unknown replay index');
+              return { getAll: () => request(() => structuredClone([...rows.values()]).sort((a, b) => a.recordedAt - b.recordedAt)) };
+            },
+            put: row => mutate(() => {
+              if (name === 'metas' && idb.failNextMetaPut) {
+                idb.failNextMetaPut = false;
+                tx.abort();
+                return;
+              }
+              rows.set(row.id, structuredClone(row));
+            }),
+            delete: id => mutate(() => rows.delete(id)),
+            clear: () => mutate(() => rows.clear()),
+          };
+        },
+      };
+      queueMicrotask(() => {
+        // The getAll success callback may enqueue the entire eviction and replacement batch.
+        for (const run of pending) {
+          if (aborted) break;
+          run();
+        }
+        if (aborted) { tx.onabort?.(); return; }
+        if (writes) for (const [name, rows] of scope) stores[name] = rows;
+        tx.oncomplete?.();
+      });
+      return tx;
+    },
   };
+  return idb;
 }
 
 describe('replayStore format round-trip, privacy, and validation', () => {
@@ -196,20 +236,80 @@ describe('replayStore format round-trip, privacy, and validation', () => {
     assert.equal(diff.diffs.length, 3);
   });
 
-  it('prunes oldest replays when exceeding total quota and fails silently without IndexedDB', async () => {
+  it('fails silently without IndexedDB', async () => {
     const privateStore = createReplayStorage({ idb: () => null, store: createStore({ ready: false, ids: [], metas: [] }) });
     assert.equal(await privateStore.save(sampleReplay()), false);
     assert.equal(await privateStore.load('rep_test_1'), null);
+    assert.equal(await privateStore.remove('rep_test_1'), false);
+    assert.equal(await privateStore.clearAll(), false);
+    assert.deepEqual(await privateStore.refreshIndex(), []);
+  });
 
+  it('evicts by recording time and keeps bodies, summaries and the published index in sync on delete and clear', async () => {
     const idb = fakeIdb();
     const idxStore = createStore({ ready: false, ids: [], metas: [] });
     const storage = createReplayStorage({ idb: () => idb, maxCount: 2, maxTotalBytes: 1024 * 1024, store: idxStore });
-    await storage.save(sampleReplay({ id: 'r1', recordedAt: 100 }));
-    await storage.save(sampleReplay({ id: 'r2', recordedAt: 200 }));
-    await storage.save(sampleReplay({ id: 'r3', recordedAt: 300 }));
+    const checkIndex = async ids => {
+      const published = idxStore.get();
+      assert.equal(published.ready, true);
+      assert.deepEqual(published.ids, ids);
+      assert.deepEqual(published.metas.map(m => m.id), ids);
+      assert.deepEqual([...idb.stores.replays.keys()].sort(), [...ids].sort());
+      assert.deepEqual([...idb.stores.metas.keys()].sort(), [...ids].sort());
+      assert.deepEqual(await storage.refreshIndex(), published.metas, 'reloading the persisted summaries gives the same index');
+    };
+    // Import an older recording after a newer one, so insertion order cannot decide the eviction.
+    assert.equal(await storage.save(sampleReplay({ id: 'r2', recordedAt: 200 })), true);
+    assert.equal(await storage.save(sampleReplay({ id: 'r1', recordedAt: 100 })), true);
+    assert.equal(await storage.save(sampleReplay({ id: 'r3', recordedAt: 300 })), true);
     assert.deepEqual(idxStore.get().ids, ['r3', 'r2'], 'oldest replay r1 evicted');
+    await checkIndex(['r3', 'r2']);
     assert.equal(await storage.load('r1'), null);
-    assert.ok(await storage.load('r2'));
+    const body = await storage.load('r2');
+    assert.equal(body.id, 'r2');
+    const meta = idb.stores.metas.get('r2');
+    assert.equal(meta.battleCount, body.battles.length);
+    assert.ok(meta.byteSize > 0);
+    assert.ok(!Object.hasOwn(meta, 'battles'), 'the index carries no replay bodies');
+
+    assert.equal(await storage.remove('r2'), true);
+    await checkIndex(['r3']);
+    assert.equal(await storage.load('r2'), null);
+    assert.equal((await storage.load('r3')).id, 'r3');
+    assert.equal(await storage.clearAll(), true);
+    await checkIndex([]);
+    assert.equal(await storage.load('r3'), null);
+  });
+
+  it('counts a replaced replay only once against the byte quota', async () => {
+    const idb = fakeIdb();
+    const store = createStore({ ready: false, ids: [], metas: [] });
+    const first = createReplayStorage({ idb, store });
+    assert.equal(await first.save(sampleReplay({ id: 'r1', recordedAt: 100 })), true);
+    // Equal-length ids and timestamps keep the fixtures the same size without hard-coding the encoding.
+    const limited = createReplayStorage({ idb, store, maxTotalBytes: 2 * store.get().metas[0].byteSize });
+    assert.equal(await limited.save(sampleReplay({ id: 'r2', recordedAt: 200 })), true);
+    assert.equal(await limited.save(sampleReplay({ id: 'r1', recordedAt: 300 })), true);
+    assert.deepEqual(store.get().ids, ['r1', 'r2']);
+    assert.equal(await limited.save(sampleReplay({ id: 'r3', recordedAt: 400 })), true);
+    assert.deepEqual((await limited.refreshIndex()).map(m => m.id), ['r3', 'r1']);
+    assert.equal((await limited.load('r1')).recordedAt, 300);
+    assert.equal(await limited.load('r2'), null);
+  });
+
+  it('rolls back both the eviction and the new replay when the summary write aborts', async () => {
+    const idb = fakeIdb();
+    const store = createStore({ ready: false, ids: [], metas: [] });
+    const storage = createReplayStorage({ idb, store, maxCount: 1 });
+    assert.equal(await storage.save(sampleReplay({ id: 'r1', recordedAt: 100 })), true);
+    const before = store.get();
+    idb.failNextMetaPut = true;
+    assert.equal(await storage.save(sampleReplay({ id: 'r2', recordedAt: 200 })), false);
+    assert.equal(idb.failNextMetaPut, false, 'the write reached the summary store');
+    assert.equal(store.get(), before, 'no uncommitted index was published');
+    assert.deepEqual(await storage.refreshIndex(), before.metas);
+    assert.equal((await storage.load('r1')).id, 'r1');
+    assert.equal(await storage.load('r2'), null);
   });
 });
 

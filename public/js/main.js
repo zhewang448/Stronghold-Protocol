@@ -73,7 +73,7 @@ import { RecoveryHost, bootDomainGate } from './ui/domainRecovery.js';
 import { markGameEntry } from './ui/domainRecoveryModel.js';
 import { LobbyPluginHost } from './ui/pluginTag.js';
 import { installRehearsal } from './battle/rehearsal.js';
-import { recordResult, installStatsRecorder } from './ui/stats.js';
+import { recordId, recordResult, installStatsRecorder } from './ui/stats.js';
 import { installSettingsViews, loadoutStore, installLoadoutSync, installOwnershipSync, installDiySync, installSkinsSync, installCardSync, installCardArtSync, installAvatarSync } from './ui/loadoutSync.js';
 import { installNamecardSync } from './ui/namecards.js';
 import { installBondPlanSync } from './ui/bondPlan.js';
@@ -287,6 +287,12 @@ function wireNet() {
   net.on('replaced', () => toast(t('该身份已在其他页面登录，本页已断开'), 'warn', { ttl: 6000 }));
   net.on('unhandledError', (err) => toastError(err));
   net.on('room.state', onRoomState);
+  net.on('room.likes', msg => {
+    const { room, match } = store.get();
+    if (!room || room.inMatch || !match.result || !msg.matchId || match.public?.matchId !== msg.matchId) return;
+    store.patch('match', { likes: payload(msg) });
+    if (msg.from) toast(t('{name} 赞了你', { name: msg.from }), 'info');
+  });
   net.on('room.avatars', message => {
     const state = store.get();
     if (message.code !== state.room?.code && !(state.room?.inMatch && message.code === state.roomAvatars?.code)) return;
@@ -332,6 +338,10 @@ function wireNet() {
   net.on('m.public', (msg) => {
     matchAt = Date.now();
     const prev = store.get().match.public;
+    const cut = msg.replayCuts?.at(-1), previousCut = prev?.replayCuts?.at(-1);
+    if (cut && (cut[0] !== previousCut?.[0] || cut[1] !== previousCut?.[1])) {
+      activeReplayRecorder?.applyRewind(msg.replayCuts);
+    }
     if (prev?.phase !== msg.phase || prev?.round !== msg.round) store.set({ pings: [] });
     store.patch('match', { public: payload(msg) }); maybeFinishRestore();
   });
@@ -354,6 +364,7 @@ function wireNet() {
     },
   }) : null;
   activeReplayRecorder = replayRecorder;
+  let warnedReplayId = null;
 
   net.on('m.field', (msg) => store.patch('match', { field: payload(msg) }));
   net.on('m.result', (msg) => {
@@ -368,6 +379,12 @@ function wireNet() {
     if (s.room?.test !== true && s.match.public?.test !== true) {
       recordResult(res, { myId: s.me.playerId, roomMode: s.room?.mode ?? null, vs: s.room?.content?.vs ?? null, content: s.room?.content ?? null, version: isDefaultVersion(version) ? null : version, now: Date.now() });
       if (replayRecorder && settingsStore.get().autoSaveReplay !== false) {
+        const warnOnce = (text) => {
+          const id = recordId(res, s.me.playerId);
+          if (warnedReplayId === id) return;
+          warnedReplayId = id;
+          toast(text, 'warn', { ttl: 6000 });
+        };
         try {
           const pkg = replayRecorder.finalize(res, {
             pub: s.match.public,
@@ -375,8 +392,12 @@ function wireNet() {
             content: s.room?.content ?? null,
             version: isDefaultVersion(version) ? null : version,
           });
-          if (pkg) replayStorage.save(pkg).catch(() => {});
-        } catch { /* silent fallback */ }
+          if (pkg) replayStorage.save(pkg).then(saved => {
+            if (!saved) warnOnce(t('战斗回放未保存，请检查本机存储空间和浏览器权限。'));
+          });
+        } catch (err) {
+          warnOnce(t('战斗回放录制失败（{code}）', { code: err?.code || 'replay-invalid' }));
+        }
       } else {
         replayRecorder?.reset();
       }

@@ -122,11 +122,21 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-  # Compare the full corpus once, independently of the OS × Node test matrix; never update expected results here.
+  # Each version owns a complete corpus. Keep it out of the OS × Node test shards.
   golden:
-    name: golden (full corpus, ubuntu, node 22)
+    name: golden (${{ matrix.version }}, ubuntu, node 22)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version:
+          - act2autochess
+          - act2autochess@V2_1
+          - act1autochess
+          - act1autochess@V1_1
+          - act3autochess@V3_1
+          - act3autochess@V3_1_1
     steps:
       - uses: actions/checkout@v7
 
@@ -139,4 +149,4 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Full Golden regression check
-        run: npm run golden
+        run: npm run golden -- --version "${{ matrix.version }}"

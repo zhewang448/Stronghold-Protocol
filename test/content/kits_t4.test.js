@@ -662,7 +662,7 @@ test('缄默德克萨斯 S3 (passive): deploy burst 2 × 115 % arts + 1.5 s stun
   const u = h.unit(id);
   approx(u.s.aspd, u.base.aspd + t1.attack_speed, 1e-9, 'swordplay ASPD');
   approx(u.s.dmgTakenMul, 1 - t1.damage_resistance, 1e-9);
-  const es = [h.spawn('enemy_dummy', { pos: [9, 4] }), h.spawn('enemy_dummy', { pos: [11, 6] }), h.spawn('enemy_dummy', { pos: [10, 4] })];
+  for (const pos of [[9, 4], [11, 6], [10, 4]]) h.spawn('enemy_dummy', { pos });
   h.b.retreat(u);
   assert.ok(h.b.redeploy(u));
   approx(u.s.atk, u.base.atk * (1 + t0.atk), 1e-9, 'ATK +20 % during the passive');
@@ -726,15 +726,14 @@ test('泥岩 S2: after 5 hits the next attack heals 4 % and deals 190 % phys to 
   assert.equal(u.findBuff('mudrok:layers').shieldHits, t0.times, '1 layer on deploy');
   const side = h.spawn('enemy_dummy', { pos: [11, 6] });   // diagonal: outside her normal range
   const hitter = h.spawn('enemy_sarkaz', { pos: [10, 5] }); // blocked, attacks her
-  h.runUntil(() => noisy(h, 'damaged').some((c) => c.source === hitter && c.target === u), 5);
+  assert.ok(h.runUntil(() => noisy(h, 'damaged').some((c) => c.source === hitter && c.target === u), 5), 'first hit arrives');
   const first = noisy(h, 'damaged').find((c) => c.source === hitter && c.target === u);
   assert.equal(first.amount, 0, 'first hit absorbed by the layer');
   assert.ok(noisy(h, 'heal').some((c) => c.source === u && c.target === u), 'broken layer heals');
-  const second = noisy(h, 'damaged').filter((c) => c.source === hitter && c.target === u && c.amount > 0);
-  h.runUntil(() => noisy(h, 'damaged').filter((c) => c.source === hitter && c.target === u && c.amount > 0).length >= 1, 5);
-  const hit = noisy(h, 'damaged').find((c) => c.source === hitter && c.target === u && c.amount > 0);
+  const unshielded = (c) => c.source === hitter && c.target === u && c.amount > 0;
+  assert.ok(h.runUntil(() => noisy(h, 'damaged').some(unshielded), 5), 'a hit deals damage after the layer breaks');
+  const hit = noisy(h, 'damaged').find(unshielded);
   approx(hit.amount, Math.max(300 - u.s.def, 15) * (1 - t1.damage_resistance), 1e-6, 'sarkaz −30 %');
-  assert.ok(second.length >= 0);
   assert.ok(h.runUntil(() => u.skill.activations >= 1, 30));
   h.run(u.s.interval + 0.1);
   const slam = dmgBy(h, u, (c) => c.dmg.isSkill);

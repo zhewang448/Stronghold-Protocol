@@ -123,6 +123,8 @@ export class SharedBossPool {
   constructor(hp, { onHit = null } = {}) {
     this.maxHp = Math.max(1, hp);
     this.hp = this.maxHp;
+    // Latch the first depleted pool during a step. Only the match may settle it, after the step returns.
+    this.ending = null;
     /** playerId → damage dealt to this pool (this boss round only; the BOSS_HIT tickers' share) */
     this.byPlayer = new Map();
     this.onHit = onHit;
@@ -130,9 +132,10 @@ export class SharedBossPool {
 
   damage(playerId, amount) {
     const a = Number(amount);
-    if (!Number.isFinite(a) || a <= 0 || this.hp <= 0) return 0;
+    if (this.ending || !Number.isFinite(a) || a <= 0 || this.hp <= 0) return 0;
     const dealt = this.hp - a < BOSS_POOL_MIN_HP ? this.hp : a;
     this.hp -= dealt; // exactly 0 when the rest is taken (x − x): no float dust
+    if (this.hp === 0) this.ending = 'cleared';
     if (playerId != null) this.byPlayer.set(playerId, (this.byPlayer.get(playerId) || 0) + dealt);
     if (this.onHit) {
       try { this.onHit(playerId, dealt); } catch { /* reported by the caller */ }

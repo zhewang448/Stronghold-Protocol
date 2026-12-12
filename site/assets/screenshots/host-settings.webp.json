@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/host-settings.webp; original source SHA256 c0bd842c9d6d5eeea7bedeaa6b562723feace751cd6ea92ea4cd979e56473eca. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:32.733Z"
+  "source": "docs/img/features/host-settings.webp",
+  "sourceSha256": "f0f6efc96e5661662dfa5ad165ed7f115fb2e5241c0080dffc396cf4e7c80c31",
+  "sha256": "f0f6efc96e5661662dfa5ad165ed7f115fb2e5241c0080dffc396cf4e7c80c31",
+  "capturedOn": "2026-12-12",
+  "kind": "local-server",
+  "rights": "NOTICE.md"
 }

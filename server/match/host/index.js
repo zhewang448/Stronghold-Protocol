@@ -102,6 +102,8 @@ export function createMatchHosts({ contents, log = noopLog, options = {} }) {
       const scripts = set.scripts || [];
       if (scripts.length) verifyScripts(scripts, set.hashInput);
       const sandbox = scriptExecution(scripts) === 'sandbox';
+      // The proxy must honour the JSON-only boundary even if a room requests recovery.
+      this.sandbox = sandbox;
       if (sandbox && scriptMode() !== 'sandbox') throw new HostError('PLUGIN_SANDBOX_DISABLED', 'SP_PLUGIN_SCRIPTS=sandbox required');
       if (sandbox && scripts.some(p => p.class !== 'script')) throw new HostError('PLUGIN_SANDBOX_CLASS', 'trusted plugins must never enter SES');
       this.plugins = versionKind ? String(set.name || csUrlPart(cs)) : (set.plugins || []).map((p) => `${p.id}@${p.version}`).join(', ');

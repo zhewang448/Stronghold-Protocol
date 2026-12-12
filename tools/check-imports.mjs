@@ -190,7 +190,7 @@ function isBuiltin(spec) {
 function isHttp(spec, resolved) {
   if (HTTP_SPECS.has(spec)) return true;
   if (spec === 'ws' || spec.startsWith('ws/')) return true;
-  if (resolved === 'server/net.js' || resolved === 'server/index.js') return true;
+  if (resolved === 'server/net.js' || resolved === 'server/index.js' || resolved === 'server/start-server.js') return true;
   return false;
 }
 

@@ -2,7 +2,7 @@
 // over an install, and the install check `npm run doctor` shows. Node builtins only, so it loads whatever else the
 // install holds.
 //
-// Every release zip (full, lite, update) carries MANIFEST.json at its root: {format, app, files: {<path>: {size,
+// Every release zip (full, lite, update) carries MANIFEST.json at its root: {format, app, runtimeTools?, files: {<path>: {size,
 // sha256}}} — every shipped file except the art setup manages (public/assets/, public/fonts/, data/assets.json,
 // data/local-assets.json, data/local-fx.json; the lite zip has none of it): the code, the data, node_modules, public/vendor, the docs. The
 // update zip (Stronghold-Protocol-v<version>-update.zip, `node tools/package.mjs --update --from <earlier full zips>`)
@@ -13,7 +13,7 @@
 // The console validates these before transactional staging; the manual boot path remains compatible without them.
 //
 // The player stops the server, extracts the zip over the install and starts it again. applyPendingUpdate runs before
-// the server starts (server/http/boot.js runMain — every route: npm start, scripts/launch.mjs, the Windows service's
+// the server imports the application (server/index.js — every route: npm start, scripts/launch.mjs, the Windows service's
 // run-server.cmd, NSSM, systemd; scripts/launch.mjs runs it once more before setup):
 //   1. UPDATE.json unreadable or malformed (an unknown format, a path outside the install …) → logged, left in place,
 //      nothing deleted: the server starts with the files as they are.
@@ -21,7 +21,7 @@
 //      browser runs that is missing or holds other bytes → the bilingual "this update only applies over v… — download
 //      the full package" message, nothing deleted, UPDATE.json kept (the next start checks again) and the server does
 //      not start: a mix of two versions fails in ways that look like game bugs (a stale module, old data under new
-//      code). Differences only in docs, licences, scripts/ or tools/ are named, and the update counts as applied.
+//      code). Differences only in docs, licences and non-runtime tools are reported as warnings.
 //   3. Each `removed` file is deleted when it still holds bytes a base shipped — a file changed on this machine, a pack
 //      the player installed, a symlink, a folder, a path outside the install or a per-machine name (.env, .venv*, logs,
 //      the caches, the service settings) is never touched — then the folders it leaves empty.
@@ -32,6 +32,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const MANIFEST_FILE = 'MANIFEST.json';
 export const UPDATE_FILE = 'UPDATE.json';
@@ -39,6 +40,53 @@ export const APPLIED_FILE = '.update-applied.json';
 /** The format of MANIFEST.json and UPDATE.json this code writes and reads. */
 export const UPDATE_FORMAT = 1;
 const META = new Set([MANIFEST_FILE, UPDATE_FILE, APPLIED_FILE]);
+
+export const updatePaths = (root) => ({
+  lock: path.join(root, 'logs', 'release-update.lock'),
+  status: path.join(root, 'logs', 'release-update-status.json'),
+  version: path.join(root, 'logs', 'release-version.json'),
+  network: path.join(root, 'logs', 'release-network.json'),
+});
+
+/** Is the module whose `import.meta.url` is `metaUrl` the file node was started with? */
+export function isProcessEntry(metaUrl) {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(metaUrl));
+  } catch {
+    return false;
+  }
+}
+
+/** Called only by the server entry, before importing any application dependencies. */
+export async function prepareServerUpdate(root) {
+  // The installer's private candidate check runs under its own lock and must never mutate a pending update.
+  if (process.env.SP_UPDATE_PROBE) return true;
+  const { lock, status } = updatePaths(root);
+  try {
+    if (JSON.parse(fs.readFileSync(status, 'utf8')).state === 'recovery-required') {
+      console.error('[update] 请先关闭启动窗口及外部守护器，完成离线恢复后再启动。');
+      return false;
+    }
+  } catch { /* no outstanding recovery */ }
+  if (fs.existsSync(lock)) {
+    console.log('[update] 等待安装器完成，请稍候…');
+    for (let i = 0; i < 1200 && fs.existsSync(lock); i++) await new Promise((r) => setTimeout(r, 100));
+    if (fs.existsSync(lock)) console.error('[update] 安装锁未释放，请检查 logs/release-update-status.json');
+    // A supervisor must restart with fresh entry and update modules after a file swap.
+    return false;
+  }
+  return applyPendingUpdate(root).state !== 'failed';
+}
+
+// Launchers need doctor/setup to detect an existing instance. Never apply an update
+// until that check has succeeded, even if those tools themselves cannot load.
+export function launchImportError(root, error) {
+  if (error?.code === 'ERR_MODULE_NOT_FOUND' && fs.existsSync(path.join(root, UPDATE_FILE))) {
+    throw new Error(`[update] 启动依赖缺失，已保留 ${UPDATE_FILE}。请停服并重新完整解压更新包。\n${error.message}`, { cause: error });
+  }
+  throw error;
+}
 
 /** The art setup downloads or extracts (and the lite zip leaves out): never in MANIFEST.json, never fatal. */
 export const isSetupArt = (rel) => rel.startsWith('public/assets/') || rel.startsWith('public/fonts/')
@@ -48,13 +96,15 @@ export const inManifest = (rel) => !META.has(rel) && !isSetupArt(rel);
 
 const DOC = /(?:^|\/)(?:LICEN[CS]E|COPYING|NOTICE|AUTHORS|CHANGELOG|CHANGES|HISTORY|README)(?:[.-][^/]*)?$|\.(?:md|markdown|txt|map|d\.[cm]?ts)$/i;
 const CODE = /\.(?:[cm]?js|json|wasm|node|css|html?)$/i;
-/**
- * Whether the server or the browser runs (or serves) a file: a missing or different one stops an update. Docs and
- * licences anywhere (README, LICENSE, *.md, *.txt, *.d.ts, source maps), scripts/, tools/ (setup, doctor — not the
- * server), package-lock.json and npm's own node_modules/.package-lock.json only get a warning.
- */
-export function affectsRuntime(rel) {
-  if (rel.startsWith('scripts/') || rel.startsWith('tools/')) return false;
+export const UPDATE_SCRIPTS = ['scripts/apply-release-update.mjs', 'scripts/recover-release.mjs'];
+// Earlier format-1 manifests lack the dependency graph. These modules were already imported
+// by the server, its plugin studio and the offline recovery script.
+const LEGACY_RUNTIME_TOOLS = new Set(['scripts/host-runtime.mjs',
+  'tools/assets/anim-roles.mjs', 'tools/assets/atlas.mjs', 'tools/assets/cache.mjs', 'tools/assets/env-proxy.mjs',
+  'tools/assets/network.mjs', 'tools/assets/official-tables.mjs', 'tools/assets/skel.mjs', 'tools/assets/sources.mjs']);
+/** Missing or mismatched server, browser and update dependencies stop an update. */
+export function affectsRuntime(rel, runtimeTools = LEGACY_RUNTIME_TOOLS) {
+  if (rel.startsWith('scripts/') || rel.startsWith('tools/')) return UPDATE_SCRIPTS.includes(rel) || runtimeTools.has(rel);
   if (rel === 'package-lock.json' || rel === 'node_modules/.package-lock.json') return false;
   return CODE.test(rel) || !DOC.test(rel);
 }
@@ -139,10 +189,18 @@ function parseHead(text, what) {
   return j;
 }
 
-/** MANIFEST.json's text → {app, files: Map}, or throws with the reason. */
+/** MANIFEST.json's text → {app, files: Map, runtimeTools?: Set}, or throws with the reason. */
 export function parseManifest(text) {
   const j = parseHead(text, MANIFEST_FILE);
-  return { app: j.app, files: parseFiles(j.files, 'files') };
+  const files = parseFiles(j.files, 'files');
+  if (j.runtimeTools === undefined) return { app: j.app, files };
+  if (!Array.isArray(j.runtimeTools)) throw new Error('runtimeTools is not a list');
+  const runtimeTools = new Set();
+  for (const rel of j.runtimeTools) {
+    if (!files.has(rel) || !/^(?:tools|scripts)\//.test(rel) || runtimeTools.has(rel)) throw new Error('invalid runtimeTools entry');
+    runtimeTools.add(rel);
+  }
+  return { app: j.app, files, runtimeTools };
 }
 
 /** UPDATE.json's text → {app, from, count, bytes, files: Map, removed: [{path, sha256}]}, or throws with the reason. */
@@ -256,7 +314,7 @@ export function checkInstall(root) {
   const bad = [...v.missing, ...v.mismatched].sort();
   return {
     state: bad.length ? 'mismatch' : 'ok', pending, app: m.app, checked: v.checked, missing: v.missing, mismatched: v.mismatched,
-    runtime: bad.filter(affectsRuntime), other: bad.filter((f) => !affectsRuntime(f)),
+    runtime: bad.filter(f => affectsRuntime(f, m.runtimeTools)), other: bad.filter(f => !affectsRuntime(f, m.runtimeTools)),
   };
 }
 
@@ -311,13 +369,14 @@ function applyUpdate(base, log) {
   for (const [rel, d] of u.files) if (!want.has(rel) && isSetupArt(rel)) want.set(rel, d);
   const v = verifyFiles(base, want);
   const bad = [...v.missing, ...v.mismatched].sort();
-  const fatal = bad.filter((f) => !isSetupArt(f) && affectsRuntime(f));
-  const notes = bad.filter((f) => !isSetupArt(f) && !affectsRuntime(f));
+  const passed = v.checked - bad.length;
+  const fatal = bad.filter((f) => !isSetupArt(f) && affectsRuntime(f, manifest.runtimeTools));
+  const notes = bad.filter((f) => !isSetupArt(f) && !affectsRuntime(f, manifest.runtimeTools));
   const art = bad.filter(isSetupArt);
   if (fatal.length) {
     log.error(`[update] 这个更新包只能覆盖在 ${fromZh} 的整合包安装上（检测到 ${fatal.length} 个文件与 ${app} 不一致或缺失，例：${named(fatal, '、')}）。服务器没有启动：请下载 ${app} 的完整包重新安装，或确认更新包已完整解压。`);
     log.error(`[update] This update package only applies over a ${fromEn} install (${fatal.length} files differ from ${app} or are missing, e.g. ${named(fatal, ', ')}). The server did not start: download the full ${app} package, or extract the update package again.`);
-    return { state: 'failed', checked: v.checked, missing: v.missing, mismatched: v.mismatched, fatal, notes, art };
+    return { state: 'failed', checked: v.checked, passed, missing: v.missing, mismatched: v.mismatched, fatal, notes, art };
   }
 
   const keep = new Set([...want.keys()].map((f) => f.toLowerCase()));
@@ -327,7 +386,8 @@ function applyUpdate(base, log) {
     renamed = false;
     log.warn(`[update] ${UPDATE_FILE} 无法改名为 ${APPLIED_FILE}（${e?.code || e?.message}），下次启动会再检查一遍 · could not rename ${UPDATE_FILE}: the next start checks again`);
   }
-  log.log(`[update] 已更新到 ${app}：${v.checked} 个文件校验通过，删除 ${removal.deleted.length} 个旧文件 · updated to ${app}: ${v.checked} files verified, ${removal.deleted.length} old files deleted`);
+  const count = passed === v.checked ? String(passed) : `${passed}/${v.checked}`;
+  log.log(`[update] 已更新到 ${app}：${count} 个文件校验通过，删除 ${removal.deleted.length} 个旧文件 · updated to ${app}: ${count} files verified, ${removal.deleted.length} old files deleted`);
   if (notes.length) log.warn(`[update] ${notes.length} 个说明 / 脚本文件与 ${app} 不一致（不影响运行，例：${named(notes, '、')}）· ${notes.length} doc / script files differ from ${app} (the server is not affected)`);
   if (art.length) log.warn(`[update] ${art.length} 个素材文件没有完整解压（例：${named(art, '、')}），画面会缺图：重新解压更新包即可 · ${art.length} art files of the update are missing or damaged: extract the update package again`);
   if (removal.kept.length) log.warn(`[update] 保留了 ${removal.kept.length} 个在这台电脑上改过的旧文件（新版本已不再使用，可以手动删除）：${named(removal.kept, '、')} · kept ${removal.kept.length} old files changed on this machine (no longer used)`);
@@ -336,5 +396,5 @@ function applyUpdate(base, log) {
   if (gaps.length) {
     log.warn(`[update] 本地客户端素材不完整：data/local-assets.json 列出的 ${gaps.length} 个文件不在这台电脑上（这个安装原来没有本地素材？例：${named(gaps, '、')}）。从 ${app} 的完整包复制 public/assets/local 和 data/local-assets.json，或运行 node tools/setup.mjs --local 重新提取；不需要时删除 data/local-assets.json 即可 · the local-client art is incomplete (${gaps.length} files data/local-assets.json lists are missing): copy public/assets/local and data/local-assets.json from the full ${app} package, re-extract with node tools/setup.mjs --local, or delete data/local-assets.json`);
   }
-  return { state: 'applied', renamed, checked: v.checked, notes, art, localGaps: gaps, ...removal };
+  return { state: 'applied', renamed, checked: v.checked, passed, notes, art, localGaps: gaps, ...removal };
 }

@@ -5,12 +5,28 @@
 - `test (os, node, shard)`：Ubuntu / Windows × Node 22 × 片 0–3，共 8 个任务。每个任务做 setup 检查、自己一片的测试和服务器冒烟测试，超时 20 分钟。
 - `node24`：Ubuntu / Node 24，只跑 `npm run test:guards`（分片、工作流接线、测试运行器），超时 15 分钟。维护者 #833 接受此范围，不代表 Node 24 全量套件已验证。
 - `tooling`：Ubuntu / Node 22 跑 lint、导入边界和类型检查；lint 警告不失败。
-- `golden`：独立 Ubuntu / Node 22，全量 `npm run golden`，有差异则失败，绝不更新期望。
+- `golden` 在 Ubuntu / Node 22 上按 `shared/versions.js` 注册的六个版本分别执行 `npm run golden -- --version <id>`。每个任务比较该版全部场景，独立限时 15 分钟。某一版失败时其余版本继续运行。CI 不写期望文件。
+- `.github/workflows/launcher-native.yml` 在 Windows 上用 .NET 9 编译一次原生测试控制台，随后由 `test/launcher-native-ci.test.js` 驱动离线场景。普通 Node 分片只验证运行器契约。真实下载、设备扫描和桌面交互另行验证。
 
 本机 `npm run ci`（`node tools/ci.mjs`）依次复跑 setup、全量测试、冒烟、CI 守卫、lint、导入边界和类型检查。
 独立 Python 3.8 提取器语法检查固定 `ubuntu-22.04`：2026-11-04 的 `ubuntu-latest` 已为 Ubuntu 26.04，
 setup-python 无该平台的 3.8 构建；保留原解释器版本与全部编译范围。
 `--only`、`--keep-going`、`--list` 见 [CONTRIBUTING.md](../CONTRIBUTING.md)。本地测试步骤清除继承的 `SHARD` 和 `JUNIT`，保证全量且不意外写报告；全量黄金另跑 `npm run golden`。本地不复制 CI 的系统或 Node 版本矩阵。
+
+## 本机跨版本与原生验证
+
+本机执行 `npm run golden` 默认只比较二期下半。要逐版复核 CI 的同一批结果，可在仓库根目录用 PowerShell 7 执行以下命令。
+
+```powershell
+$versions = node --input-type=module -e "import {VERSIONS} from './shared/versions.js'; for (const v of VERSIONS) console.log(v.id)"
+if ($LASTEXITCODE -ne 0) { throw '无法读取版本清单' }
+foreach ($version in $versions) {
+  npm run golden -- --version $version
+  if ($LASTEXITCODE -ne 0) { throw "Golden 比较失败 $version" }
+}
+```
+
+复现 Windows 启动器任务时使用 `dotnet build test/launcher-native/Launcher.Native.Tests.csproj --configuration Release`，再将环境变量 `SP_LAUNCHER_NATIVE_DLL` 指向生成的 `test/launcher-native/bin/Release/net9.0/Launcher.Native.Tests.dll`，运行 `node --test test/launcher-native-ci.test.js`。完成后清除该变量，避免在普通分片中再次执行。
 
 ## 分片契约
 

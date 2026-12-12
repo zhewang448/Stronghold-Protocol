@@ -13,7 +13,8 @@ export function poolGroupIdentity(id) {
 /** Authoritative groups, including a single group whose player-list decoration is hidden. */
 export function poolGroups(pub) {
   const groups = new Map();
-  for (const g of Array.isArray(pub?.poolGroups) ? pub.poolGroups : []) {
+  const stocks = pub?.stockGroups ?? pub?.poolGroups;
+  for (const g of Array.isArray(stocks) ? stocks : []) {
     const identity = poolGroupIdentity(g?.id);
     if (!identity || groups.has(identity.id) || !Array.isArray(g.playerIds)) continue;
     const playerIds = [...new Set(g.playerIds.filter((id) => typeof id === 'string' && id))];
@@ -29,7 +30,7 @@ export function playerPoolGroup(pub, playerId) {
 }
 
 /**
- * Contiguous sections in occupied-seat order. Only m.public.poolGroups supplies membership;
+ * Keep occupied-seat order inside each stock group. Manual pools override the draft groups;
  * missing metadata and a single pool keep the undecorated player list.
  */
 export function poolGroupSections(pub) {
@@ -41,7 +42,9 @@ export function poolGroupSections(pub) {
     }
   }
   const sections = [];
-  for (const player of sortedPlayers(pub)) {
+  const players = sortedPlayers(pub);
+  if (pub?.stockGroups) players.sort((a, b) => (byPlayer.get(a.playerId)?.id ?? 0) - (byPlayer.get(b.playerId)?.id ?? 0));
+  for (const player of players) {
     const group = byPlayer.get(player.playerId) || null;
     const previous = sections[sections.length - 1];
     if (previous && previous.group === group) previous.players.push(player);

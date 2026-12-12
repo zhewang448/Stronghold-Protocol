@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/namecard-room.webp; original source SHA256 91f261d8f0609ed3cc76e959ef7efe99e5220a4740e07ab294f8b66fff76a3e6. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:31.450Z"
+  "source": "docs/img/features/namecard-room.webp",
+  "sourceSha256": "dd1ca18ee3229593f697e0e9b9c6749066e1686d1ba27c4b4db1e16aecbafb1b",
+  "sha256": "dd1ca18ee3229593f697e0e9b9c6749066e1686d1ba27c4b4db1e16aecbafb1b",
+  "capturedOn": "2026-12-12",
+  "kind": "local-server",
+  "rights": "NOTICE.md"
 }

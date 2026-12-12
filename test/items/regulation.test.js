@@ -1122,15 +1122,13 @@ test('prep: passbook, dice, documents, dolls, letter, identity, pager, beacon, m
   });
   withPrep(23, ({ m, ps, equip }) => {
     const t = give(m, ps, XIA, 'hand');
-    const before = chessHeld(ps).map((p) => p.id);
+    const before = new Set(chessHeld(ps).map((p) => p.uid));
     assert.deepEqual(equip(giveItem(m, ps, A('5_03')), t), OK);
-    const added = chessHeld(ps).map((p) => p.id).filter((id) => !before.includes(id) || id !== XIA);
-    assert.ok(chessHeld(ps).length >= before.length);
-    for (const p of chessHeld(ps)) {
-      if (before.includes(p.id) && p.id === XIA) continue;
-      assert.equal(ps.gd.tierOf(p.id), ps.gd.tierOf(XIA));
-    }
-    assert.ok(added.length >= 0);
+    const after = chessHeld(ps);
+    assert.ok(after.some((p) => p.uid === t.uid && p.id === XIA), '拟态物质 keeps the original operator');
+    const gained = after.filter((p) => !before.has(p.uid));
+    assert.equal(gained.length, 1, 'a single copy earns one same-tier operator');
+    assert.equal(ps.gd.tierOf(gained[0].id), ps.gd.tierOf(XIA));
   });
   withPrep(24, ({ m, ps, equip }) => {
     const t = give(m, ps, XIA, 'hand');

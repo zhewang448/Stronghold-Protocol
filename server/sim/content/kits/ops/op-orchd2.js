@@ -82,7 +82,7 @@
 
 import { num, up } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
-import { hasHp } from '../../../damage.js';
+import { hasHp } from '../../../attack.js';
 import { COLS, TICK } from '../../../constants.js';
 
 const CHAR = 'char_1048_orchd2';

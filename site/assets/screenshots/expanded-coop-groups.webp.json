@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/expanded-coop-groups.webp; original source SHA256 4ed623be82cb4ced326e487fb506f274f1b58398c25e6f92f5456fc7f8758d84. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:31.724Z"
+  "source": "docs/img/features/expanded-coop-groups.webp",
+  "sourceSha256": "7c001666b9b8ea8ccfdb4b9142b54ea796954c70c202f46bf7798ed371dee9fd",
+  "sha256": "7c001666b9b8ea8ccfdb4b9142b54ea796954c70c202f46bf7798ed371dee9fd",
+  "capturedOn": "2026-12-12",
+  "kind": "local-server",
+  "rights": "NOTICE.md"
 }

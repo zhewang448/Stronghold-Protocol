@@ -11,7 +11,7 @@ export function hudFrame(element) {
 }
 
 /** One resize lifecycle for HUD docks; observe the actual controls, not only the window. */
-export function useHudMeasure(ref, measure, deps) {
+export function useHudMeasure(ref, measure, deps, extraControls = '') {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
@@ -23,7 +23,13 @@ export function useHudMeasure(ref, measure, deps) {
     for (const node of new Set([el, hud, el.parentElement, ...(hud?.querySelectorAll('.gm__corner, .shopbar, .shopbar-tab, .shop-webgl--game, .team, .team__list, .team__row, .team__btn, .gtop, .gm__bonds') || [])])) {
       if (node) observer.observe(node);
     }
+    if (extraControls && hud) for (const node of hud.querySelectorAll(extraControls)) observer.observe(node);
     measure();
+    const shopEntered = event => {
+      if (event.target.matches('.shopbar, .shop-webgl--game')) update();
+    };
+    hud?.addEventListener('animationend', shopEntered);
+    document.fonts?.addEventListener('loadingdone', update);
     hud?.addEventListener('shop-layout', update);
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
@@ -31,6 +37,8 @@ export function useHudMeasure(ref, measure, deps) {
     viewport?.addEventListener('scroll', update);
     return () => {
       cancelAnimationFrame(frame); observer.disconnect(); hud?.removeEventListener('shop-layout', update);
+      hud?.removeEventListener('animationend', shopEntered);
+      document.fonts?.removeEventListener('loadingdone', update);
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
       viewport?.removeEventListener('resize', update); viewport?.removeEventListener('scroll', update);
@@ -67,6 +75,22 @@ export function useAvatarMessageDock(ref, playerId, messageKey) {
 }
 
 const BLOCKERS = '.gtop__left, .gtop__center, .gtop__right, .readywrap, .team__row, .bslot, .bonds-toggle, .effect, .shopbar__row, .shopbar__tools, .shopbar-tab, .shop-webgl--game :is(.shop-webgl__slot, .shop-webgl__hit):not([hidden]), .gm__corner, .chud, .gm__watching';
+const UPGRADE = '.lvcard, .lvcard__price, .shop-webgl__hit--levelUp:not([hidden])';
+
+function pingObstacles(hud) {
+  const tap = parseFloat(getComputedStyle(hud).getPropertyValue('--tap-min')) || 0;
+  const obstacles = [];
+  for (const node of hud.querySelectorAll(`${BLOCKERS}, ${UPGRADE}`)) {
+    const r = node.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    // The badge can project above the card. Keep its centre and the full touch target clear.
+    if (tap && node.matches(UPGRADE)) {
+      const dx = Math.max(0, (tap - r.width) / 2), dy = Math.max(0, (tap - r.height) / 2);
+      obstacles.push({ left: r.left - dx, right: r.right + dx, top: r.top - dy, bottom: r.bottom + dy });
+    } else obstacles.push(r);
+  }
+  return obstacles;
+}
 
 export function usePingDock(ref, view, rect, prep, deps) {
   const expandedSlot = useRef(null);
@@ -82,21 +106,21 @@ export function usePingDock(ref, view, rect, prep, deps) {
     const buttons = el.querySelector('.gm__ping-buttons');
     const style = getComputedStyle(el), number = value => parseFloat(value) || 0;
     const padding = number(style.paddingLeft) + number(style.paddingRight) + number(style.borderLeftWidth) + number(style.borderRightWidth);
-    const toggle = el.querySelector('.gm__ping-toggle').getBoundingClientRect().width;
-    const fixed = padding + toggle + (buttons ? number(style.columnGap) : 0);
+    // Barrage and settings are fixed siblings of the scrolling row, just like the toggle.
+    const controls = [...el.querySelectorAll(':scope > .gm__ping-btn, .gm__ping-toggle')];
+    const fixed = padding + controls.reduce((sum, node) => sum + node.getBoundingClientRect().width, 0)
+      + number(style.columnGap) * (controls.length - (buttons ? 0 : 1));
     const buttonWidth = buttons?.firstElementChild?.getBoundingClientRect().width || 0;
     const gap = buttons ? number(getComputedStyle(buttons).columnGap) : 0;
-    const width = fixed + (buttons ? buttonWidth * buttons.children.length + gap * (buttons.children.length - 1) : 0);
     const widths = buttons ? Array.from(buttons.children, (_, i) => fixed + buttonWidth * (i + 1) + gap * i) : [];
+    const width = widths.at(-1) ?? fixed;
     const height = el.offsetHeight;
     if (positioned) {
       el.style.width = `${Math.min(width, frame.right - frame.left - 12)}px`;
       el.toggleAttribute('data-scrollable', !!buttons && buttons.scrollWidth > buttons.clientWidth);
       return;
     }
-    const obstacles = [...el.closest('.gm__hud').querySelectorAll(BLOCKERS)]
-      .filter(node => !el.contains(node) && node.getBoundingClientRect().width > 0)
-      .map(node => node.getBoundingClientRect());
+    const obstacles = pingObstacles(el.closest('.gm__hud'));
     const points = [];
     // The bench and temporary row are interactive too; avoiding only the battle rect hides held operators.
     const rows = prep ? [GEO.HAND_ROW, GEO.TEMP_ROW, rect.r0, rect.r1] : [rect.r0, rect.r1];
@@ -111,7 +135,7 @@ export function usePingDock(ref, view, rect, prep, deps) {
     if (buttons) expandedSlot.current = { left: slot.left, top: slot.top };
     el.style.left = `${slot.left - c.left}px`; el.style.top = `${slot.top - c.top}px`; el.style.width = `${slot.width}px`;
     el.toggleAttribute('data-scrollable', !!buttons && buttons.scrollWidth > buttons.clientWidth);
-  }, [view, rect, prep, ...deps]);
+  }, [view, rect, prep, ...deps], `.shopbar__row, .shopbar__tools, ${UPGRADE}`);
 }
 
 /** Bound a temporary panel above the entire corner, including wrapped rows, not only its own entry button. */

@@ -1,21 +1,10 @@
-# 扩展联机实验分支
+# 扩展同盟、卡池分组与结算
 
-本分支由维护者于 2026-10-21 授权试验多人扩容。它是社区扩展，不是官方玩法或上游发布版。
-
-2026-10-22，维护者授权合并到本地 main。普通启动入口也可设置房间容量；下列 3188 / 3288 启动器继续用于独立测试，
-合并本身不重启现有服务，不创建 Release，也不推送远端。
+多人扩容于 2026-10-21 开始试验，次日并入本库主线。日常开服使用[常规启动方式](DEPLOY.md#11-安装与首次启动)即可。房主可在等待室调整容量，在「同盟设置 → 便利设置」调整房规。实际可修改的项目由服主决定。
 
 ## 隔离运行
 
-- 目录：`E:\Stronghold-Protocol-Multiplayer`。
-- 分支：`codex/expanded-coop-capacity`，从当前已提交的 `0211e504` 建立；不包含 main 当时尚未提交的改动。
-- 默认游戏端口 **3188**，本机控制台 **3288**；不使用、不清理、不重启 3000 / 3100 的主服务。
-- `node_modules`、`public/assets`、字体及 vendor 使用独立副本，不与主工作区建立可写链接。
-- 实验阶段不提交、不推送；维护者授权合并后保存代码提交。提取或下载的游戏素材不加入 Git。
-
-在此目录执行：
-
-也可双击根目录 `start-multiplayer.cmd`；它只调用下列独立启动器。
+从源码测试时可双击根目录 `start-multiplayer.cmd` 或在仓库根目录执行以下命令。该脚本只区分监听端口，仍从当前目录读取配置、依赖和素材。需要隔离日志、存档和设置时，应使用独立目录。
 
 ```powershell
 pwsh -File scripts/start-multiplayer.ps1
@@ -27,10 +16,13 @@ pwsh -File scripts/start-multiplayer.ps1
 
 - 同盟房默认仍为四人，房主可在等待室设置中选择 **4 / 8 / 10 / 16 / 20**。不能缩小到已占用的最高座位以下，开局后不能改变容量。单人模式保持一个座位。
 - 真正的参战人数取开局占用座位，包含 AI、不含空位和观战者。四个人进入二十人容量的房间，仍按四人对局处理。
-- 六人起使用固定卡池分组：六人 3+3、八人 4+4、二十人 4+4+4+4+4；其余分组表在 `shared/playerCapacity.js`。成员退出或淘汰后不重新分组。
+- 六人起默认按席位分池。六人 3+3、八人 4+4、二十人 4+4+4+4+4，其余分组表在 `shared/playerCapacity.js`。房主可在开局前交换不同池的成员，组数和每组人数不变。手动分池只调整库存归属，策略和机变仍按原分组轮选。开局后成员退出或淘汰时不重新分组。
 - 各组共享干员 / 装备池独立。三、四人组保留完整基准库存，五人组扩大为 1.25 倍；跨组赠送使用接收者所在组的库存。
 - 策略与机变按组并行、组内依次选择，机变每组六个选项，界面标记 A–E 组。请求携带可选的阶段与组身份，拒绝过期请求及其他组的选择。
 - 联防每场仍最多两名助手，最多轮数等于开局固定组数、上限五轮；包括后续漏怪结算及多数在线手动真人投票跳过后续联防。
+- 手动卡池分组与独立卡池互斥。启用手动分组或联机投票加速时，房间无法[自动搜寻队友](MATCHMAKING.md#匹配条件)，仍可通过公开目录、密钥或邀请手动组队。
+- 联机投票加速默认关闭。至少一名在线存活真人参与且全票同意时，下一场普通战斗和随后的联防以原速度的两倍进行。投票意愿跨回合保留，战斗中撤票不会改变本轮速度。最终攻势和隐秘核心保持原速。
+- 结算战报每页四席。仍停留在本局结算页的真人可给仍在同盟的其他参战真人各点赞一次，包括已淘汰的队友。点赞不能撤回，结算重连时恢复，新局清空。点赞不影响战绩和奖励。
 - 首领战仍按两人分场，扩展共享血量和隐藏关门槛，不扩大棋盘。
 - 开局参战人数超过四人的对局，首领战中途退出会同比缩减血池并移除退出者的隐藏关层数贡献；四人及以下保留开战时的血池和层数快照。
 - 四人及以下保留原有 AI 最后选择开关及跳过行为。私人自选库存继续使用本分支 / 上游已有的联机翻倍规则，没有迁入供体 D028 的私人库存改动。
@@ -40,7 +32,7 @@ pwsh -File scripts/start-multiplayer.ps1
 
 - 回档保存每个稳定 groupId 的干员池与装备债务；恢复后玩家仍引用原分组池。
 - PREP 快照不保存已结束轮选的计时器回调；回档取消废弃时间线的计时器及测试模式挂起回调。
-- 重启恢复保存房间容量及全部分组库存。
+- 重启恢复保存房间容量、卡池分组、分组库存和加速投票状态。结算点赞随本局结算画面保留，独立于休整期恢复文件。
 - 主机监视台按每页四席显示，切页卸载旧战斗 iframe，不同时开启二十个渲染器。
 - 浏览器战绩及每回合玩家列表上限随 `MAX_SEATS` 扩展。
 
@@ -116,12 +108,13 @@ lint、导入边界和类型检查通过；golden 六组共 299 个场景全部�
 
 ## 来源
 
-核心方案来自 LongQianChen 的 `feat/IncreasePlayerCapacity`，迁移供体为 SiderLock 的 0.3.1 适配：
+感谢 [LongQianChen](https://github.com/LongQianChen/Stronghold-Protocol/tree/feat/IncreasePlayerCapacity) 提供多人扩容、固定规模分池与并行轮选方案，感谢 [SiderLock](https://github.com/SiderLock/Stronghold-Protocol/tree/85bc37c84bf28f751f19c26bc0e5111027272b8f) 完成 0.3.1 适配。
 
-- https://github.com/LongQianChen/Stronghold-Protocol/tree/feat/IncreasePlayerCapacity
-- https://github.com/SiderLock/Stronghold-Protocol/tree/85bc37c84bf28f751f19c26bc0e5111027272b8f
+- 手动分池参考了 [Stardust-minus 的席位编辑器](https://github.com/Stardust-minus/Stronghold-Protocol/blob/63679639c3ef3d116356d21a7e47051847bec2bf/public/js/ui/poolEditor.js)和 [Misyra 仓库的分组规则](https://github.com/Misyra/Stronghold-Protocol/blob/6431162ef7208b0935bf47b6e819688f19af37ac/shared/poolPlan.js)。
+- 结算互赞参考了 [Stardust-minus 的单局点赞](https://github.com/Stardust-minus/Stronghold-Protocol/blob/63679639c3ef3d116356d21a7e47051847bec2bf/public/js/ui/likes.js)。每人对每位真人队友每局可赞一次。
+- 投票加速结合了 [YanhaoZhuang 的全票规则](https://github.com/YanhaoZhuang/Stronghold-actest/blob/4440d152db4667d7731488375d101471d25aeac7/docs/BATTLE-SPEED.md#L5-L17)和 [Stardust-minus 的战斗开始时生效机制](https://github.com/Stardust-minus/Stronghold-Protocol/blob/63679639c3ef3d116356d21a7e47051847bec2bf/server/match/match/speedVote.js)。本库在下一场普通战斗开始时判定全票，联防沿用本轮速度。
 
-保留项目已有 GPL-3.0 许可和来源说明。游戏素材不属于代码许可。
+感谢各仓库的作者和贡献者。详见[来源与许可](../NOTICE.md#同盟分池结算互赞与投票加速)、[同盟规则](design/match.md#扩展版同盟的卡池与战斗速度)和[消息协议](design/network.md#扩展版同盟的可选消息)。游戏素材不属于代码许可。
 
 ## 验证入口
 

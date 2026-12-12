@@ -245,7 +245,7 @@ function Overview({ agg, gd, nickname, records }) {
     </table></div>` : null}
     <p class="st-rule"><${Icon} name="info" />${t('计入统计：打到结算的对局，以及中途退出前至少清完 1 个回合的对局；更早退出的对局只留在对局记录里。')}${agg.excluded
       ? html` <b>${t('另有 {n} 局未计入统计', { n: agg.excluded })}</b>` : null}${agg.modded
-      ? html` ${t('使用玩法插件、独立卡池、队友救援或自定义敌人血量倍率的对局为非官方对局，默认不计入总览。')}` : null}</p>
+      ? html` ${t('使用玩法插件、独立或手动分池、重复策略、队友救援或自定义敌人血量倍率的对局，默认不计入官方统计。')}` : null}</p>
   <//>`;
 }
 
@@ -537,7 +537,7 @@ function HistoryRow({ rec, gd, onOpen, hasReplay = false, onReplay = null, onDel
     <td><span class="st-band">${band ? html`<${BandIcon} bandId=${band.bandId} size="xs" />${band.name}` : self?.bandId || '—'}</span></td>
     <td class="st-res">${quit ? html`<span class="t-quit">${t('中途退出')}</span>` : html`<span class=${won ? 't-win' : 't-lose'}>${won ? t('胜') : t('负')}</span>`}
       ${!counted ? html`<em class="st-chip">${t('不计入统计')}</em>` : null}
-      ${isModdedRecord(rec) ? html`<em class="st-chip is-modded" title=${[...(rec.content?.plugins || []), ...(rec.independentPools ? [t('独立卡池')] : []), ...(rec.rescueEnabled ? [t('队友救援')] : []), ...(rec.enemyHpMultiplier != null ? [`${t('敌人血量倍率')} ×${rec.enemyHpMultiplier}`] : [])].join(', ')}>${t('非官方')}</em>` : null}
+      ${isModdedRecord(rec) ? html`<em class="st-chip is-modded" title=${[...(rec.content?.plugins || []), ...(rec.manualPools ? [t('手动卡池分组')] : []), ...(rec.independentPools ? [t('独立卡池')] : []), ...(rec.rescueEnabled ? [t('队友救援')] : []), ...(rec.enemyHpMultiplier != null ? [`${t('敌人血量倍率')} ×${rec.enemyHpMultiplier}`] : [])].join(', ')}>${t('非官方')}</em>` : null}
       <${VersionTag} version=${rec.version ?? null} compact=${true} class="st-chip" /></td>
     <td class="num">${known ? fmtNum(rounds) : '—'}</td>
     <td class="st-go">
@@ -776,10 +776,10 @@ function StatsScreen({ tab }) {
     if (!id) return;
     const ok = await confirmDialog({
       title: t('删除战斗回放'), micro: 'DELETE REPLAY', danger: true, okText: t('删除'),
-      text: t('将从本机存储删除该局战斗回放（不影响统计数据）。'),
+      text: t('将删除该局战斗回放和个人标记，保留统计数据。'),
     });
     if (!ok) return;
-    await replayStorage.remove(id);
+    if (!await replayStorage.remove(id)) { toast(t('删除战斗回放失败，请检查浏览器存储权限。'), 'error'); return; }
     if (battleReplayRef.current?.pkg?.id === id) closeBattleReplay();
     toast(t('已删除该局战斗回放'), 'success');
   };
@@ -787,10 +787,10 @@ function StatsScreen({ tab }) {
   const doClearReplays = async () => {
     const ok = await confirmDialog({
       title: t('清空全部战斗回放'), micro: 'CLEAR REPLAYS', danger: true, okText: t('清空'),
-      text: t('将从本机 IndexedDB 删除全部 {n} 份战斗回放（不影响统计数据），无法恢复。', { n: replayIds.length }),
+      text: t('将删除全部 {n} 份战斗回放和所有回放标记，保留统计数据。此操作无法撤销。', { n: replayIds.length }),
     });
     if (!ok) return;
-    await replayStorage.clearAll();
+    if (!await replayStorage.clearAll()) { toast(t('删除战斗回放失败，请检查浏览器存储权限。'), 'error'); return; }
     toast(t('已清空本机战斗回放'), 'success');
   };
   const handleReplayImportText = async (rawText) => {
@@ -864,7 +864,8 @@ function StatsScreen({ tab }) {
   };
 
   if (battleReplay) return html`<div class="st st--replay" ref=${boxRef} tabindex="-1" role="dialog" aria-modal="true" aria-label=${t('战斗回放')}>
-    <${BattleReplayGate} pkg=${battleReplay.pkg} onBack=${closeBattleReplay} onDelete=${battleReplay.saved ? doDeleteBattleReplay : null} />
+    <${BattleReplayGate} pkg=${battleReplay.pkg} onBack=${closeBattleReplay} onDelete=${battleReplay.saved && replayMetas.some(
+      m => m.id === battleReplay.pkg.id && m.recordedAt === battleReplay.pkg.recordedAt) ? doDeleteBattleReplay : null} />
   </div>`;
 
   if (replay) return html`<div class="st st--replay" ref=${boxRef} tabindex="-1" role="dialog" aria-modal="true" aria-label=${t('统计数据')}>

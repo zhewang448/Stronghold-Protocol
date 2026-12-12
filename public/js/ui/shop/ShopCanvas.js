@@ -348,7 +348,7 @@ export function pauseSpine(host, still) {
 /**
  * @param {{
  *   priv: any, editable: boolean, collapsed: boolean, refreshBusy?: boolean, config?: any,
- *   runtime: any, lang?: string, barRef?: any, offBonds?: any, still?: boolean,
+ *   runtime: any, lang?: string, barRef?: any, wishlist?: any, offBonds?: any, still?: boolean,
  *   rewardMin?: boolean,
  *   onBuy: (i: number) => any, onLevel: () => any, onRefresh: () => any, onFreeze: () => any,
  *   onRewardToggle?: () => void,
@@ -454,6 +454,7 @@ export function ShopCanvas(props) {
       cardMarks: shopCardMarks(displayPriv, displayPriv && displayPriv.shop && displayPriv.shop.slots, {
         lookups: { getChess: (id) => data.lookup('chess', id) },
       }).map((marks) => filterCardMarks(marks, marksOnRef.current)),
+      wishStars: p.collapsed || shopRewardRowActive(p.priv, !!p.rewardMin, p.phase) ? null : p.wishlist?.slots,
       controls: controlReasons(),
       reward,
       foldReward,
@@ -497,7 +498,7 @@ export function ShopCanvas(props) {
   // A 卡面标记 / 折叠奖励 switch changes only the overlay or the folded pill: repaint, no remount.
   useEffect(() => {
     pushView();
-  }, [settings.shopMarkSkill, settings.shopMarkStandIn, settings.shopMarkProgress, settings.shopFoldRewardHint]);
+  }, [props.wishlist?.list, settings.shopWishlist, settings.wishShopStars, settings.shopMarkSkill, settings.shopMarkStandIn, settings.shopMarkProgress, settings.shopFoldRewardHint]);
 
   // The host captures its renderer options at construction (createShopHost), so a motion-setting change
   // re-mounts it instead of mutating the live scene: the preloaded runtime is cached, only the scene/spine is
@@ -519,6 +520,10 @@ export function ShopCanvas(props) {
         // The host's right-click path (contextmenu on the card hotspot); the old shop bar opened the same
         // detail from onContextMenu without arming.
         onCardDetail: (index) => detailCard(index),
+        onWish: (index, id) => {
+          const wishes = propsRef.current.wishlist;
+          if (wishes?.slots[index]?.id === id) wishes.toggle(id);
+        },
         onOpen: () => propsRef.current.onCollapse(false),
         onClose: () => propsRef.current.onCollapse(true),
         onRefresh: () => refreshShop(),

@@ -122,13 +122,12 @@ test('disconnect: the seat keeps playing; draft turns / prep auto-resolve at dea
   // p_1 never confirms: the 25 s deadline moves on; p_1 never picks: 12 s turn → 华法琳
   h.drive(() => m.phase === PHASE.PREP && m.round === 1);
   assert.equal(h.ps('p_1').bandId, 'band_bldsk');
-  const sentBefore = h.sent.length;
   // p_0 readies; p_1 is auto-readied at the prep deadline
   m.handle('p_0', { t: 'g.ready', ready: true });
   h.run(() => m.phase === PHASE.COMBAT);
   assert.ok(h.ps('p_1').ready);
   assert.ok(m.fields.some((f) => f.fieldId === 'n:p_1'), 'the disconnected seat still fights');
-  assert.ok(!h.sent.slice(sentBefore).some(([id]) => id === 'p_1') || true);
+  assert.equal(m.publicView().players.find(p => p.playerId === 'p_1').connected, false);
   // reconnect mid-combat: m.public + m.private + m.field + b.snap
   const mark = h.sent.length;
   m.onReconnect('p_1');

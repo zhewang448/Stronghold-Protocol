@@ -77,7 +77,7 @@ test('signed route indexes avoid downloading an unused, larger intermediate arch
   const key = crypto.generateKeyPairSync('ed25519');
   const keys = [key.publicKey.export({ format: 'der', type: 'spki' }).toString('base64')];
   const responses = new Map(), calls = [];
-  const release = (baseTags, tag, files, extra = {}, requiresStartup = false) => {
+  const release = (baseTags, tag, files, extra = {}, { requiresStartup = false, indexed = true } = {}) => {
     const fromTags = Array.isArray(baseTags) ? baseTags : [baseTags];
     const shipped = { 'server/index.js': files['server/index.js'] };
     const update = { format: 1, app: APP_VERSION, tag, from: [APP_VERSION], fromTags, requiresStartup,
@@ -89,13 +89,14 @@ test('signed route indexes avoid downloading an unused, larger intermediate arch
     const full = { name: `Stronghold-Protocol-${tag}-assets.zip`, size: 500000, browser_download_url: `${base}Stronghold-Protocol-${tag}-assets.zip` };
     const indexName = `Stronghold-Protocol-${tag}-update-index.json`;
     const index = JSON.stringify({ format: 1, tag, fromTags, archive: delta.name, size: zip.length, sha256: sha(zip), requiresStartup });
-    const sums = `${sha(zip)}  ${delta.name}\n${sha(index)}  ${indexName}\n${'0'.repeat(64)}  ${full.name}\n`;
+    const indexLine = indexed ? `${sha(index)}  ${indexName}\n` : '';
+    const sums = `${sha(zip)}  ${delta.name}\n${indexLine}${'0'.repeat(64)}  ${full.name}\n`;
     const signature = crypto.sign(null, Buffer.from(`stronghold-protocol-release\n${tag}\n${sums}`), key.privateKey).toString('base64');
     responses.set(delta.browser_download_url, zip);
-    responses.set(`${base}${indexName}`, index);
+    if (indexed) responses.set(`${base}${indexName}`, index);
     responses.set(`${base}SHA256SUMS.txt`, sums);
     responses.set(`${base}SHA256SUMS.txt.sig`, signature);
-    return { tag_name: tag, assets: [delta, full, { name: indexName, browser_download_url: `${base}${indexName}` },
+    return { tag_name: tag, assets: [delta, full, ...(indexed ? [{ name: indexName, browser_download_url: `${base}${indexName}` }] : []),
       { name: 'SHA256SUMS.txt', browser_download_url: `${base}SHA256SUMS.txt` },
       { name: 'SHA256SUMS.txt.sig', browser_download_url: `${base}SHA256SUMS.txt.sig` }] };
   };
@@ -117,10 +118,15 @@ test('signed route indexes avoid downloading an unused, larger intermediate arch
   assert.equal(read(root, 'server/index.js'), 'final');
   assert.equal(read(root, 'public/assets/keep.png'), 'kept art');
   put(root, 'server/index.js', 'old');
-  const migrating = release(RELEASE_TAG, version(1), middle, {}, true);
-  const afterMigration = release(version(1), version(4), final);
-  calls.length = 0;
-  await assert.rejects(downloadAndStage({ root, release: afterMigration, releases: [migrating, afterMigration], request, keys, platform: 'linux' }), /中间版本需要先启动/);
-  assert.equal(read(root, 'server/index.js'), 'old');
-  assert.ok(!calls.some(url => url.endsWith('-assets.zip')));
+  // A legacy intermediate release can declare its startup requirement only inside its signed delta.
+  const migrating = release(RELEASE_TAG, version(4), middle, {}, { requiresStartup: true, indexed: false });
+  const afterMigration = release(version(4), version(5), final);
+  for (const includeDynamic of [true, false]) {
+    calls.length = 0;
+    const install = downloadAndStage({ root, release: afterMigration, releases: [migrating, afterMigration],
+      request, keys, platform: 'linux', includeDynamic });
+    await assert.rejects(install, { code: 'UPDATE_REQUIRES_STARTUP', requiredTag: version(4), message: /中间版本需要先启动/ });
+    assert.equal(read(root, 'server/index.js'), 'old');
+    assert.deepEqual(calls.filter(url => url.endsWith('.zip')), [migrating.assets[0].browser_download_url]);
+  }
 });

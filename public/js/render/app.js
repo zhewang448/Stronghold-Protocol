@@ -162,7 +162,7 @@ import { TILE_H, TIER_COLORS, COLORS } from './style.js';
 import { loadBoardArt } from './boardArt.js';
 import { ImpostorAtlas } from './impostor.js';
 import { stepClipBounds } from './spine.js';
-import { loadThree, loadBoardPack, loadScenePack, webgl2Available, boardArtListed } from './board3d/load.js';
+import { loadThree, loadBoardPack, loadScenePack, holdSceneStage, releaseSceneStage, webgl2Available, boardArtListed } from './board3d/load.js';
 import { BoardScene } from './board3d/scene.js';
 import { setRenderSource, clearRenderSource } from '../diag.js';
 import { layoutPen, penSignature, parsePenRect } from './pen.js';
@@ -238,6 +238,9 @@ export async function createFieldView(host, options = {}) {
   // Construction is synchronous until the complete view can own cancellation. If setup throws,
   // dispose only the resources acquired by this attempt, never another view's host contents.
   const setupCleanup = [];
+  const sceneOwner = {};
+  holdSceneStage(sceneOwner, null);
+  setupCleanup.push(() => releaseSceneStage(sceneOwner));
   let destroyed = false;
   let view = null;
   let onAbort;
@@ -841,10 +844,19 @@ export async function createFieldView(host, options = {}) {
   }
 
   function drawStage(st) {
+    if (destroyed) return;
+    const previousId = stageRec?.id;
     stageRec = st;
+    holdSceneStage(sceneOwner, st?.id || null);
     tiles.setStage(st);
     tiles.setBattleRect(mode === 'battle' && battleMeta && !battleMeta.prep ? battleMeta.rect : null);
-    if (board3d) { board3d.setStage(st); board3d.setBattleRect(mode === 'battle' && battleMeta && !battleMeta.prep ? battleMeta.rect : null); useOfficialScene(st); }
+    if (board3d) {
+      board3d.setStage(st);
+      // The shared LRU keeps reusable scene data. This renderer only needs the active stage's GPU resources.
+      if (previousId && previousId !== st?.id) board3d.setScenePack(previousId, null);
+      board3d.setBattleRect(mode === 'battle' && battleMeta && !battleMeta.prep ? battleMeta.rect : null);
+      useOfficialScene(st);
+    }
     tiles.project(cam, true);
     // a pen laid out before the stage arrived (setPrep / a scouting board first) used the default zones and the old
     // tile heights: lay it out again on this stage
@@ -889,7 +901,8 @@ export async function createFieldView(host, options = {}) {
     const chess = data.chess(piece.id);
     // 0.2.0 补位: a piece of a chess the player does not own (m.private.standIns) is its stand-in's model, in the hand,
     // the 临时整备区 and on the board alike (the owner's recall of the official mode, 2026-10-06)
-    const si = chess && standInList.includes(chess.baseId || chess.chessId) ? data.standIn(piece.id) : null;
+    // Training can mix a recorded stand-in and a newly placed copy of the original on one board.
+    const si = chess && (piece.standIn === true || standInList.includes(chess.baseId || chess.chessId)) ? data.standIn(piece.id) : null;
     // 0.2.0 自选编队: a DIY slot the player filled is its operator, on the board and on the bench alike
     const pick = chess && chess.isDiy ? diyPicks[chess.baseId || chess.chessId] : null;
     const dr = pick ? data.diy(piece.id, pick) : null;
@@ -1837,6 +1850,7 @@ export async function createFieldView(host, options = {}) {
 
   function handleEvent(e, now) {
     switch (e[0]) {
+      case 'resource': fx.resourceNumber(views.get(e[1]), e); break;
       case 'spawn': {
         const info = applyInfo(e[1]);
         if (!info) break;
@@ -2140,7 +2154,8 @@ export async function createFieldView(host, options = {}) {
     lastNow = now;
     // Optional studio clock: freeze animations and procedural effects with the simulation, including single steps.
     const playbackT = opts.playbackTime?.();
-    const dt = Number.isFinite(playbackT) ? Math.max(0, playbackT - (frame.playbackT ?? playbackT)) : Math.min(0.1, Math.max(0, dtRaw));
+    const frameDt = Math.min(0.1, Math.max(0, dtRaw));
+    const dt = Number.isFinite(playbackT) ? Math.max(0, playbackT - (frame.playbackT ?? playbackT)) : frameDt;
     frame.playbackT = playbackT;
     if (dtRaw < 0.25) frameMs = frameMs * 0.9 + dtRaw * 1000 * 0.1;
     fps = 1000 / Math.max(1, frameMs);
@@ -2202,7 +2217,8 @@ export async function createFieldView(host, options = {}) {
           v.x = tw.fx + (tw.tx - tw.fx) * k; v.y = tw.fy + (tw.ty - tw.fy) * k; v.z = tw.fz + (tw.tz - tw.fz) * k;
           if (tw.t >= 1) v._tween = null;
         }
-        v.update(dt, cam, clock);
+        // After a paused seek the new views and their asynchronously loaded models still need to appear.
+        v.update(dt, cam, clock, frameDt);
         if (v.remove) { dropView(key); if (mode === 'battle') gone.add(key); }
       }
       if (!penHidden) for (const v of penViews.values()) v.update(dt, cam, clock);
@@ -2442,6 +2458,7 @@ export async function createFieldView(host, options = {}) {
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      releaseSceneStage(sceneOwner);
       if (renderSource) { clearRenderSource(renderSource); renderSource = null; }
       try { ro?.disconnect(); } catch { /* ignore */ }
       try { offAssets?.(); } catch { /* ignore */ }
@@ -2461,6 +2478,7 @@ export async function createFieldView(host, options = {}) {
       try { fx.destroy(); } catch { /* ignore */ }
       try { ofx.destroy(); } catch { /* ignore */ }
       terrainFx.clear(); terrainOfx.destroy();
+      boardTrap.clear(); trapOfx.destroy();
       pluginFx.destroy();
       try { tiles.destroy(); } catch { /* ignore */ }
       try { impostors.destroy(); } catch { /* ignore */ }

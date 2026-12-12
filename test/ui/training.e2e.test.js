@@ -144,3 +144,42 @@ test('mobile and missing 3D: native viewport stays usable and fallback keeps dep
   await page.screenshot({ path: path.join(out, 'native-fallback.png'), fullPage: true });
   assert.deepEqual(errors, []);
 });
+
+test('training: coverage, a paired batch, sample playback, event filters and temporary notes', { skip: !enabled, timeout: 120000 }, async t => {
+  const { page, errors, server } = await browserFixture(t);
+  const byId = id => `[data-testid="${id}"]`;
+  await ready(page, server.url + '/training/?version=act2autochess');
+  await selectOperator(page, '能天使', 'chess_char_3_01_a');
+  await page.select(byId('coverage-mode'), 'all');
+  await page.waitForFunction(() => document.querySelectorAll('.tac-coverage polygon').length === 36);
+  await page.click(byId('training-copy'));
+  await page.click(byId('training-batch'));
+  await page.$eval(byId('trial-count'), el => {
+    el.value = '2';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.click(byId('trial-start'));
+  await page.waitForFunction(() => document.querySelector('[data-testid="trial-progress"]')?.textContent === '2 / 2');
+  await page.waitForSelector(byId('trial-start'));
+  const results = await page.$$eval('.tf-trial-results dl', lists => lists.map(el => el.textContent));
+  assert.equal(results.length, 2);
+  assert.equal(results[0], results[1]);
+  await page.click('.tf-trial-results button');
+  await page.waitForSelector(byId('training-events') + ':enabled');
+  await page.click(byId('training-events'));
+  await page.waitForSelector('.tac-events select');
+  await page.select('.tac-events select', 'all');
+  await page.waitForSelector('.tac-event-row button');
+  await page.click('.tac-damage-map summary');
+  await page.waitForSelector('.tac-damage-map button[aria-pressed="true"]');
+  await page.type('.tac-events input', 'test note');
+  await page.click('.tac-events form button');
+  await page.waitForSelector('.tac-event-row button[data-kind="note"]');
+  await page.click('.tac-event-row button[data-kind="note"]');
+  await page.click('.tac-events header button');
+  await page.click(byId('training-edit'));
+  await page.click(byId('training-batch'));
+  await page.waitForSelector('.tf-trial-results dl');
+  assert.deepEqual(await page.$$eval('.tf-trial-results dl', lists => lists.map(el => el.textContent)), results);
+  assert.deepEqual(errors, []);
+});

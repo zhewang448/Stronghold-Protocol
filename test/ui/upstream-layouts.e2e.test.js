@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { VERSIONS } from '../../shared/versions.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -40,12 +41,28 @@ describe('upstream room, briefing and solo layouts', { skip: !enabled && 'set SP
     await page.waitForSelector('.lobby-screen');
   }
 
-  test('five versions use their season frame; changing an existing room updates its borders immediately', async () => {
-    for (const version of ['act1autochess', 'act1autochess@V1_1', 'act2autochess', 'act2autochess@V2_1', 'act3autochess@V3_1']) {
+  // LadderList and its stamp belong to ClassicProtocol. The current regulation lobby has
+  // separate fast/solo slabs and rows, covered in lobby-hub.e2e.test.js.
+  async function openClassicSolo(page, version, text) {
+    await page.evaluateOnNewDocument(() => {
+      localStorage.setItem('sp.pref.settings', JSON.stringify({ classicUi: true }));
+    });
+    await login(page);
+    await page.evaluate((lobbyVersion, text) => {
+      globalThis.__SP__.store.set({ lobbyVersion });
+      if (text) document.documentElement.dataset.text = text;
+    }, version, text);
+    const entry = '.hub-entry[aria-label="独立模拟"]';
+    await page.waitForSelector(entry, { visible: true });
+    await page.click(entry);
+  }
+
+  test('all official versions use their season frame; changing an existing room updates its borders immediately', async () => {
+    for (const { id: version, season } of VERSIONS) {
       const { page, context, errors } = await open();
       try {
         await login(page);
-        const season = version.split('@')[0], expected = season === 'act3autochess' ? 'rgb(226, 65, 44)' : 'rgb(79, 232, 192)';
+        const expected = season === 'act3autochess' ? 'rgb(226, 65, 44)' : 'rgb(79, 232, 192)';
         await page.evaluate(version => globalThis.__SP__.net.request('room.create', { mode: 'coop', difficulty: 'NORMAL', version }), version);
         await page.waitForSelector(`.room-screen[data-season="${season}"] .rseat.is-lit`);
         assert.deepEqual(await page.$eval('.rseat.is-me', e => [getComputedStyle(e.querySelector('.rseat__art')).borderTopColor,
@@ -68,9 +85,7 @@ describe('upstream room, briefing and solo layouts', { skip: !enabled && 'set SP
   for (const [width, height] of [[1440, 900], [844, 390], [640, 360]]) test(`${width}×${height}: solo official art, four difficulty cards, start action and waiting room fit`, async () => {
     const { page, context, errors } = await open(width, height);
     try {
-      await login(page);
-      await page.evaluate(() => { globalThis.__SP__.store.set({ lobbyVersion: 'act2autochess' }); document.documentElement.dataset.text = 'xl'; });
-      await page.click('.hub-entry[aria-label="独立模拟"]');
+      await openClassicSolo(page, 'act2autochess', 'xl');
       await page.waitForSelector('.proto__pic .ps-ship image');
       assert.equal(await page.$$eval('.proto .pcard', els => els.length), 4);
       await page.$$eval('.proto .pcard', els => els[2].click());
@@ -91,7 +106,7 @@ describe('upstream room, briefing and solo layouts', { skip: !enabled && 'set SP
   });
 
   for (const [width, height, text] of [[1920, 1080, 'lg'], [1440, 900, 'sm'], [844, 390, 'xl'], [640, 360, 'sm']]) {
-    test(`${width}×${height}: regulation speed card has upstream details and replays its selection animation`, async () => {
+    test(`${width}×${height}: classic regulation speed card has upstream details and replays its selection animation`, async () => {
       const { page, context, errors } = await open(width, height);
       try {
         await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
@@ -101,9 +116,7 @@ describe('upstream room, briefing and solo layouts', { skip: !enabled && 'set SP
             if (e.target.matches?.('.pcard__stamp, .proto, .proto-title')) globalThis.__soloAnimations.push(e.animationName);
           }, true);
         });
-        await login(page);
-        await page.evaluate(text => { globalThis.__SP__.store.set({ lobbyVersion: 'act3autochess@V3_1' }); document.documentElement.dataset.text = text; }, text);
-        await page.click('.hub-entry[aria-label="独立模拟"]');
+        await openClassicSolo(page, 'act3autochess@V3_1', text);
         await page.waitForSelector('.ladder__side.pcard');
         assert.equal(await page.$eval('.ladder__side .pcard__name', e => e.textContent), '极速模拟');
         assert.equal(await page.$eval('.ladder__side .pcard__desc', e => e.textContent), '时长较短的模拟训练');
@@ -137,12 +150,10 @@ describe('upstream room, briefing and solo layouts', { skip: !enabled && 'set SP
     });
   }
 
-  test('regulation speed card keeps its selected stamp when reduced motion is requested', async () => {
+  test('classic regulation speed card keeps its selected stamp when reduced motion is requested', async () => {
     const { page, context, errors } = await open();
     try {
-      await login(page);
-      await page.evaluate(() => globalThis.__SP__.store.set({ lobbyVersion: 'act3autochess@V3_1' }));
-      await page.click('.hub-entry[aria-label="独立模拟"]');
+      await openClassicSolo(page, 'act3autochess@V3_1_1');
       await page.waitForSelector('.ladder__side.pcard');
       await page.$eval('.ladder__side', e => e.click());
       const state = await page.$eval('.ladder__side .pcard__stamp', e => ({ display: getComputedStyle(e).display, duration: parseFloat(getComputedStyle(e).animationDuration) }));

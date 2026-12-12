@@ -21,11 +21,21 @@
 // the promotion reward and random grants pass diyStockEntries (the roll's own tier, DESIGN §30.23). Weighted by its
 // copies like any chess, drawn by that player only.
 
-import { poolGroupSizes, poolCopyScale } from '../../shared/playerCapacity.js';
+import { poolGroupSizes, poolCopyScale, validPoolOrder } from '../../shared/playerCapacity.js';
 
-/** Groups are assigned by occupied seat order at match start and never reshuffled after eliminations. */
+/** Rebuild both views together on opening, bond switches and rerolls. Only inventory follows a manual order. */
+export function createMatchPools(match, banned) {
+  const { gd, order, poolOrder, independentPools } = match;
+  const poolGroups = createPoolGroups(gd, order, { banned, independent: independentPools, poolOrder });
+  const draftGroups = independentPools || poolOrder ? createPoolGroups(gd, order, { banned }) : poolGroups;
+  return { poolGroups, draftGroups };
+}
+
+/** Groups are fixed at match start and never reshuffled after eliminations. */
 export function createPoolGroups(gd, players, opts = {}) {
-  const sorted = players.slice().sort((a, b) => a.seat - b.seat);
+  if (opts.poolOrder != null && (opts.independent || !validPoolOrder(opts.poolOrder, players))) throw new RangeError('invalid pool order');
+  const bySeat = new Map(players.map(p => [p.seat, p]));
+  const sorted = opts.poolOrder ? opts.poolOrder.map(i => bySeat.get(i)) : players.slice().sort((a, b) => a.seat - b.seat);
   const groupedSizes = poolGroupSizes(sorted.length);
   const sizes = opts.independent === true ? sorted.map(() => 1) : groupedSizes;
   let offset = 0;

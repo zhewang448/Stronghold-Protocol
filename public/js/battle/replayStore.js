@@ -1,7 +1,7 @@
 // Client-side battle replay capture, IndexedDB storage (with total quota pruning),
 // untrusted import validation, privacy-safe export, and Safari 15+ compatible share codes.
 
-import { APP_VERSION } from '../../../shared/constants.js';
+import { APP_VERSION, MAX_SEATS } from '../../../shared/constants.js';
 import { DEFAULT_VERSION } from '../../../shared/versions.js';
 import { createStore } from '../store.js';
 import { recordId, contentOf, versionOf } from '../ui/stats.js';
@@ -209,7 +209,7 @@ export function sanitizeReplayPackage(raw) {
   if (!Array.isArray(raw.battles) || !raw.battles.length) throw makeError('replay-invalid', 'no battles');
   if (raw.battles.length > MAX_BATTLES_PER_MATCH) throw makeError('replay-invalid', 'too many battles');
 
-  if (raw.players !== undefined && (!Array.isArray(raw.players) || raw.players.length > 16)) {
+  if (raw.players !== undefined && (!Array.isArray(raw.players) || raw.players.length > MAX_SEATS)) {
     throw makeError('replay-invalid', 'too many players');
   }
   const players = Array.isArray(raw.players)
@@ -381,9 +381,24 @@ export function createReplayRecorder(runner, {
     return st;
   }
 
+  // clientCombat._ccField assigns prefix.round.sequence[.fieldId]. Only the sequence
+  // tells a replayed round apart from earlier waves or a different spectator view.
+  function revoked(battleId, cuts) {
+    if (!cuts?.length) return false;
+    const [, round, seq] = battleId.split('.', 3);
+    return cuts.some(([from, through]) => Number(round) >= from && Number(seq) <= through);
+  }
+
+  function applyRewind(cuts) {
+    if (!cuts?.length) return;
+    for (const id of battles.keys()) if (revoked(id, cuts)) battles.delete(id);
+  }
+
   function onStart(ev) {
     if (!ev || !ev.battleId || !isObj(ev.spec)) return;
     const st = ensureMatchKey(ev.battleId);
+    applyRewind(st?.pub?.replayCuts);
+    if (revoked(ev.battleId, st?.pub?.replayCuts)) return;
     if (battles.has(ev.battleId)) return;
     if (battles.size >= MAX_BATTLES_PER_MATCH) return;
     const cleanSpec = sanitizeSpec(ev.spec);
@@ -454,6 +469,7 @@ export function createReplayRecorder(runner, {
     if (finalized && lastFinalizedId && id === lastFinalizedId) {
       return lastFinalizedPkg;
     }
+    applyRewind(pub?.replayCuts);
     const list = [...battles.values()].filter((b) => !!b.spec);
     if (!list.length) return null;
     const content = contentOf(ctx.content || st?.content || res?.content || null);
@@ -493,7 +509,7 @@ export function createReplayRecorder(runner, {
     battles.clear();
   }
 
-  return { reset, finalize, dispose, get battleCount() { return battles.size; } };
+  return { reset, applyRewind, finalize, dispose, get battleCount() { return battles.size; } };
 }
 
 // ---- Share code & JSON serialization (Safari 15+ safe) ----------------------------------------
@@ -643,10 +659,60 @@ function estimateBytes(pkg) {
   try { return JSON.stringify(pkg).length * 2; } catch { return 0; }
 }
 
-/**
- * Create an IndexedDB-backed replay storage adapter with total quota pruning and silent failure.
- * Injectable `idb` and `limits` allow unit tests to verify quota pruning without a browser.
- */
+const META_STORE = 'metas';
+const NOTE_PREFIX = 'sp.notes.v1.';
+let updates = null;
+try {
+  if (typeof window !== 'undefined' && window === globalThis && typeof BroadcastChannel === 'function') {
+    updates = new BroadcastChannel('sp-replay-index');
+  }
+} catch { /* cross-tab notifications unavailable */ }
+
+export function replayNoteKey(replay, battleIdx) {
+  return NOTE_PREFIX + JSON.stringify([replay.id, replay.recordedAt, replay.battles[battleIdx].battleId, battleIdx]);
+}
+
+// localStorage is outside the IndexedDB transaction. Only touch matching keys after commit.
+// A full clear also removes orphaned markers left by older clients.
+function removeNotes(removed, clear) {
+  if (!clear && !removed.length) return;
+  const times = new Map(removed.map(m => [m.id, m.recordedAt]));
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(NOTE_PREFIX)) continue;
+      let parts;
+      try { parts = JSON.parse(key.slice(NOTE_PREFIX.length)); } catch { continue; }
+      if (!Array.isArray(parts) || parts.length !== 4) continue;
+      const [id, time, battleId, index] = parts;
+      if (typeof id !== 'string' || !Number.isFinite(time) || typeof battleId !== 'string' || !Number.isInteger(index)) continue;
+      if (clear || times.get(id) === time) keys.push(key);
+    }
+    for (const key of keys) localStorage.removeItem(key);
+  } catch { /* storage disabled */ }
+}
+
+function upgradeReplayDb(req) {
+  const db = req.result;
+  const metas = db.createObjectStore(META_STORE, { keyPath: 'id' });
+  metas.createIndex('recordedAt', 'recordedAt');
+  if (!db.objectStoreNames.contains(STORE_NAME)) {
+    db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+    return;
+  }
+  // v1 kept only bodies. Backfill once in the versionchange transaction, one replay at a time.
+  const scan = req.transaction.objectStore(STORE_NAME).openCursor();
+  scan.onsuccess = () => {
+    const cursor = scan.result;
+    if (!cursor) return;
+    const raw = cursor.value;
+    metas.put(metaOf(raw, raw._byteSize || estimateBytes(raw)));
+    cursor.continue();
+  };
+}
+
+/** Both stores share one write transaction so concurrent tabs enforce the same quotas. */
 export function createReplayStorage({
   idb = () => globalThis.indexedDB || null,
   maxTotalBytes = MAX_TOTAL_REPLAY_BYTES,
@@ -656,99 +722,110 @@ export function createReplayStorage({
   let dbPromise = null;
 
   function openDb() {
+    if (dbPromise) return dbPromise;
     const factory = typeof idb === 'function' ? idb() : idb;
     if (!factory || typeof factory.open !== 'function') return Promise.resolve(null);
-    if (dbPromise) return dbPromise;
+    const req = factory.open(DB_NAME, 2);
     dbPromise = new Promise((resolve) => {
-      try {
-        const req = factory.open(DB_NAME, 1);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains(STORE_NAME)) {
-            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => { dbPromise = null; resolve(null); };
-      } catch {
-        dbPromise = null;
-        resolve(null);
-      }
+      let blocked = false;
+      req.onupgradeneeded = () => upgradeReplayDb(req);
+      req.onblocked = () => { blocked = true; dbPromise = null; resolve(null); };
+      req.onerror = () => { if (!blocked) dbPromise = null; resolve(null); };
+      req.onsuccess = () => {
+        const db = req.result;
+        if (blocked) { db.close(); return; }
+        db.onversionchange = db.onclose = () => { db.close(); dbPromise = null; };
+        resolve(db);
+      };
     });
     return dbPromise;
   }
 
-  async function readAllRecords(db) {
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const os = tx.objectStore(STORE_NAME);
-        const req = os.getAll();
-        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
-        req.onerror = () => resolve([]);
-      } catch { resolve([]); }
-    });
+  function publish(metas) {
+    // Match the index's primary-key order on ties, including newly appended imports.
+    metas.sort((a, b) => b.recordedAt - a.recordedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    store.set({ ready: true, ids: metas.map(m => m.id), metas });
+    return metas;
   }
 
   async function refreshIndex() {
     try {
       const db = await openDb();
-      if (!db) {
-        store.set({ ready: true, ids: [], metas: [] });
-        return [];
-      }
-      const all = await readAllRecords(db);
-      const metas = all
-        .filter((r) => isObj(r) && typeof r.id === 'string')
-        .map((r) => metaOf(r, r._byteSize || estimateBytes(r)))
-        .sort((a, b) => (b.recordedAt || 0) - (a.recordedAt || 0));
-      store.set({ ready: true, ids: metas.map((m) => m.id), metas });
-      return metas;
-    } catch {
-      store.set({ ready: true, ids: [], metas: [] });
-      return [];
-    }
+      if (!db) return publish([]);
+      const tx = db.transaction(META_STORE, 'readonly');
+      const req = tx.objectStore(META_STORE).index('recordedAt').getAll();
+      return await new Promise(resolve => {
+        tx.oncomplete = () => resolve(publish(req.result));
+        tx.onabort = () => resolve([]);
+      });
+    } catch { return publish([]); }
+  }
+
+  // Read the small summaries in eviction order. Queue deletes and puts inside onsuccess
+  // (no async gap) and publish the resulting index only when both stores have committed.
+  async function change({ put = null, removeId = null, clear = false }) {
+    try {
+      const db = await openDb();
+      if (!db) return false;
+      const tx = db.transaction([STORE_NAME, META_STORE], 'readwrite');
+      const bodies = tx.objectStore(STORE_NAME);
+      const metas = tx.objectStore(META_STORE);
+      const req = metas.index('recordedAt').getAll();
+      return await new Promise(resolve => {
+        const removed = [];
+        const next = [];
+        tx.onabort = () => resolve(false);
+        tx.oncomplete = () => {
+          removeNotes(removed, clear);
+          publish(next);
+          try { updates?.postMessage('changed'); } catch { /* the tab may already be closing */ }
+          resolve(true);
+        };
+        req.onsuccess = () => {
+          try {
+            if (clear) {
+              bodies.clear();
+              metas.clear();
+              return;
+            }
+            const id = put?.id ?? removeId;
+            let bytes = put?._byteSize ?? 0;
+            for (const meta of req.result) {
+              if (meta.id === id) {
+                if (!put || meta.recordedAt !== put.recordedAt) removed.push(meta);
+              } else {
+                next.push(meta);
+                bytes += meta.byteSize;
+              }
+            }
+            while (put && next.length && (bytes > maxTotalBytes || next.length + 1 > maxCount)) {
+              const oldest = next.shift();
+              removed.push(oldest);
+              bytes -= oldest.byteSize;
+            }
+            for (const old of removed) {
+              bodies.delete(old.id);
+              metas.delete(old.id);
+            }
+            if (put) {
+              const meta = metaOf(put, put._byteSize);
+              bodies.put(put);
+              metas.put(meta);
+              next.push(meta);
+            }
+          } catch { tx.abort(); }
+        };
+      });
+    } catch { return false; }
   }
 
   async function save(pkg) {
     try {
       const clean = sanitizeReplayPackage(pkg);
       const byteSize = estimateBytes(clean);
-      if (byteSize > MAX_REPLAY_BYTES * 2) return false;
-      const db = await openDb();
-      if (!db) return false;
-
-      // Enforce total byte and count quotas by evicting oldest replays first.
-      const existing = await readAllRecords(db);
-      const others = existing
-        .filter((r) => isObj(r) && typeof r.id === 'string' && r.id !== clean.id)
-        .map((r) => ({ id: r.id, recordedAt: int(r.recordedAt, 0), byteSize: r._byteSize || estimateBytes(r) }))
-        .sort((a, b) => a.recordedAt - b.recordedAt);
-
-      let totalBytes = byteSize + others.reduce((s, x) => s + x.byteSize, 0);
-      const evictIds = [];
-      while (others.length && (totalBytes > maxTotalBytes || others.length + 1 > maxCount)) {
-        const oldest = others.shift();
-        evictIds.push(oldest.id);
-        totalBytes -= oldest.byteSize;
-      }
-
-      const ok = await new Promise((resolve) => {
-        try {
-          const tx = db.transaction(STORE_NAME, 'readwrite');
-          const os = tx.objectStore(STORE_NAME);
-          for (const eid of evictIds) os.delete(eid);
-          os.put({ ...clean, _byteSize: byteSize });
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => resolve(false);
-          tx.onabort = () => resolve(false);
-        } catch { resolve(false); }
-      });
-      if (ok) await refreshIndex();
-      return ok;
-    } catch {
-      return false;
-    }
+      if (!byteSize || byteSize > MAX_REPLAY_BYTES * 2 || byteSize > maxTotalBytes || maxCount < 1) return false;
+      return change({ put: { ...clean, _byteSize: byteSize } });
+    } catch { return false; }
   }
 
   async function load(id) {
@@ -773,44 +850,17 @@ export function createReplayStorage({
 
   async function remove(id) {
     if (typeof id !== 'string' || !id) return false;
-    try {
-      const db = await openDb();
-      if (!db) return false;
-      const ok = await new Promise((resolve) => {
-        try {
-          const tx = db.transaction(STORE_NAME, 'readwrite');
-          tx.objectStore(STORE_NAME).delete(id);
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => resolve(false);
-        } catch { resolve(false); }
-      });
-      if (ok) await refreshIndex();
-      return ok;
-    } catch {
-      return false;
-    }
+    return change({ removeId: id });
   }
 
-  async function clearAll() {
-    try {
-      const db = await openDb();
-      if (!db) return false;
-      const ok = await new Promise((resolve) => {
-        try {
-          const tx = db.transaction(STORE_NAME, 'readwrite');
-          tx.objectStore(STORE_NAME).clear();
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => resolve(false);
-        } catch { resolve(false); }
-      });
-      if (ok) await refreshIndex();
-      return ok;
-    } catch {
-      return false;
-    }
+  function clearAll() {
+    return change({ clear: true });
   }
 
   return { refreshIndex, save, load, remove, clearAll };
 }
 
 export const replayStorage = createReplayStorage();
+if (updates) updates.onmessage = () => {
+  if (replayIndexStore.get().ready) replayStorage.refreshIndex();
+};

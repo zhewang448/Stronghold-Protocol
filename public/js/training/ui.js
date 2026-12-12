@@ -10,8 +10,8 @@ export function Select({ label, value, options, onChange, disabled = false, test
   return html`<label class="tr-field">${label}<select data-testid=${testId} value=${value ?? ''} disabled=${disabled} onChange=${e => onChange(e.currentTarget.value)}>
     ${options.map(([id, name]) => html`<option key=${id} value=${id}>${name}</option>`)}</select></label>`;
 }
-export function Numeric({ label, value, onChange, min = 0, max = 999, step = 1, testId }) {
-  return html`<label class="tr-field">${label}<input data-testid=${testId} type="number" value=${value} min=${min} max=${max} step=${step}
+export function Numeric({ label, value, onChange, disabled = false, min = 0, max = 999, step = 1, testId }) {
+  return html`<label class="tr-field">${label}<input data-testid=${testId} type="number" disabled=${disabled} value=${value} min=${min} max=${max} step=${step}
     onChange=${e => { const n = e.currentTarget.valueAsNumber; if (Number.isFinite(n) && n >= min && n <= max) onChange(n); else e.currentTarget.value = String(value); }} /></label>`;
 }
 export function Portrait({ record, className = '' }) {

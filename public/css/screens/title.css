@@ -399,8 +399,11 @@ html[data-script="alphabetic"] .title-login .btn--xl { letter-spacing: .3em; }
 @media (max-width: 700px) {
   .title-screen .title-preload { justify-self: center; width: min(100%, 440px); }
   .res-pill__label .micro { display: none; }
-  .title-data-actions { grid-template-columns: minmax(0, 1fr); }
   .title-foot__actions { justify-content: flex-start; }
+}
+/* Keep the short-screen pair above the footer when the login panel still fits at full width. */
+@media (max-width: 700px) and (min-height: 561px), (max-width: 480px) {
+  .title-data-actions { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
   .title-foot { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

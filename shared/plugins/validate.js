@@ -138,7 +138,12 @@ export function validateReferences(f, { officialOwnedSkills = true } = {}) {
   }
   for (const t of Object.values(tokens)) {
     if (!t.stats) err(`token ${t.tokenId}: no stats`);
-    for (const [o, v] of Object.entries(t.variants || {})) if (!Array.isArray(v.sources) || !v.sources.length) err(`token ${t.tokenId}@${o}: no sources`);
+    for (const [o, v] of Object.entries(t.variants || {})) {
+      // An alternate skill alone can produce a summon absent from the character's display list (贝洛内 S3).
+      const alternate = chess[o]?.skills?.some(s => !s.isDefault && s.overrideTokenKey === t.tokenId
+        && Array.isArray(v.bySkill?.[s.index]?.sources) && v.bySkill[s.index].sources.includes('skill'));
+      if (!Array.isArray(v.sources) || (!v.sources.length && !alternate)) err(`token ${t.tokenId}@${o}: no sources`);
+    }
   }
   for (const e of Object.values(enemies)) {
     const s = e.stats;

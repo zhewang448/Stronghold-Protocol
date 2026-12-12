@@ -205,6 +205,7 @@ function build(input, raw) {
         if (u.skillIndex !== undefined && !rec.skills?.some(sk => sk.index === u.skillIndex)) fail('unit.skillIndex', 'loadout');
         if (u.moduleId !== undefined && u.moduleId !== 'none' && !rec.modules?.some(m => m.uniEquipId === u.moduleId)) fail('unit.moduleId', 'loadout');
       }
+      if (u.items.length > gd.equipSlots(u.chessId)) fail('unit.items', 'limit');
       for (const id of u.items) {
         const item = requireRecord(raw.items, id, 'unit.items');
         if (item.itemType !== 'EQUIP') fail('unit.items', 'unsupported');

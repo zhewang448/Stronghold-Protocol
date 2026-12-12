@@ -237,7 +237,7 @@ import { createRng, deriveSeed } from '../sim/rng.js';
 import { GameData } from './gamedata.js';
 import { RealScheduler } from './scheduler.js';
 import { FreezeScheduler } from './freezeScheduler.js';
-import { createPoolGroups, drawDisabledBonds } from './pool.js';
+import { createMatchPools, drawDisabledBonds } from './pool.js';
 import { PlayerState } from './PlayerState.js';
 import { EffectDispatcher, getDefaultRegistry } from './effectsMeta.js';
 import { setupMatchWaves } from './waves.js';
@@ -352,6 +352,9 @@ export class Match {
     this.gd.enemyHpMultiplier = typeof opts.enemyHpMultiplier === 'number' && Number.isFinite(opts.enemyHpMultiplier) && opts.enemyHpMultiplier >= 0.1 && opts.enemyHpMultiplier <= 100 ? opts.enemyHpMultiplier : 1;
     if (!this.difficulty) this.difficulty = this.gd.difficulty;
     this.isSolo = this.mode === 'solo' || this.gd.isSolo;
+    this.poolOrder = !this.isSolo && opts.poolOrder != null ? opts.poolOrder.slice() : null;
+    this.speedVoteEnabled = !this.isSolo && opts.speedVoteEnabled === true;
+    this.speedVoters = new Set();
     this.independentPools = !this.isSolo && opts.independentPools === true;
     this.allowDuplicateBands = !this.isSolo && opts.allowDuplicateBands === true;
     this.rescueEnabled = !this.isSolo && opts.rescueEnabled === true;
@@ -369,6 +372,7 @@ export class Match {
     this.timerScale = Number.isFinite(opts.timerScale) && opts.timerScale >= 0 ? opts.timerScale : 1;
     this.prepOverride = null; // null follows the console's standing prep setting, including future edits.
     this.gameSpeed = Number.isFinite(opts.combatSpeed) && opts.combatSpeed > 0 ? Math.min(opts.combatSpeed, 200) : GAME_SPEED;
+    this.baseGameSpeed = this.gameSpeed;
     /** layouts a bot rehearses per prep with the real simulation (bot.js; 0 = heuristic placement only) */
     this.botRehearsal = Number.isInteger(opts.botRehearsal) && opts.botRehearsal >= 0 ? Math.min(opts.botRehearsal, 8) : BOT_REHEARSAL_DEFAULT;
     this.bot = getBotStrategy(opts.botStrategy ?? env('SP_BOT_STRATEGY'));
@@ -505,8 +509,7 @@ export class Match {
     this.disabledBonds = bans.drawn;
     this.staticInactiveBonds = bans.staticOff;
     this.bannedChess = bans.banned;
-    this.poolGroups = createPoolGroups(this.gd, this.order, { banned: bans.banned, independent: this.independentPools });
-    this.draftGroups = this.independentPools ? createPoolGroups(this.gd, this.order, { banned: bans.banned }) : this.poolGroups;
+    ({ poolGroups: this.poolGroups, draftGroups: this.draftGroups } = createMatchPools(this, bans.banned));
     this.playerPools = new Map(this.poolGroups.flatMap((g) => g.playerIds.map((id) => [id, g.pool])));
     // Compatibility for single-pool diagnostics; player transactions use poolFor / ps.pool / ps.poolOf.
     this.pool = this.poolGroups[0].pool;

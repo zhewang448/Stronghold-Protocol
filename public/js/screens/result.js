@@ -19,13 +19,14 @@ import { ResultAvatar } from '../ui/resultAvatar.js';
 
 import { useEffect, useState } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, DifficultyTag } from '../ui/components.js';
-import { useGameData, Img, UnitThumb, BandIcon, PlayerAvatar, BondGlyph, LpTower, Sprite } from '../ui/gameComponents.js';
+import { useGameData, Img, UnitThumb, BandIcon, BondGlyph, LpTower, Sprite } from '../ui/gameComponents.js';
 import { normalizeResult, fmtNum, diyRecordFor, cardStandIn, standInForText } from '../ui/gameLogic.js';
 import { data } from '../data.js';
 import { enemyIconUrl, titleIconUrl, uiUrl } from '../ui/assetUrls.js';
 import { audio } from '../audio.js';
 import { sentText } from '../ui/lang.js';
 import { UnofficialMark, VersionTag } from '../ui/pluginTag.js';
+import { settlementCredit } from '../ui/stats.js';
 import { RoundHistoryPanel } from '../ui/roundHistory.js';
 import { TestMark } from '../ui/testConsole.js';
 
@@ -109,6 +110,17 @@ function PlayerCard({ p, myId, titles, best, solo = false, skinOwnerId = null })
   </article>`;
 }
 
+/** The settlement pages and the detailed report display only credited gains. Keep the server report intact. */
+export function creditedResult(res, pub, content) {
+  const r = normalizeResult(res, pub);
+  for (const p of r.players) {
+    if (settlementCredit(res, pub, p, content)) continue;
+    p.trophies = 0;
+    p.reward = 0;
+  }
+  return r;
+}
+
 /**
  * The settlement view of one m.result payload — the live flow's 数据详情 (screens/settle.js), and the stats page's
  * re-view of a stored match (screens/stats.js, which hands it the payload recordToResult rebuilt; `quiet`: no settlement
@@ -119,7 +131,7 @@ function PlayerCard({ p, myId, titles, best, solo = false, skinOwnerId = null })
 export function ResultView({ res, pub = null, myId = null, backLabel, onBack, quiet = false, content = null, slot = true, version = null }) {
   // [ASSUMED] Stored statistics have no outfit snapshot: without pub, do not borrow a live match's choices.
   const gd = useGameData();
-  const r = normalizeResult(res, pub);
+  const r = creditedResult(res, pub, content);
   const titles = Array.isArray(gd.config?.titles) ? gd.config.titles : [];
   const best = {};
   for (const [k] of STAT_ROWS) {
@@ -144,7 +156,7 @@ export function ResultView({ res, pub = null, myId = null, backLabel, onBack, qu
         <div class="result__logo"><${Sprite} k="entry/season_logo_settle" class="result__logoimg" fallback=${html`<${MicroLabel} tone="mint">STRONGHOLD PROTOCOL</${MicroLabel}>`} /></div>
         ${r.difficulty ? html`<${DifficultyTag} difficulty=${r.difficulty} size="lg" />` : null}
         <h1 class="result__headline">${r.victory ? t('模拟完成') : t('模拟失败')}</h1>
-        <${UnofficialMark} room=${{ content, independentPools: res?.independentPools ?? pub?.independentPools, allowDuplicateBands: res?.allowDuplicateBands ?? pub?.allowDuplicateBands, rescueEnabled: res?.rescueEnabled ?? pub?.rescueEnabled }} class="result__modmark" /><${VersionTag} version=${version} class="result__vertag" />
+        <${UnofficialMark} room=${{ content, manualPools: res?.manualPools ?? pub?.manualPools, independentPools: res?.independentPools ?? pub?.independentPools, allowDuplicateBands: res?.allowDuplicateBands ?? pub?.allowDuplicateBands, rescueEnabled: res?.rescueEnabled ?? pub?.rescueEnabled }} class="result__modmark" /><${VersionTag} version=${version} class="result__vertag" />
         ${res?.test === true ? html`<p class="result__test" data-testid="result-test"><${TestMark} /> ${t('测试对局')}${Number.isInteger(res.testActions) ? html` · ${t('测试指令 {n} 次', { n: res.testActions })}` : null}</p>
           <p class="t-dim">${t('本局为测试对局，不计入统计、成就、称号、徽章与卫戍认证。')}</p>` : null}
         <p class="result__sub">${r.victory ? t('成功卫戍 · 敌方领袖已被击败') : t('防线已被突破')}</p>

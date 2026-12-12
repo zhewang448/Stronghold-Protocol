@@ -3,14 +3,14 @@ import { LLM_RELEASE_EXCLUDE, LLM_RELEASE_MARKER, LLM_RELEASE_MARKER_TEXT, isLlm
 export { LLM_RELEASE_EXCLUDE, LLM_RELEASE_MARKER, LLM_RELEASE_MARKER_TEXT, isLlmReleasePath, omitLlmFromRelease };
 // tools/package.mjs — the player release zips (docs/DEPLOY.md §7; README「方式一」says which one to pick).
 //
-//   npm run package        → Stronghold-Protocol-v<version>.zip         full: what runs the game + the game art
-//   npm run package:lite   → Stronghold-Protocol-v<version>-lite.zip    the same without the art (`npm run setup`
+//   npm run package        → Stronghold-Protocol-<tag>-assets.zip       full: what runs the game + the game art
+//   npm run package:lite   → Stronghold-Protocol-<tag>-lite.zip         the same without the art (`npm run setup`
 //                            downloads it on the first start)
 //   node tools/package.mjs --update --from <base>[,<base>…]
-//                          → Stronghold-Protocol-v<version>-update.zip  only the files that differ from the earlier full
+//                          → Stronghold-Protocol-<tag>-update.zip       only the files that differ from the earlier full
 //                            zips given as bases, to extract over an install of one of them (server/update.js)
 //   node tools/package.mjs --assets
-//                          → Stronghold-Protocol-v<version>-assets.zip  the example asset pack for the title screen's
+//                          → Stronghold-Protocol-v<version>-import.zip  the example asset pack for the title screen's
 //                            导入素材包: only the art that import accepts from a host of this version, and a README.txt.
 //                            Not a release asset (the maintainer offers it for download elsewhere) — see below
 //   node tools/package.mjs --theme-packs
@@ -47,7 +47,7 @@ export { LLM_RELEASE_EXCLUDE, LLM_RELEASE_MARKER, LLM_RELEASE_MARKER_TEXT, isLlm
 // Left out: test/ except test/helpers/battleHarness.js, the maintainer tools (build-data, golden, botbench, i18n, check-imports, this file …),
 // scripts/make-windows-bundle.mjs, the other docs (DESIGN, SIM, the research notes, docs/img …), handoff/,
 // .github/, types/, lint / editor / Docker files (Docker builds from a git clone). Extension screenshots under
-// docs/img/features/ ship in both zips; other docs/img art stays out.
+// The player guide's feature and theme screenshots ship in both zips.
 //
 // Checks, all of them in --dry-run too (which writes nothing): the refusal list below; every relative import of a
 // shipped module and every `node <file>` of the player npm scripts resolves to a shipped file; a full zip has every file
@@ -81,7 +81,7 @@ export { LLM_RELEASE_EXCLUDE, LLM_RELEASE_MARKER, LLM_RELEASE_MARKER_TEXT, isLlm
 // personal-info scan; it must hold exactly that) before it is zipped. --dry-run reads and checks the bases; the
 // comparison needs the built stage.
 //
-// --assets (docs/history/0.3.0.md §32.14.39) writes one folder, Stronghold-Protocol-v<version>-assets/, holding public/assets/…
+// --assets (docs/history/0.3.0.md §32.14.39) writes one folder, Stronghold-Protocol-v<version>-import/, holding public/assets/…
 // and public/fonts/… and README.txt (what the pack is, the version whose manifests it matches, how to import it). The
 // art is what public/js/assetPack.js accepts from a host that has every listed file: its own plan of the three served
 // manifests (data/assets.json, data/local-assets.json, data/local-fx.json; importableArt), with the full zip's voice and
@@ -106,13 +106,13 @@ import { findSpecifiers } from './check-imports.mjs';
 import { rewriteManifest } from '../server/http/assetViews.js';
 import { mergeLocalManifests, planFromManifests } from '../public/js/assetPack.js';
 import { writePackIndex } from './packs.mjs';
+import { compareReleaseTags, releaseArtifactNames, RELEASE_TAG_PATTERN } from '../server/release-artifacts.js';
 import { RELEASE_TAG } from '../server/release-version.js';
 import { TERMINAL_THEME, validTerminalManifest } from './legacy-terminal-theme.mjs';
-import { compareReleaseTags } from '../server/release-update.js';
 import { OFFICIAL_PACK_EXT, OFFICIAL_PACK_LIMITS, THEME_LIMITS, THEME_VOICE_DUBS, officialThemeById } from '../shared/uiTheme.js';
 import { compareVersions, diffBases, manifestText, readBase, updateText } from './package-update.mjs';
 import {
-  APPLIED_FILE, MANIFEST_FILE, UPDATE_FILE, affectsRuntime, digestFile, inManifest, isSetupArt, listedArtFiles,
+  APPLIED_FILE, MANIFEST_FILE, UPDATE_FILE, UPDATE_SCRIPTS, affectsRuntime, digestFile, inManifest, isSetupArt, listedArtFiles,
   parseManifest, parseUpdate, pathProblem, removalProblem,
 } from '../server/update.js';
 
@@ -124,12 +124,12 @@ export const FOLDER = 'Stronghold-Protocol';
 export const ROOT_FILES = ['package.json', 'package-lock.json', 'LICENSE', 'NOTICE.md', 'THIRD-PARTY-NOTICES.md', 'README.md', 'CHANGELOG.md'];
 /** The player docs. */
 export const PLAYER_DOCS = ['docs/PLAYING.md', 'docs/DEPLOY.md', 'docs/SKINS.md', 'docs/LOCAL-CHANGELOG.md', 'docs/DOMAIN-RECOVERY.md',
-  'docs/LOCAL-DEV.md', 'docs/PRIVACY.md', 'docs/COMMUNITY-PLUGINS.md', 'docs/EXPANDED-COOP.md', 'docs/RELEASE-CANDIDATE.md',
+  'docs/LOCAL-DEV.md', 'docs/PRIVACY.md', 'docs/COMMUNITY-PLUGINS.md', 'docs/EXPANDED-COOP.md', 'docs/RELEASE-CANDIDATE.md', 'docs/RELEASE-V0.4.2-EXTENDED.5.md',
   'docs/FORK-FEATURES.md', 'docs/CURSOR.md', 'docs/RELEASE-V0.3.3-EXTENDED.12.md',
   'docs/RELEASE-V0.3.3-EXTENDED.13.md', 'docs/RELEASE-V0.3.3-EXTENDED.14.md', 'docs/RELEASE-V0.3.3-EXTENDED.15.md',
   'docs/TERMINAL-THEMES.md', 'docs/THEMES.md', 'docs/THEME-GUIDE.md', 'docs/examples/ui-theme/theme.json', 'docs/TRAINING.md', 'scripts/README.md'];
 /** Real interface screenshots referenced by the extension README. */
-export const PLAYER_DOC_DIRS = ['docs/img/features/', 'docs/examples/ui-theme-demo/'];
+export const PLAYER_DOC_DIRS = ['docs/img/features/', 'docs/img/theme-guide/', 'docs/examples/ui-theme-demo/'];
 const PLUGIN_DOCS = ['docs/PLAYING.md', 'docs/DEPLOY.md', 'docs/PLUGINS.md', 'docs/PLUGIN-GUIDE.md',
   'docs/PLUGIN-DSL.md', 'docs/PLUGIN-API.md', 'docs/plugin-catalog.example.json'];
 PLAYER_DOCS.push(...PLUGIN_DOCS);
@@ -500,6 +500,26 @@ export function resolveSpecifier(fromRel, spec) {
   return `public${s}`; // the server's static mounts (server/http/static.js)
 }
 
+// Walk the staged modules, including re-exports and literal dynamic imports. Only the
+// tools/scripts exceptions need to be recorded: ordinary application code already blocks an update.
+export function runtimeToolFiles(root, files) {
+  const entries = ['server/index.js', 'server/studio/checkChild.js', ...UPDATE_SCRIPTS];
+  const reached = new Set(entries.filter(rel => files.has(rel)));
+  const isTool = rel => /^(?:tools|scripts)\//.test(rel);
+  for (const rel of reached) {
+    if (!/\.[cm]?js$/.test(rel)) continue;
+    const src = fs.readFileSync(path.join(root, rel), 'utf8');
+    for (const { spec, line } of findSpecifiers(src)) {
+      if (OPTIONAL_IMPORTS.get(rel)?.has(spec)) continue;
+      const target = resolveSpecifier(rel, spec);
+      if (!target) continue;
+      if (files.has(target)) reached.add(target);
+      else if (isTool(target)) throw new Error(`${rel}:${line} imports ${spec} (missing runtime dependency)`);
+    }
+  }
+  return [...reached].filter(isTool).sort();
+}
+
 /**
  * Imports of shipped modules that name a repository file the package lacks. public/vendor/ is npm ci's postinstall
  * output; a specifier naming no file here (an import inside a template string, e.g. server/http/static.js's /data.js
@@ -602,6 +622,31 @@ export function playerPackageProblems(pkg, files) {
 export function releaseTag(version) {
   const tag = `v${String(version ?? '').replace(/-dev$/, '')}`;
   return RELEASE_TAG.split('-extended.')[0] === tag ? RELEASE_TAG : tag;
+}
+
+// Historical upstream builds use a plain full ZIP. Development archives keep their
+// suffix so a local --allow-dev build cannot overwrite a release candidate.
+function packageNames(tag) {
+  const names = releaseArtifactNames(tag);
+  if (!tag.includes('-extended.')) names.full = `${FOLDER}-${tag}.zip`;
+  return names;
+}
+
+const buildTag = version => isDevVersion(version) ? `v${version}` : releaseTag(version);
+
+// Shared by full, Lite and delta releases. Keep the same sidecar when assembling
+// several artifacts for one tag, and reject a stale or conflicting migration policy.
+function writeMigrationIndex(dest, tag, env) {
+  const requiresStartup = env.SP_UPDATE_REQUIRES_STARTUP === '1';
+  const requiredTag = env.SP_UPDATE_REQUIRED_TAG || undefined;
+  const file = path.join(dest, releaseArtifactNames(tag).migration);
+  if (!requiresStartup && !requiredTag && !fs.existsSync(file)) return;
+  if (requiredTag && (!requiredTag.startsWith('v') || !RELEASE_TAG_PATTERN.test(requiredTag) || compareReleaseTags(requiredTag, tag) >= 0)) {
+    throw new Error('SP_UPDATE_REQUIRED_TAG must name an earlier release tag');
+  }
+  const content = JSON.stringify({ format: 1, tag, requiresStartup, requiredTag });
+  if (!fs.existsSync(file)) fs.writeFileSync(file, content, { flag: 'wx' });
+  else if (fs.readFileSync(file, 'utf8') !== content) throw new Error(`conflicting migration policy: ${file}`);
 }
 
 function docLinkPath(fromFile, href) {
@@ -995,7 +1040,8 @@ function makeStage(root, p, stage, { install, env, log }) {
   }
   const files = new Map();
   for (const f of listTree(stage, '', { junk: true })) if (inManifest(f)) files.set(f, digestOf(stage, f));
-  fs.writeFileSync(path.join(stage, MANIFEST_FILE), manifestText({ app: p.version, files }));
+  const runtimeTools = runtimeToolFiles(stage, files);
+  fs.writeFileSync(path.join(stage, MANIFEST_FILE), manifestText({ app: p.version, files, runtimeTools }));
   parseManifest(fs.readFileSync(path.join(stage, MANIFEST_FILE), 'utf8')); // as doctor and an update read it back
   log(`${MANIFEST_FILE}: ${files.size} files (the art is setup's)`);
   const { staged, problems } = stageProblems(stage, new Set([...p.files, MANIFEST_FILE]), { env });
@@ -1008,7 +1054,8 @@ export function build(root, p, { out, install = true, force = false, keepStage =
   if (p.problems.length) throw new Error('refusing to build: the plan has problems (see the summary)');
   const dest = path.resolve(out);
   if (packageOutIsUnsafe(dest, root)) throw new Error(`refusing to write into the repository or a parent of it: ${dest}`);
-  const name = `${FOLDER}-v${p.version}${p.lite ? '-lite' : ''}`; // 0.1.x's release asset names
+  const names = packageNames(buildTag(p.version));
+  const name = path.basename(p.lite ? names.lite : names.full, '.zip');
   const work = path.join(dest, name);
   const stage = path.join(work, FOLDER);
   const zipPath = path.join(dest, `${name}.zip`);
@@ -1016,6 +1063,7 @@ export function build(root, p, { out, install = true, force = false, keepStage =
   const staged = makeStage(root, p, stage, { install, env, log });
   log(`zipping ${staged.length} files (${MB(sumBytes(stage, staged))}) → ${zipPath}`);
   zipFolder(work, zipPath);
+  writeMigrationIndex(dest, buildTag(p.version), env);
   if (!keepStage) fs.rmSync(work, { recursive: true, force: true });
   return { zipPath, zipBytes: fileBytes(zipPath), files: staged.length, stage: keepStage ? stage : null };
 }
@@ -1024,7 +1072,7 @@ export function build(root, p, { out, install = true, force = false, keepStage =
 // The asset pack (--assets)
 
 /** The example asset pack's folder inside its zip, and the zip's name without `.zip`. @param {string} version */
-export const assetPackName = (version) => `${FOLDER}-v${version}-assets`;
+export const assetPackName = (version) => `${FOLDER}-v${version}-import`;
 /** The bilingual text at the root of the asset pack's folder (the one entry the importer skips). */
 export const ASSET_PACK_README = 'README.txt';
 /** The served manifests whose art the title screen's import checks (public/js/assetPack.js reads the host's copies). */
@@ -1419,7 +1467,7 @@ export function readBases(sources, version, { log = () => {}, tag = `v${version}
     log(`reading base ${src} …`);
     const b = readBase(src, { folder: FOLDER, skip: baseSkip });
     if (b.update) throw new Error(`base ${src} is an update package: pass the earlier release's full zip`);
-    if (!b.art) throw new Error(`base ${src} has no game art (a lite zip?): pass the full zip, ${FOLDER}-v${b.version}.zip`);
+    if (!b.art) throw new Error(`base ${src} has no game art (a lite zip?): pass the full zip, ${packageNames(b.tag).full}`);
     if (compareBaseTags(b.tag, tag) >= 0) throw new Error(`base ${src} is ${b.tag}, not older than ${tag}`);
     const twin = bases.find((x) => x.tag === b.tag);
     if (twin) throw new Error(`two bases are ${b.tag}: ${twin.source} and ${b.source}`);
@@ -1431,7 +1479,7 @@ export function readBases(sources, version, { log = () => {}, tag = `v${version}
 /**
  * The update zip: build the full stage (as `build` does) in <out>/<name>/.full/, compare every file with each base, copy
  * what is new or differs from at least one base into <out>/<name>/Stronghold-Protocol with MANIFEST.json and
- * UPDATE.json, check that stage and zip it as <name>.zip (<name> = Stronghold-Protocol-v<version>-update).
+ * UPDATE.json, check that stage and zip it as <name>.zip (<name> = Stronghold-Protocol-<tag>-update).
  */
 export function buildUpdate(root, p, bases, { out, install = true, force = false, keepStage = false, env = process.env, log = console.log } = {}) {
   if (p.problems.length) throw new Error('refusing to build: the plan has problems (see the summary)');
@@ -1439,12 +1487,13 @@ export function buildUpdate(root, p, bases, { out, install = true, force = false
   if (!bases.length) throw new Error('an update needs at least one base (--from)');
   const dest = path.resolve(out);
   if (packageOutIsUnsafe(dest, root)) throw new Error(`refusing to write into the repository or a parent of it: ${dest}`);
-  const name = `${FOLDER}-${releaseTag(p.version)}-update`;
+  const names = packageNames(buildTag(p.version));
+  const name = path.basename(names.update, '.zip');
   const work = path.join(dest, name);
   const full = path.join(work, '.full', FOLDER);
   const stage = path.join(work, FOLDER);
   const zipPath = path.join(dest, `${name}.zip`);
-  const indexPath = path.join(dest, `${FOLDER}-${releaseTag(p.version)}-update-index.json`);
+  const indexPath = path.join(dest, names.updateIndex);
   freshTargets([work, zipPath, indexPath], force);
   const staged = makeStage(root, p, full, { install, env, log });
   log(`comparing ${staged.length} files with ${bases.map((b) => `v${b.version}`).join(', ')} …`);
@@ -1487,6 +1536,7 @@ export function buildUpdate(root, p, bases, { out, install = true, force = false
   const archive = digestFile(zipPath);
   fs.writeFileSync(indexPath, JSON.stringify({ format: 1, tag: releaseTag(p.version), fromTags: update.fromTags,
     archive: path.basename(zipPath), size: archive.size, sha256: archive.sha256, requiresStartup: update.requiresStartup }));
+  writeMigrationIndex(dest, buildTag(p.version), env);
   if (!keepStage) fs.rmSync(work, { recursive: true, force: true });
   return {
     zipPath, zipBytes: fileBytes(zipPath), files: held.length, diff, bytes: diff.ship.reduce((n, f) => n + next.get(f).size, 0),

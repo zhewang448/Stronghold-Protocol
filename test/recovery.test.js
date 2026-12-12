@@ -40,6 +40,27 @@ function fixture(t, mode = 'coop', options = {}) {
   return { dir, h, recovery, lobby, room, host, file: path.join(dir, 'recovery', `room-${room.code}.bin`) };
 }
 
+test('disk recovery keeps swapped stock, original drafts and speed preferences', context => {
+  const poolOrder = [0, 4, 2, 3, 1, 5, 6, 7];
+  const source = fixture(context, 'coop', { poolOrder, bots: 7, speedVoteEnabled: true });
+  Object.assign(source.room, { poolOrder, speedVoteEnabled: true });
+  const m = source.h.m;
+  m.speedVoters.add('p_0');
+  source.recovery.save(source.room, m, capturePrep(m));
+  const lobby = new Lobby({ registry: new SessionRegistry(), getData: () => DATA, log });
+  const recovery = createRecovery({ lobby, root: process.cwd(), dir: path.dirname(source.file), identity: 'test', log });
+  context.after(() => { recovery.prepareShutdown(); lobby.shutdown(); });
+  recovery.restore();
+  assert.deepEqual(recovery.status().issues, []);
+  const restored = lobby.rooms.get(source.room.code).match;
+  assert.deepEqual(restored.poolOrder, poolOrder);
+  assert.equal(restored.poolFor('p_0'), restored.poolFor('ai_3'));
+  assert.notEqual(restored.poolFor('p_0'), restored.poolFor('ai_0'));
+  assert.deepEqual(restored.draftGroups[0].playerIds, ['p_0', 'ai_0', 'ai_1', 'ai_2']);
+  assert.equal(restored.speedVoteEnabled, true);
+  assert.ok(restored.speedVoters.has('p_0'));
+});
+
 test('disk recovery restores independent player pools and their stock', context => {
   const source = fixture(context, 'coop', { independentPools: true });
   source.room.independentPools = true;

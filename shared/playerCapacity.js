@@ -35,6 +35,13 @@ export function poolGroupSizes(players) {
   return POOL_GROUP_LAYOUTS[players].slice();
 }
 
+/** A manual plan is a permutation of occupied seat numbers, never a player or group size supplied by the client. */
+export function validPoolOrder(order, seats) {
+  const occupied = new Set(seats.filter(Boolean).map(s => s.seat));
+  return Array.isArray(order) && order.length >= GROUPED_POOL_MIN_PLAYERS && order.length === occupied.size
+    && order.every(seat => occupied.delete(seat));
+}
+
 /** A three-player group keeps the complete original pool; only a five-player group expands. */
 export const poolCopyScale = (groupSize) => Math.max(1, groupSize / BASE_SEATS);
 

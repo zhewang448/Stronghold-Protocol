@@ -620,7 +620,7 @@ test('the content gate: contentReady flips the seat, ready / start wait for it; 
   h.lobby.shutdown();
 });
 
-test('a switch: others un-readied, settings cleared, a card the version lacks dropped, replay gone, every page loading', () => {
+test('a switch: others un-readied, settings cleared, an official card kept, replay gone, every page loading', () => {
   const h = harness();
   const { people: [a, b], room } = coop(h, 2);
   const spy = h.player('Spy');
@@ -640,7 +640,9 @@ test('a switch: others un-readied, settings cleared, a card the version lacks dr
   assert.equal(seat.loadout, null);
   assert.equal(seat.notOwned, null);
   assert.equal(seat.loadoutCs, null);
-  assert.equal(seat.card, null, '本 version has no 温蒂 (char_494_vendla)');
+  // 第一期下半 has no 刺玫, but she belongs to the cross-period card roster.
+  assert.equal(seat.card, 'char_494_vendla');
+  assert.equal(h.last(a).seats.find((s) => s?.playerId === b.playerId).card, seat.card);
   assert.equal(room.seatOf(a.playerId).card, 'char_102_texas');
   assert.equal(b.loadout?.chess_char_1_02_a?.skill, 0, 'the session keeps its own copy (the page sends again)');
   assert.deepEqual(h.last(a).seats.filter(Boolean).map((s) => s.content), ['loading', 'loading']);

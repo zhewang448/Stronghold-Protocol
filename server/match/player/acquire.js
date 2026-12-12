@@ -53,6 +53,14 @@ export class PlayerAcquire {
     return this.countCopies(this.gd.baseIdOf(chessId)) + 1 >= need;
   }
 
+  /** Shared preflight for grants and displayed cards, before charging or consuming an offer.
+   * An unfilled DIY slot has no body and a solo briefing can still switch its core group and rebuild the pool. */
+  acquirableChess(chessId) {
+    const rec = this.gd.chess(chessId);
+    if (!rec || (rec.isDiy && !rec.diyFor) || this.m.bondChoiceOpen?.() || this.m.chessExcluded(rec)) return null;
+    return rec;
+  }
+
   /**
    * Acquire a chess (buy, reward, effect grant). Takes pool copies (normal 1, elite goldenCopies) when available,
    * merges immediately when it completes a set, otherwise stows it (hand, overflow temp). Fires onGain (for the
@@ -61,10 +69,8 @@ export class PlayerAcquire {
    * @param {{ source?: string, toTemp?: boolean, fromPool?: boolean, silent?: boolean }} [opts]
    */
   acquireChess(chessId, { source = 'grant', toTemp = false, fromPool = true, silent = false } = {}) {
-    const rec = this.gd.chess(chessId);
-    // a DIY slot is only ever this player's own 自选 piece: a slot it has not filled has no body (甄选干员) to gain
-    // nothing is gained while solo 规程's core group can still change (the briefing: a switch rebuilds the pool)
-    if (!rec || (rec.isDiy && !rec.diyFor) || this.m.bondChoiceOpen?.() || this.m.chessExcluded(rec)) return null;
+    const rec = this.acquirableChess(chessId);
+    if (!rec) return null;
     const base = this.gd.baseIdOf(chessId);
     const need = rec.isGolden ? this.gd.goldenCopies : 1;
     // the shared pool, or this player's stock of a slotted 自选 piece (player/diy.js poolOf)
@@ -74,9 +80,13 @@ export class PlayerAcquire {
     let owned = piece;
     if (!rec.isGolden && this.completesChessMerge(chessId)) {
       owned = this._mergeChess(base, piece);
-      if (!owned) return null;
-    } else {
-      this.stow(piece, { allowTemp: true, toTemp });
+    } else if (!this.stow(piece, { allowTemp: true, toTemp })) {
+      owned = null;
+    }
+    if (!owned) {
+      this.returnCopies(piece);
+      this.round.gainedChess--;
+      return null;
     }
     this.recompute();
     // [ASSUMED] Custom gain fires for the acquired copy, not the elite produced by a merge.
@@ -183,7 +193,7 @@ export class PlayerAcquire {
    */
   transformChess(piece, newId) {
     const loc = this.find(piece.uid);
-    if (!loc || loc.piece.kind !== 'chess' || !this.gd.chess(newId) || this.m.chessExcluded(this.gd.chess(newId))) return null;
+    if (!loc || loc.piece.kind !== 'chess' || !this.acquirableChess(newId)) return null;
     // Remove the original carrier, its summons, and its pool occupation.
     this._detach(loc);
     this.removeTokensOf(piece.uid);

@@ -109,10 +109,11 @@ test('联防 that cannot run (synthetic result) charges the leakers their own le
   h.toPrep(1);
   const a = h.ps('p_0');
   const lp = a.lp;
+  const helperLp = h.ps('p_1').lp;
   h.drive(() => m.phase === PHASE.SETTLE);
   assert.ok(m.unitePlan, '联防 was planned');
   assert.equal(a.lp, lp - 4, 'the leaker pays its 4 leaks');
-  assert.equal(h.ps('p_1').lp, h.ps('p_1').lp, 'the helper pays nothing');
+  assert.equal(h.ps('p_1').lp, helperLp, 'the helper pays nothing');
   assert.ok(m.errorCount >= 1, 'the construction failure was reported');
   m.dispose();
 });

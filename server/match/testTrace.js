@@ -74,11 +74,11 @@ export function installTestTrace(m, opts) {
     }
   };
   const options = {};
-  for (const key of ['roomCode', 'mode', 'difficulty', 'modeId', 'seats', 'spectators', 'seed', 'matchNo', 'hostId', 'aiPicksLast', 'soloUnlimited', 'enemyHpMultiplier', 'independentPools', 'allowDuplicateBands', 'rescueEnabled', 'cs', 'vs', 'requireCs', 'kitted', 'rules', 'offers', 'version', 'convenience']) {
+  for (const key of ['roomCode', 'mode', 'difficulty', 'modeId', 'seats', 'spectators', 'seed', 'matchNo', 'hostId', 'aiPicksLast', 'soloUnlimited', 'enemyHpMultiplier', 'independentPools', 'poolOrder', 'speedVoteEnabled', 'allowDuplicateBands', 'rescueEnabled', 'cs', 'vs', 'requireCs', 'kitted', 'rules', 'offers', 'version', 'convenience']) {
     if (opts[key] !== undefined) options[key] = clone(opts[key]);
   }
   Object.assign(options, {
-    test: true, seed: m.seed, timerScale: m.timerScale, combatSpeed: m.gameSpeed,
+    test: true, seed: m.seed, timerScale: m.timerScale, combatSpeed: m.baseGameSpeed,
     clientCombat: m.clientCombat, verify: m.verifyMode, battleContent: m.battleContent,
     botStrategy: m.bot.id,
     botRehearsal: m.botRehearsal, botRehearsalDelegate: m.botRehearsalDelegate,

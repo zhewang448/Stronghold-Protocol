@@ -21,6 +21,12 @@ test('deployment snapping: live renderer, mouse/touch following, host policy and
       await page.waitForFunction(()=>globalThis.__SP_VIEW__?.raw?.stats?.().mode==='prep',{timeout:60000});
       await page.evaluate(async()=>{await globalThis.__SP_VIEW__.raw.setBoardMode('2d');});await sleep(500);
       await page.click('[data-testid="settings-btn"]');
+      await page.waitForSelector('[data-settings-tab="battle"]', { visible: true });
+      await page.waitForFunction(()=>!document.querySelector('.settings-modal')?.getAnimations().some(a=>a.playState==='running'));
+      await page.click('[data-settings-tab="battle"]');
+      const hint = id => page.$eval(`[data-setting-id="${id}"]`, el => [...el.querySelectorAll('.set-hint')].map(h => h.textContent));
+      assert.deepEqual(await hint('deploymentZoom'), ['拖起干员、装备或召唤物，以及放下后选择朝向时，临时收起商店并放大棋盘。关闭后，拿起时既不改变商店的收起状态，也不缩放镜头。']);
+      assert.deepEqual(await hint('deploySnap'), ['关闭后，拖动中的干员自由跟随指针；松开时仍放入指针下的合法格子。']);
       const toggle='[role="switch"][aria-label="部署时按格子吸附"]';
       await page.waitForSelector(toggle);assert.equal(await page.$eval(toggle,e=>e.getAttribute('aria-checked')),'true');
       await page.click(toggle);await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sp.pref.settings')).deploySnap===false);

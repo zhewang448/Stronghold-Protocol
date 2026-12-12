@@ -30,6 +30,7 @@ export const ROOM_CONFIG_FIELDS = Object.freeze([
   { key: 'aiTakeoverEnabled', label: '允许观战者接替 AI', default: false },
   { key: 'uniteLayerGains', label: '允许联防叠层', default: false, hostControl: false },
   { key: 'enemyHpMultiplier', label: '敌人血量倍率', min: 0.1, max: 100, default: 1 },
+  { key: 'speedVoteEnabled', label: '联机投票加速', default: false },
   { key: 'independentPools', label: '独立卡池', default: false },
   { key: 'allowDuplicateBands', label: '允许重复选择策略', default: false },
   { key: 'rescueEnabled', label: '队友救援', default: false },

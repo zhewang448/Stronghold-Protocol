@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { restoreReleaseBackup } from '../server/update-backups.js';
-import { acquireLease } from './host-runtime.mjs';
+import { acquireLease } from '../server/host-lease.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), at = args.indexOf('--backup'), p = args.indexOf('--port');
@@ -56,10 +56,11 @@ if (at < 0 || !args.includes('--confirm')) {
         });
       } catch (e) { if (!host.includes(':') || !['EAFNOSUPPORT', 'EADDRNOTAVAIL', 'ENETUNREACH', 'EINVAL'].includes(e.code)) throw e; }
     }
-    restoreReleaseBackup(root, id);
+    const restored = restoreReleaseBackup(root, id);
     fs.rmSync(path.join(root, 'logs', 'release-update.lock'), { force: true });
-    fs.writeFileSync(path.join(root, 'logs', 'release-update-status.json'), JSON.stringify({ state: 'error', error: '已恢复原程序，请重新启动并检查。' }));
-    console.log('原程序与版本元数据已恢复，请使用启动脚本重新启动。');
+    const subject = restored.assetsOnly ? '原素材和索引' : '原程序与版本元数据';
+    fs.writeFileSync(path.join(root, 'logs', 'release-update-status.json'), JSON.stringify({ state: 'error', error: `已恢复${subject}，请重新启动并检查。` }));
+    console.log(`${subject}已恢复，请使用启动脚本重新启动。`);
   } catch (e) { console.error(`恢复未完成：${e.message}`); process.exitCode = 1; }
   finally {
     for (const server of listeners) if (server.listening) await new Promise((resolve) => server.close(resolve));

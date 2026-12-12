@@ -5,7 +5,7 @@ import { createAdminAudit } from './admin-audit.js';
 import { createResources } from './resources.js';
 import { createIdleUpdater } from './idle-update.js';
 import { readReleaseNotes } from './release-notes.js';
-import { listBackups, configureBackups, deleteBackup } from './update-backups.js';
+import { createBackupReader, configureBackups, deleteBackup } from './update-backups.js';
 // server/admin.js — the host's local console (server/admin.html): rooms, matches and players at a glance, plus host
 // actions — 回到第 N 回合休整期 (./match/rewind.js), funds, LP, shop level, free refreshes, operator / item grants, bond
 // layers and count bonuses, 托管, effects and 机变 cards, board edits, the enemy schedule (any composition for the current round before combat or any later
@@ -62,7 +62,7 @@ import { DEV_PAGES } from '../shared/devtools.js';
 import { sendSession, send as sendSocket } from './net.js';
 import { cleanChatText, getBlockedWords, normalizeBlockedWords, setBlockedWords, getChatSettings, normalizeChatSettings, setChatSettings, DEFAULT_CHAT_SETTINGS } from './chat.js';
 
-import { DEFAULT_VERSION } from '../shared/versions.js';
+import { DEFAULT_VERSION, versionOfData } from '../shared/versions.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const OK = { ok: true };
@@ -858,7 +858,13 @@ export async function startAdmin({ lobby, port = 3100, host = '127.0.0.1', log =
   let accessChanging = false, closing = false;
   const oldReplayConfig = getReplayConfig();
   let identity = null;
-  try { identity = replayIdentity(root); } catch (e) { log.error('[replay] fingerprint unavailable', e.message); }
+  try { identity = replayIdentity(root, DEFAULT_VERSION, lobby.vanilla?.cs); } catch (e) { log.error('[replay] fingerprint unavailable', e.message); }
+  const replayCs = lobby.versions?.csOf ? (version, cs) => {
+    const official = lobby.versions.csOf(version);
+    if (!official || !cs || cs === official) return official;
+    const data = lobby.plugins?.dataOf?.(cs);
+    return data && versionOfData(data) === version ? cs : null;
+  } : null;
   let release = null;
   try { release = fs.readFileSync(path.join(root, 'RELEASE_TAG'), 'utf8').trim(); } catch { /* source checkout */ }
   setReplayConfig({ enabled: process.env.SP_REPLAY !== '0', identity, release });
@@ -869,6 +875,7 @@ export async function startAdmin({ lobby, port = 3100, host = '127.0.0.1', log =
   catch (e) { log.error('[admin] announcement restore failed', e); }
   const serveStatic = createStaticHandler({ publicDir: path.join(root, 'public'), dataDir: path.join(root, 'data'),
     sharedDir: path.join(root, 'shared'), simDir: path.join(root, 'server', 'sim'), packsDir: path.join(root, 'packs'), ...(lobby.staticOptions || {}), log });
+  const readBackups = createBackupReader(root);
   const updater = createReleaseUpdater({ ...updateOptions, root, log, onReady: onUpdateReady,
     hasActive: () => [...lobby.rooms.values()].some((r) => r.match && !r.match.ended && !r.match.disposed) });
   const idleUpdater = createIdleUpdater({ updater, file: path.join(path.dirname(settingsFile), 'auto-update.json'),
@@ -1117,7 +1124,7 @@ export async function startAdmin({ lobby, port = 3100, host = '127.0.0.1', log =
         return send(200, await auditedAction(body, `代操作 ${body?.intent?.t || ''}`, () => liveIntent(lobby, body)));
       }
       if (req.method === 'GET' && url.pathname === '/api/replay') {
-        const replay = readReplay(replaysDir, url.searchParams.get('id'), identity);
+        const replay = readReplay(replaysDir, url.searchParams.get('id'), identity, replayCs);
         if (!replay) return send(404, { error: '回放不存在（可能未录制或已清理）' });
         if (replay.error) return send(422, replay);
         const body = gzipSync(JSON.stringify(replay));
@@ -1126,7 +1133,7 @@ export async function startAdmin({ lobby, port = 3100, host = '127.0.0.1', log =
         return res.end(body);
       }
       if (req.method === 'GET' && url.pathname === '/api/storage') return send(200, storageView());
-      if (req.method === 'GET' && url.pathname === '/api/update-backups') return send(200, listBackups(root));
+      if (req.method === 'GET' && url.pathname === '/api/update-backups') return send(200, await readBackups({ refresh: url.searchParams.get('refresh') === '1' }));
       if (req.method === 'POST' && url.pathname === '/api/update-backups') {
         const body = await readJson(req);
         if (['checking', 'downloading', 'verifying', 'scheduled', 'validating', 'starting', 'rolling-back'].includes(updater.status().state)) return send(409, { error: '更新进行中，不能修改或清理备份' });
@@ -1134,7 +1141,7 @@ export async function startAdmin({ lobby, port = 3100, host = '127.0.0.1', log =
           if (body?.action === 'configure') configureBackups(root, body.keep);
           else if (body?.action === 'delete' && body.confirm === true) deleteBackup(root, body.id);
           else return send(400, { error: '请确认有效的备份操作' });
-          return send(200, { ok: true, ...listBackups(root) });
+          return send(200, { ok: true, ...await readBackups({ refresh: true }) });
         } catch (e) { return send(400, { error: e.message }); }
       }
       if (req.method === 'POST' && url.pathname === '/api/storage') {

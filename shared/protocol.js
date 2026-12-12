@@ -15,6 +15,7 @@ import { PLUGIN_OFFER_SLOTS } from './plugins/limits.js';
 import { PRESENCE_STATUSES } from './social.js';
 import { isSharedAvatar } from './avatar.js';
 import { CONVENIENCE_KEYS } from './roomConvenience.js';
+import { GROUPED_POOL_MIN_PLAYERS } from './playerCapacity.js';
 
 import { LEADER_OPS_MAX } from './leaderOps.js';
 
@@ -534,6 +535,10 @@ export const C2S = {
   'room.setSoloUnlimited': { on: isBool },
   'room.setConvenience': { key: v => CONVENIENCE_KEYS.includes(v), on: isBool },
   'room.setEnemyHpMultiplier': { multiplier: v => isNum(v, 0.1, 100) },
+  'room.setPoolOrder': { order: v => v === null || (Array.isArray(v) && v.length >= GROUPED_POOL_MIN_PLAYERS && v.length <= MAX_SEATS
+    && new Set(v).size === v.length && v.every(seat => isInt(seat, 0, MAX_SEATS - 1))) },
+  'room.setSpeedVote': { on: isBool },
+  'room.like': { matchId: isId, playerId: isId },
   'room.setIndependentPools': { on: isBool },
   'room.setRescue': { on: isBool },
   'room.proposeVersion': { version: isVersionId },
@@ -675,8 +680,9 @@ export const C2S = {
   // solo pause (official PauseUp / ResumeUp, DESIGN §14): freezes the running battle (field clock, deadlines, the
   // browser's local runner) — solo matches only (co-op ⇒ WRONG_PHASE), only while a battle runs; m.public.paused
   'g.pause': { on: isBool },
-  'g.uniteSkipVote': { voteId: isId, $optional: ['voteId'] },
-  'g.rescue': { playerId: isId, matchId: v => isStr(v, 128), round: v => isInt(v, 1, 1000) },
+  'g.speedVote': { matchId: isId, on: isBool },
+  'g.uniteSkipVote': { voteId: isId },
+  'g.rescue': { playerId: isId, matchId: v => isStr(v, 128), round: v => isInt(v, 1, 1000), windowId: isId },
   // the stats the own board's units start their next battle with (user playtest #4 item 7; prep phases): answered by
   // the push m.unitStats { seq, round, units: [unitStatsEntry] }; `seq` is echoed so the client keeps the newest answer
   'g.unitStats': { seq: (v) => isInt(v, 0, 2 ** 31), $optional: ['seq'] },
@@ -727,7 +733,7 @@ export const S2C = [
   'welcome', 'ok', 'error', 'pong',
   'social.state',
   'match.state', 'match.found', 'match.counts',
-  'room.state', 'room.avatars', 'room.closed', 'chat.message', 'chat.history', 'site.announcement', 'site.settings',
+  'room.state', 'room.likes', 'room.avatars', 'room.closed', 'chat.message', 'chat.history', 'site.announcement', 'site.settings',
   'm.public', 'm.private', 'm.state', 'm.field', 'm.toast', 'm.ticker', 'm.emote', 'm.ping', 'm.result',
   // m.layer { playerId, bondId, add } — own live prep layer gain; ephemeral, never replayed on resync.
   'm.layer',
@@ -771,6 +777,8 @@ export function validateC2S(msg) {
 export const EV = Object.freeze({
   SPAWN: 'spawn', ATK: 'atk', DMG: 'dmg', HEAL: 'heal', SKILL: 'skill', ENGAGE: 'engage', DIE: 'die', LEAK: 'leak',
   STATUS: 'status', FX: 'fx', LAYER: 'layer', BOUNTY: 'bounty', DEPLOY: 'deploy', CAST: 'cast',
+  // ['resource', id, 'cost'|'sp', actual signed delta, source reason]: optional live-display receipts (#657).
+  RESOURCE: 'resource',
 });
 
 /**

@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/announcement-drafts.webp; original source SHA256 ff4ecd5abc564f37c5ab24c71497046ff6ce0804553a2bd47123fec2ad2f8293. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:32.821Z"
+  "source": "docs/img/features/announcement-drafts.webp",
+  "sourceSha256": "7bbdfd9f4d06b5c38c14816b13bb8f4b9309dd75df75989e576d34203f7c7dc2",
+  "sha256": "7bbdfd9f4d06b5c38c14816b13bb8f4b9309dd75df75989e576d34203f7c7dc2",
+  "capturedOn": "2026-12-12",
+  "kind": "local-server",
+  "rights": "NOTICE.md"
 }

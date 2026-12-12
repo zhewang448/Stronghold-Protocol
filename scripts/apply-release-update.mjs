@@ -9,7 +9,8 @@ import { supportsUpdateProbe, probeRelease, waitReleaseHealth } from '../server/
 import { markBackup, restoreReleaseBackup, pruneBackups } from '../server/update-backups.js';
 import { startLauncherWorker } from '../server/release-launcher.js';
 
-const [root, stage, pidText, tag] = process.argv.slice(2);
+const [root, stage, pidText, tag, mode] = process.argv.slice(2);
+const assetsOnly = mode === '--assets-only';
 const pid = Number(pidText), port = Number(process.env.SP_UPDATE_PORT) || Number(process.env.PORT) || 3000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -24,16 +25,17 @@ if (alive()) {
   fs.rmSync(paths.lock, { force: true }); process.exit(1);
 }
 let result, error, failureBackup, restartSafe = true, validated = false;
-const safeProbe = supportsUpdateProbe(stage);
+const safeProbe = supportsUpdateProbe(assetsOnly ? root : stage);
 try {
-  const app = JSON.parse(fs.readFileSync(path.join(stage, 'package.json'), 'utf8')).version;
+  const app = JSON.parse(fs.readFileSync(path.join(assetsOnly ? root : stage, 'package.json'), 'utf8')).version;
+  if (assetsOnly && !safeProbe) throw new Error('当前程序不支持只读验证，无法自动修复素材');
   saveUpdateStatus(root, { state: 'validating', tag });
   // Older releases lack the read-only probe contract: test their isolated stage, never the user's logs.
   if (!safeProbe) await probeRelease(stage, { app, legacy: true });
-  result = applyReleaseStage(root, stage, { from: installedTag(root), to: tag });
+  result = applyReleaseStage(root, stage, { from: installedTag(root), to: tag, assetsOnly });
   saveUpdateStatus(root, { state: 'validating', tag, backup: result.backup });
   if (safeProbe) await probeRelease(root, { app });
-  fs.writeFileSync(paths.version, JSON.stringify({ app: result.app, tag, sourceHash: installedIdentity(root) }));
+  if (!assetsOnly) fs.writeFileSync(paths.version, JSON.stringify({ app: result.app, tag, sourceHash: installedIdentity(root) }));
   validated = true;
 } catch (e) {
   error = e.message; restartSafe = e.restartSafe !== false;

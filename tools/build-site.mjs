@@ -7,7 +7,7 @@ import { RELEASE_TAG } from '../server/release-version.js';
 import { HERO_SCREENSHOTS, readCatalogue, render } from '../site/render.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const heroAssets = ['assets/mark.svg', 'assets/plates/strategy.png', 'assets/plates/namecard.png', 'assets/plates/report.png'];
+const heroAssets = ['assets/mark.svg', 'assets/plates/strategy.png'];
 const staticFiles = ['index.html', 'styles.css', 'app.js', 'runtime/i18n.js', 'runtime/i18nPacks.js', '.nojekyll', 'robots.txt', 'NOTICE.md', 'LICENSE', 'build.json'];
 const assetPath = file => typeof file === 'string' && /^assets\/(?:[\w.-]+\/)*[\w.-]+$/.test(file) && !file.split('/').some(part => part === '.' || part === '..');
 const contains = (dir, file) => {
@@ -22,7 +22,7 @@ function screenshotHashes(catalogue, records) {
     indexed.set(file, sha256);
   }
   const used = new Map();
-  for (const file of Object.values(HERO_SCREENSHOTS)) {
+  for (const file of [...Object.values(HERO_SCREENSHOTS), 'assets/plates/strategy.png']) {
     if (!indexed.has(file)) throw new Error(`Hero screenshot is missing from the manifest: ${file}`);
     used.set(file, indexed.get(file));
   }
@@ -71,6 +71,10 @@ export async function buildSite({ outDir = path.join(root, '.cache/site-dist'), 
   if (!outsideSources(destination)) throw new Error('Output must be outside the site source directory.');
 
   const catalogue = await readCatalogue(pathToFileURL(source + path.sep));
+  // Local previews link to main. A deployed page links to exactly the revision used by Pages.
+  if (process.env.GITHUB_ACTIONS === 'true' && /^[0-9a-f]{40}$/.test(process.env.GITHUB_SHA || '')) {
+    catalogue.forkRef = process.env.GITHUB_SHA;
+  }
   const pkg = JSON.parse(await fs.readFile(path.join(sourceRoot, 'package.json'), 'utf8'));
   const launcher = await fs.readFile(path.join(sourceRoot, 'launcher/StrongholdProtocolLauncher.csproj'), 'utf8');
   const launcherVersion = /<Version>([^<]+)<\/Version>/.exec(launcher)?.[1];
@@ -81,7 +85,7 @@ export async function buildSite({ outDir = path.join(root, '.cache/site-dist'), 
   const screenshots = screenshotHashes(catalogue, records);
   const assets = new Set([...screenshots.keys(), ...heroAssets]);
   const metadata = { schema: 1, versions, upstreamCommit: catalogue.upstreamCommit, forkCommit: catalogue.forkCommit,
-    comparisonDate: catalogue.date, chapters: catalogue.groups.length, features: catalogue.features.length,
+    forkRef: catalogue.forkRef, comparisonDate: catalogue.date, chapters: catalogue.groups.length, features: catalogue.features.length,
     files: [...assets, ...staticFiles] };
 
   const lockPath = path.join(parent, `.${name}.build-lock`);

@@ -13,6 +13,7 @@ export function roomRules(room, match = room?.match) {
     ? Object.fromEntries(Object.keys(CONVENIENCE_DEFAULTS).map((key) => [key, choices[key]])) : null;
   return {
     enemyHpMultiplier: Number.isFinite(hp) ? hp : null,
+    ...(room?.poolOrder || match?.poolOrder ? { manualPools: true } : {}),
     independentPools: typeof independent === 'boolean' ? independent : null,
     allowDuplicateBands: room?.allowDuplicateBands === true || match?.allowDuplicateBands === true,
     rescueEnabled: typeof rescue === 'boolean' ? rescue : null,
@@ -32,8 +33,8 @@ export function resultRules(record) {
   const convenience = rules?.convenience || result.convenience;
   const modifiedConvenience = Object.keys(CONVENIENCE_DEFAULTS).some((key) => typeof convenience?.[key] === 'boolean' && convenience[key] !== CONVENIENCE_DEFAULTS[key]);
   const custom = (Number.isFinite(result.enemyHpMultiplier) && result.enemyHpMultiplier !== 1)
-    || result.independentPools === true || result.allowDuplicateBands === true || result.rescueEnabled === true || rules?.enemyHpMultiplier != null && rules.enemyHpMultiplier !== 1
-    || rules?.independentPools === true || rules?.allowDuplicateBands === true || rules?.rescueEnabled === true || rules?.uniteLayerGains === true
+    || result.manualPools === true || result.independentPools === true || result.allowDuplicateBands === true || result.rescueEnabled === true || rules?.enemyHpMultiplier != null && rules.enemyHpMultiplier !== 1
+    || rules?.manualPools === true || rules?.independentPools === true || rules?.allowDuplicateBands === true || rules?.rescueEnabled === true || rules?.uniteLayerGains === true
     || rules?.aiPicksLast === false
     || rules?.gameplayPlugins === true || rules?.adminModified === true || modifiedConvenience;
   if (custom) return 'custom';

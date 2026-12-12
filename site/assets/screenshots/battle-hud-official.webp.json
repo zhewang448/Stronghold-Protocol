@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from docs/img/features/battle-hud-official.webp; original source SHA256 1614be1edb8e7f0a5e1d15a673e9e20590f20914a870abbe5c4e172c5934b94a. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:30.792Z"
+  "source": "docs/img/features/battle-hud-official.webp",
+  "sourceSha256": "f773cba2bdfad6ff422f22864e02d534e43cada761ec3010356bc5b8878e2ea5",
+  "sha256": "f773cba2bdfad6ff422f22864e02d534e43cada761ec3010356bc5b8878e2ea5",
+  "capturedOn": "2026-12-12",
+  "kind": "rendered-fixture",
+  "rights": "NOTICE.md"
 }

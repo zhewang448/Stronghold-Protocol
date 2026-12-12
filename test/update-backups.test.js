@@ -56,9 +56,17 @@ test('backup controls require the local-console token, reject protected deletion
   assert.equal((await fetch(url, { method: 'POST', headers, body: JSON.stringify({ action: 'configure', keep: 0 }) })).status, 400);
   const a = install(root, 'one'), b = install(root, 'two');
   markBackup(root, a, { state: 'verified', at: 1 }); markBackup(root, b, { state: 'verified', at: 2 });
+  const fresh = await (await fetch(url + '?refresh=1', { headers })).json();
+  assert.deepEqual(fresh.backups.map(({ id, protected: locked }) => [id, locked]), [[b, true], [a, false]]);
+  assert.equal(fresh.bytes, listBackups(root).bytes);
   assert.equal((await fetch(url, { method: 'POST', headers, body: JSON.stringify({ action: 'delete', id: b, confirm: true }) })).status, 400);
   response = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ action: 'delete', id: a, confirm: true }) });
-  assert.equal(response.status, 200); assert.equal(listBackups(root).backups.some((x) => x.id === a), false);
+  assert.equal(response.status, 200);
+  const after = await response.json();
+  assert.deepEqual(after.backups.map(r => r.id), [b]);
+  assert.ok(after.bytes < fresh.bytes);
+  assert.equal(after.bytes, listBackups(root).bytes);
+  assert.equal(listBackups(root).backups.some((x) => x.id === a), false);
 });
 
 test('backup usage measures actual files and reports unreadable legacy metadata as unknown', (t) => {

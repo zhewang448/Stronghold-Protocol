@@ -100,9 +100,12 @@ test('in-game canvas shop follows UI size and keeps its backdrop and targets', {
   page.on('pageerror', (err) => problems.push(err.message));
   try {
     await page.setViewport({ width: 1280, height: 720 });
-    if (!THEME_ZIP) {
-      await page.evaluateOnNewDocument(() => localStorage.setItem('sp.pref.settings', JSON.stringify({ uiTheme: 'ac_s_closur' })));
-    }
+    // Dynamic portrait assets select the DOM shop even with a complete canvas theme.
+    await page.evaluateOnNewDocument(useInstalled => {
+      const prefs = JSON.parse(localStorage.getItem('sp.pref.settings') || '{}');
+      if (useInstalled) prefs.uiTheme = 'ac_s_closur';
+      localStorage.setItem('sp.pref.settings', JSON.stringify({ ...prefs, dynamicIllustrations: 'static', shopPortraitFocus: false }));
+    }, !THEME_ZIP);
     await page.goto(`http://127.0.0.1:${server.port}/dev/game-mock.html?shot=1&render=fallback&phase=PREP&version=regulation`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     if (THEME_ZIP) {
       await page.click('button.gm__gear[aria-label="设置"]');
@@ -115,6 +118,25 @@ test('in-game canvas shop follows UI size and keeps its backdrop and targets', {
     const width = () => page.$eval('.shop-webgl__slot:not([hidden])', (el) => el.getBoundingClientRect().width);
     const waitScale = () => page.waitForFunction(() => !!document.querySelector('.shop-webgl__stage')?.style.getPropertyValue('--shop-stage-scale'));
     await waitScale();
+    const slot = '.shop-webgl__slot:not([hidden])';
+    const star = slot + ' + .wish-star';
+    await page.waitForSelector(star, { visible: true });
+    const starFraction = () => page.$eval(star, el =>
+      el.getBoundingClientRect().width / el.previousElementSibling.getBoundingClientRect().width);
+    const desktopFraction = await starFraction();
+    assert.ok(Math.abs(desktopFraction - .245) < .01, 'the canvas star uses the same proportion as the DOM star');
+    await page.hover(slot);
+    await page.click(star);
+    await page.waitForSelector(slot + '[data-wish="★"] + .wish-star[aria-pressed="true"]');
+    assert.equal(await page.$('.dpanel'), null);
+    const showStars = value => page.evaluate(async show => (await import('/js/ui/settings.js')).updateSettings({ wishShopStars: show }), value);
+    await showStars(false);
+    await page.waitForSelector('.wish-star--shop', { hidden: true });
+    assert.ok(await page.$(slot + '[data-wish="★"]'), 'hiding the star preserves the matching card outline');
+    await showStars(true);
+    await page.waitForSelector(slot + '[data-wish="★"] + .wish-star[aria-pressed="true"]');
+    await page.click(star);
+    await page.waitForSelector(slot + '[data-wish]', { hidden: true });
     // The fork's corner controls reserve a different width. Measure the full-size card before comparing the preference.
     const full = await width();
     assert.ok(full > 95 && full < 145, `100% desktop card width: ${full}`);
@@ -166,6 +188,11 @@ test('in-game canvas shop follows UI size and keeps its backdrop and targets', {
     const phone = await width();
     assert.ok(phone > 40 && phone < 75, `75% phone card width: ${phone}`);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(Math.abs(await starFraction() - desktopFraction) < .01, 'the star follows the card through resize and fold');
+    await page.hover(slot);
+    await page.click(star);
+    await page.waitForSelector(slot + '[data-wish="★"] + .wish-star[aria-pressed="true"]');
+    assert.equal(await page.$('.dpanel'), null);
     const slots = (await hotspots(page)).filter((h) => h.slot !== null && inside(h, 640, 360));
     assert.ok(slots.length >= 4, 'phone has at least four visible card targets');
     for (const h of slots) {

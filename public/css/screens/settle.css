@@ -290,6 +290,19 @@ span.settle__nexticon .icon { width: .34rem; height: .34rem; }
 
 /* ---- 同盟 ---- */
 .steam { position: absolute; inset: 0; animation: settle-fade 300ms both; }
+/* Fixed-height card rows can grow to 130%. Other controls keep the selected size and fit their own text. */
+.tcard { --card-text: min(var(--t), 1.3rem); }
+.steam__fit { display: flex; justify-content: center; min-width: 0; max-width: 100%; overflow: hidden; }
+.steam__fit > span { flex: none; transform: scale(var(--fit-label, 1)); }
+.steam .tcard__title .steam__fit { line-height: 1.22; margin-inline-end: .05rem; }
+.steam .tcard__title { padding-inline: .04rem; }
+.steam .sbtn--primary { padding-inline: .34rem .75rem; }
+.steam .tcard__ticon, .steam .sbtn__mark, .steam .sbtn .icon { flex: none; }
+.steam .tcard__who { line-height: 1.2; }
+.steam .tcard__rounds { padding-inline: .08rem; }
+.steam .steam__rounds span { line-height: 1.1; font-size: min(calc(.27 * var(--t)), .36rem); }
+.steam .steam__rounds b { font-size: min(calc(.8 * var(--t)), .92rem); }
+.steam .steam__row { font-size: min(calc(.25 * var(--t)), .3rem); }
 .steam__bg { position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .3) 0 1px, transparent 1px 4px),
     radial-gradient(42% 60% at 50% 46%, rgba(40, 120, 100, .14), transparent 70%),
@@ -304,35 +317,35 @@ span.settle__nexticon .icon { width: .34rem; height: .34rem; }
 .tcard__head { position: relative; height: .45rem; margin-top: .39rem; display: flex; align-items: center; gap: .1rem; padding: 0 .12rem; background: #32dcae; color: #0b3a2f; }
 .tcard__pin { position: absolute; left: 50%; top: -.39rem; width: .14rem; height: .14rem; margin-left: -.07rem; background: #32dcae; }
 .tcard__pin::after { content: ''; position: absolute; left: 50%; top: .14rem; width: 2px; height: .25rem; margin-left: -1px; background: #32dcae; }
-.tcard__code { display: flex; align-items: center; gap: .03rem; font-family: var(--font-display); font-size: calc(.1 * var(--t)); font-weight: 700; letter-spacing: .06em; white-space: nowrap; opacity: .85; }
+.tcard__code { display: flex; align-items: center; gap: .03rem; font-family: var(--font-display); font-size: calc(.1 * var(--card-text)); font-weight: 700; letter-spacing: .06em; white-space: nowrap; opacity: .85; }
 .tcard__code i { width: .1rem; height: .1rem; background: currentColor; }
 .tcard__code i:nth-child(2) { width: .2rem; }
-.tcard__seat { margin-left: auto; font-family: var(--font-display); font-size: calc(.16 * var(--t)); font-weight: 700; }
+.tcard__seat { margin-left: auto; font-family: var(--font-display); font-size: calc(.16 * var(--card-text)); font-weight: 700; }
 .tcard__art { position: relative; height: 5.4rem; overflow: hidden; background: radial-gradient(70% 60% at 50% 35%, #29403b, #111716); box-shadow: inset 0 0 0 2px rgba(180, 196, 192, .16); }
 .tcard__art::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2.4rem; background: linear-gradient(180deg, transparent, rgba(6, 10, 9, .86) 70%); pointer-events: none; }
 .tcard__img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
 .tcard__img.is-avatar { object-position: 50% 30%; filter: saturate(.9); }
-.tcard__glyph { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 1.4rem; font-size: calc(1.6 * var(--t)); font-weight: 900; color: rgba(140, 220, 200, .25); }
+.tcard__glyph { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 1.4rem; font-size: calc(1.6 * var(--card-text)); font-weight: 900; color: rgba(140, 220, 200, .25); }
 .tcard__title { position: absolute; left: 0; right: 0; top: 3.88rem; z-index: 1; display: flex; align-items: center; justify-content: center; gap: .08rem; }
 .tcard__ticon { width: .5rem; height: .5rem; object-fit: contain; color: #4af2c4; filter: drop-shadow(0 0 .06rem rgba(40, 230, 180, .7)); }
-.tcard__title b { font-size: calc(.36 * var(--t)); font-weight: 900; font-style: italic; color: #4af2c4; text-shadow: 0 0 .1rem rgba(20, 200, 150, .6), 0 .02rem 0 #04140f; white-space: nowrap; }
+.tcard__title b { font-size: calc(.36 * var(--card-text)); font-weight: 900; font-style: italic; color: #4af2c4; text-shadow: 0 0 .1rem rgba(20, 200, 150, .6), 0 .02rem 0 #04140f; white-space: nowrap; }
 .tcard__rounds { position: absolute; left: .42rem; right: .42rem; top: 4.52rem; height: .58rem; z-index: 1; display: flex; align-items: center; justify-content: center; gap: .14rem;
   border-radius: .29rem; background: rgba(8, 44, 36, .86); box-shadow: inset 0 0 0 1px rgba(74, 242, 196, .3); }
-.tcard__rounds span { font-size: calc(.22 * var(--t)); color: #d4e6e1; white-space: nowrap; }
-.tcard__rounds b { font-family: var(--font-display); font-size: calc(.4 * var(--t)); font-weight: 600; color: #4af2c4; line-height: 1; }
+.tcard__rounds span { font-size: calc(.22 * var(--card-text)); color: #d4e6e1; white-space: nowrap; }
+.tcard__rounds b { font-family: var(--font-display); font-size: calc(.4 * var(--card-text)); font-weight: 600; color: #4af2c4; line-height: 1; }
 .tcard.is-fail .tcard__rounds { background: rgba(54, 10, 8, .86); box-shadow: inset 0 0 0 1px rgba(255, 90, 80, .32); }
 .tcard.is-fail .tcard__rounds b { color: #ff574a; }
 .tcard.is-left .tcard__img, .tcard.is-left .tcard__glyph, .tcard.is-left .tcard__art > .dyn-cover { filter: grayscale(1) brightness(.45); }
-.tcard__cut { position: absolute; left: 50%; top: 3.3rem; z-index: 1; transform: translateX(-50%); padding: .02rem .14rem; font-size: calc(.2 * var(--t)); font-weight: 700; color: #fff; background: rgba(200, 40, 34, .85); white-space: nowrap; }
+.tcard__cut { position: absolute; left: 50%; top: 3.3rem; z-index: 1; transform: translateX(-50%); padding: .02rem .14rem; font-size: calc(.2 * var(--card-text)); font-weight: 700; color: #fff; background: rgba(200, 40, 34, .85); white-space: nowrap; }
 .tcard__plate { position: relative; isolation: isolate; height: 1.02rem; margin-top: .1rem; display: flex; align-items: center; gap: .1rem; padding: .06rem; box-sizing: border-box;
   background: linear-gradient(90deg, #1b2120, #232b2a 60%, #2b3433); box-shadow: 0 0 0 1px rgba(180, 196, 192, .12); }
 .tcard__platebg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: fill; }
 .tcard__plate .pavatar.tcard__ava { --pa: .9rem; border: 1px solid rgba(220, 230, 226, .5); }
 .tcard__who { min-width: 0; display: flex; flex-direction: column; gap: .05rem; }
-.tcard__name { display: flex; align-items: baseline; gap: .04rem; min-width: 0; white-space: nowrap; font-size: calc(.24 * var(--t)); font-weight: 600; color: #f2f6f5; }
+.tcard__name { display: flex; align-items: baseline; gap: .04rem; min-width: 0; white-space: nowrap; font-size: calc(.24 * var(--card-text)); font-weight: 600; color: #f2f6f5; }
 .tcard__name > span:first-child { overflow: hidden; text-overflow: ellipsis; }
-.tcard__ai { font-size: calc(.12 * var(--t)); padding: 0 .04rem; background: #a9c3d8; color: #0b1520; font-weight: 700; }
-.tcard__band { display: flex; align-items: center; gap: .05rem; min-width: 0; font-size: calc(.16 * var(--t)); color: #c3d0cc; white-space: nowrap; }
+.tcard__ai { font-size: calc(.12 * var(--card-text)); padding: 0 .04rem; background: #a9c3d8; color: #0b1520; font-weight: 700; }
+.tcard__band { display: flex; align-items: center; gap: .05rem; min-width: 0; font-size: calc(.16 * var(--card-text)); color: #c3d0cc; white-space: nowrap; }
 .tcard__band .bandicon { width: .26rem; height: .26rem; }
 .tcard__band .bandicon img { width: 100%; height: 100%; object-fit: contain; }
 .tcard__band > span { overflow: hidden; text-overflow: ellipsis; }
@@ -341,11 +354,50 @@ span.settle__nexticon .icon { width: .34rem; height: .34rem; }
 .tcard.is-self .tcard__plate { margin-left: -.22rem; margin-right: -.1rem; padding-left: .2rem; background: linear-gradient(100deg, rgba(36, 170, 136, .75), rgba(20, 96, 80, .55) 55%, rgba(120, 30, 40, .4));
   box-shadow: 0 0 0 2px #4af2c4, 0 0 .2rem rgba(40, 230, 180, .4); }
 .tcard.is-self .tcard__plate::before { content: ''; position: absolute; left: -.26rem; top: 50%; margin-top: -.09rem; border: .09rem solid transparent; border-left: .13rem solid #4af2c4; }
-.tcard__chips { height: .5rem; margin-top: .12rem; display: flex; justify-content: center; gap: .3rem; }
+.tcard__chips { height: .5rem; margin-top: .12rem; display: flex; justify-content: center; gap: .16rem; align-items: center; }
 .tchip { min-width: .98rem; height: .48rem; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: .06rem; padding: 0 .14rem; border-radius: .24rem;
   background: #1a1f1e; box-shadow: inset 0 0 0 2px rgba(220, 230, 226, .22); color: #e2e8e6; font-size: calc(.2 * var(--t)); }
 .tchip .icon { width: .22rem; height: .22rem; }
 .tchip__cup { width: .21rem; height: .25rem; }
+/* The pager starts at .07rem and its 22px buttons extend their touch targets by 9px below. */
+html.sp-settle-pages .toast-host { top: calc(max(.85rem, calc(32px * var(--sp-ui, 1)), .07rem + 22px + 9px) + var(--sa-t, 0px)); }
+.steam__pages {
+  position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); top: .07rem;
+  display: flex; align-items: center; gap: .18rem; color: #eaf4f1; font-weight: 600;
+  font-size: max(11px, calc(.18 * var(--t))); font-variant-numeric: tabular-nums;
+}
+.steam__pages button {
+  position: relative; min-width: max(32px, .5rem); height: max(22px, .41rem); padding: 0 .15rem; border: 1px solid #59706b;
+  color: #cbe0d9; background: #172523f2; border-radius: .05rem; font: inherit; cursor: pointer;
+}
+.steam__pages button::before { content: ""; position: absolute; inset: -3px -3px -9px; }
+.steam__pages button:not(:disabled):hover { border-color: #40e5b8; color: #67f6d0; background: #18392f; }
+.steam__pages button:disabled { opacity: .4; cursor: default; }
+.tcard__chips .team-like {
+  position: relative; min-width: 1.24rem; font-family: inherit; font-weight: 600; font-size: max(11px, calc(.205 * var(--card-text)));
+  line-height: 1; border: 0; color: #5bf8cf; background: #102923; box-shadow: inset 0 0 0 max(.021rem, calc(1px * var(--sp-ui, 1))) #44dfba;
+  white-space: nowrap; padding: 0 .16rem; gap: .08rem; opacity: 1;
+}
+.team-like svg { width: .235rem; height: .235rem; min-width: 12px; min-height: 12px; flex-shrink: 0; }
+.team-like .num { font-size: max(12px, calc(.235 * var(--card-text))); font-weight: 700; }
+button.team-like:not(:disabled) { cursor: pointer; }
+button.team-like:not(:disabled):hover { background: #1e5143; color: #b2ffe9; }
+button.team-like:focus-visible, .steam__pages button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+button.team-like::before {
+  position: absolute; content: ""; inset: 50% 0 auto; transform: translateY(-50%);
+  height: max(.48rem, 32px, calc(36px * var(--sp-ui, 1)));
+  /* The entire settlement stage can be scaled down again on a landscape phone. */
+  min-height: calc(32px / var(--k, 1));
+}
+.tcard__chips .team-like.is-liked { background: #41e6b9; color: #0e312a; box-shadow: none; }
+.tcard__chips .team-like.is-static { color: #cfdfda; background: #192320; box-shadow: inset 0 0 0 max(.017rem, calc(1px * var(--sp-ui, 1))) #576a65; }
+@media (max-height: 500px), (max-width: 900px) {
+  .tcard__chips { margin-top: .21rem; gap: .10rem; }
+  .tcard__chips .tchip { height: .65rem; border-radius: .33rem; font-size: calc(.285 * var(--card-text)); padding: 0 .12rem; gap: .055rem; }
+  .tcard__chips .team-like { min-width: 1.45rem; }
+  .team-like .num { font-size: calc(.32 * var(--card-text)); }
+  .team-like svg, .tcard__chips .tchip__cup { width: .32rem; height: .32rem; min-width: 0; min-height: 0; }
+}
 .tchip--cup { color: #ffad3a; box-shadow: inset 0 0 0 2px rgba(255, 150, 40, .45); }
 .steam__none { position: absolute; left: 0; right: 0; top: 4rem; text-align: center; color: #7d8583; }
 /* the 结算 tab plugin slot (result.tab): a panel at the top right, over the last card when a plugin fills it */
@@ -354,7 +406,8 @@ span.settle__nexticon .icon { width: .34rem; height: .34rem; }
 .steam__barbg { top: 9.15rem; }
 .steam__barbg .sprite { height: 1.65rem; }
 .steam__outcome { position: absolute; left: .42rem; top: 9.24rem; display: flex; flex-direction: column; align-items: flex-start; gap: .04rem; }
-.steam__tags { display: flex; align-items: center; gap: .1rem; }
+.steam__tags { width: 2.9rem; height: .5rem; }
+.steam__tags.settle__title > span { display: flex; align-items: center; gap: .1rem; }
 /* the 测试 mark of a 「测试」 match (0.3.1), beside the mode pill on both pages */
 .settle__test { display: inline-flex; align-items: center; gap: .06rem; color: #e8b84a; font-size: calc(.15 * var(--t)); white-space: nowrap; }
 .steam__title { width: 2.8rem; height: .9rem; font-size: calc(.66 * var(--t)); font-weight: 900; letter-spacing: .03em; line-height: 1.15; color: #f4f7f6; white-space: nowrap; }
@@ -381,5 +434,7 @@ span.settle__nexticon .icon { width: .34rem; height: .34rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .settle *, .settle *::before, .settle *::after { animation: none; }
+  /* The global 1ms transition duration can keep a stale focus ring until the next paint. */
+  .settle__next, .sbtn { transition-property: none; }
   .sintro { display: none; }
 }

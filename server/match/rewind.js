@@ -11,6 +11,7 @@
 // Deliberately NOT rewound (monotonic, so nothing in flight can match the restored state by accident):
 //   uidSeq       a stale g.* intent naming a piece uid hits the same piece or none, never a different one
 //   _battleSeq   a late b.progress / b.result from an aborted battle names no field of the new timeline
+//   draftSeq     old drafts, Unite ballots and rescue requests cannot refer to a reopened window
 //   _turnToken, ps._botPrepToken   an old bot job / draft timer never passes its validity check
 // Fixed for the match since PlayerState's constructor, kept by reference: the 自选编队 picks (diy, _diyRecords, diyBanned,
 // the per-player gd view) and the stand-ins (standIns, _standInSet). The DIY stock's copies change in a round: its
@@ -22,7 +23,7 @@ import { truncateReplay } from './replay.js';
 const PS_SKIP = new Set(['m', 'gd', 'playerId', 'seat', 'name', 'isBot', 'connected', 'left', 'autoplay', 'lastEmoteAt',
   'loadout', 'ops', 'skins', 'bondPlan', '_deployMap', '_deployField', '_legalityStale', '_lastPriv', '_botPrepToken',
   'diyPreset', 'diyChoice', 'diyBring', 'diy', '_diyRecords', 'diyBanned', 'diyStock', 'standIns', '_standInSet']);
-const MATCH_KEYS = ['round', 'wave', 'bossWaves', 'bossPairs', 'lastResults', 'draft', 'teamLp', 'hiddenLayerSum', 'hiddenReached', 'overtimeApplied', 'history', 'adminPicks',
+const MATCH_KEYS = ['round', 'wave', 'bossWaves', 'bossPairs', 'bossPairsRound', 'lastResults', 'draft', 'teamLp', 'hiddenLayerSum', 'hiddenReached', 'overtimeApplied', 'history', 'adminPicks',
   '_botEmotesSettledRound', '_botEmotesMerges', 'bossOvertimeStartReal', 'bossRoundOpeningLp', 'prepOverride', 'offerDrawSeq'];
 const RNGS = ['rngSetup', 'rngShop', 'rngWaves', 'rngDraft', 'rngBots', 'rngMeta'];
 
@@ -62,6 +63,7 @@ export function rewindToPrep(m, round) {
   if (!snap) return { error: `没有第 ${round} 回合的快照` };
   const errors = m.errorCount;
   const { players, diyStock, match, groups, pool, itemDebt, rng } = structuredClone(snap.data);
+  if (!m.order.some(ps => !ps.left && players[ps.playerId]?.alive)) return { error: '回档后没有仍在场的存活玩家' };
   if (groups ? groups.length !== m.poolGroups.length || groups.length > 1 && groups.some((g, i) => g.id !== m.poolGroups[i].id || g.playerIds.join() !== m.poolGroups[i].playerIds.join())
     : m.poolGroups.length > 1) return { error: '回档的卡池分组与本局不一致' };
   m.guard(() => {
@@ -104,6 +106,9 @@ export function rewindToPrep(m, round) {
     for (const ps of m.players.values()) {
       const o = players[ps.playerId];
       if (!o) continue;
+      // Inherited seats stay inherited. [ASSUMED] On a shorter timeline the human took over at its restored PREP.
+      // Keep this in the snapshot too, since disk recovery starts with newly constructed PlayerStates.
+      if (Number.isInteger(ps.aiTakeoverRound)) o.aiTakeoverRound = Math.min(ps.aiTakeoverRound, r);
       // lazily created fields (bot caches) that did not exist yet at the snapshot
       for (const k of Object.keys(ps)) if (!PS_SKIP.has(k) && typeof ps[k] !== 'function' && !(k in o)) delete ps[k];
       Object.assign(ps, o);
@@ -111,6 +116,20 @@ export function rewindToPrep(m, round) {
       ps.invalidateDeployMap();
       ps._lastPriv = null;
       ps.dirty();
+    }
+    // Restoring a seat also restored the stock it held. Release that stock exactly once, after all pools and
+    // players are back, before taking a new PREP snapshot or running any effects. A disconnect is resumable.
+    const departed = m.alivePlayers().filter(ps => ps.left);
+    for (const ps of departed) {
+      ps.lp = 0;
+      ps.eliminate(r);
+    }
+    if (departed.length) {
+      if (m.bossWaves) {
+        m._planBossWaves();
+        for (const ps of m.alivePlayers()) ps.recompute();
+      }
+      if (m.teamLp != null) m._syncTeamLp();
     }
     m.enterPrep();
   });

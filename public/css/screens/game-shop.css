@@ -170,8 +170,15 @@
 /* 0.2.0 自选编队: a DIY slot the player filled — the card is its operator, only in this player's shop (ui/shopBar.js) */
 .scard__diy { position: absolute; z-index: 3; left: 0; top: .38rem; font-size: .12rem; font-weight: 700; padding: .01rem .06rem;
   background: var(--mint-500); color: var(--text-on-mint); letter-spacing: .08em; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
-.scard:not(.is-disabled):not(.scard--sold):hover { transform: translateY(-.08rem); border-color: var(--mint-400); box-shadow: 0 0 0 1px var(--mint-400), 0 .1rem .24rem rgba(23, 249, 183, .22); box-shadow: 0 0 0 1px var(--mint-400), 0 .1rem .24rem color-mix(in srgb, var(--mint-glow) 22%, transparent); }
-.scard:not(.is-disabled):not(.scard--sold):active { transform: translateY(-.04rem); }
+/* With a wishlist button the card and star move as a single unit. Reward cards
+   and cards without a star keep their own transform. */
+.scard-tools { transition: transform var(--t-fast) var(--ease-out); }
+.scard:not(.is-disabled, .scard--sold, .scard-tools .scard):hover,
+.scard-tools:hover:has(.scard:not(.is-disabled)) { transform: translateY(-.08rem); }
+.scard:not(.is-disabled, .scard--sold, .scard-tools .scard):active,
+.scard-tools:active:has(.scard:not(.is-disabled)) { transform: translateY(-.04rem); }
+.scard:not(.is-disabled):not(.scard--sold):hover,
+.scard-tools:hover .scard:not(.is-disabled) { border-color: var(--mint-400); box-shadow: 0 0 0 1px var(--mint-400), 0 .1rem .24rem rgba(23, 249, 183, .22); box-shadow: 0 0 0 1px var(--mint-400), 0 .1rem .24rem color-mix(in srgb, var(--mint-glow) 22%, transparent); }
 .scard.is-disabled { cursor: not-allowed; }
 .shopbar.is-locked .scard:not(.scard--sold) { cursor: help; } /* not editable: a tap opens the detail */
 .scard.is-disabled .scard__art, .scard.is-disabled .scard__itemart, .scard.is-disabled > .dyn-cover { filter: grayscale(.7) brightness(.6); }
@@ -276,8 +283,11 @@
    than 768 px the left-docked detail reaches down over the bar's first cards (bottom 87 px from the screen's bottom,
    devices.css) and took the confirming tap on their top quarter (640×360: 108 of 144 points; user playtest #6 item 10) */
 .shopbar.has-armed { z-index: 10; }
+.scard.is-armed:not(.scard-tools .scard), .scard-tools:has(.scard.is-armed) {
+  z-index: 3; transform: translateY(-.16rem) scale(1.08) !important;
+}
 .scard.is-armed {
-  z-index: 3; transform: translateY(-.16rem) scale(1.08) !important; border-color: var(--gold);
+  z-index: 3; border-color: var(--gold);
   box-shadow: 0 0 0 2px var(--gold), 0 .14rem .32rem rgba(0, 0, 0, .65), 0 0 .3rem rgba(255, 198, 0, .35) !important;
 }
 .scard.is-armed.is-disabled { border-color: var(--red-premium); box-shadow: 0 0 0 2px var(--red-premium), 0 .14rem .32rem rgba(0, 0, 0, .65) !important; }

@@ -1,10 +1,18 @@
 // Local console replay recorder. Read-only snapshots never consume RNG or enter rewind snapshots.
 import { APP_VERSION } from '../../shared/constants.js';
+import { DEFAULT_VERSION } from '../../shared/versions.js';
 import { SPEC_VERSION, jsonClone, resultDigest } from '../sim/spec.js';
 
 let config = { enabled: false, identity: null, release: null };
 export const getReplayConfig = () => ({ ...config });
 export function setReplayConfig(value) { config = { ...config, ...value }; }
+
+// The console sends one portable runner fingerprint to every host. Bind it to the actual room
+// on first capture. Leave opaque identifiers supplied by other recorders untouched.
+export function replayForContent(identity, version, cs) {
+  const runner = typeof identity === 'string' && /^replay2:[a-f0-9]{64}:/.exec(identity);
+  return runner && cs ? runner[0] + (version || DEFAULT_VERSION) + ':' + cs : identity;
+}
 
 function safely(m, fn) {
   try { return fn(); } catch (e) { m.log?.error?.('[replay] recording failed', e); return null; }
@@ -14,8 +22,9 @@ function recording(m) {
   if (!config.enabled) m.replayDisabled = true;
   if (m.replayDisabled) return null;
   return m.replay ||= {
-    format: 1, made: { app: APP_VERSION, release: config.release, specVersion: SPEC_VERSION, identity: config.identity },
-    ...(m.version ? { version: m.version, cs: m.cs } : {}),
+    format: 1, made: { app: APP_VERSION, release: config.release, specVersion: SPEC_VERSION,
+      identity: replayForContent(config.identity, m.version, m.cs) },
+    ...(m.version ? { version: m.version } : {}), ...(m.cs ? { cs: m.cs } : {}),
     seed: m.seed, mode: m.modeId, difficulty: m.difficulty, clientCombat: m.clientCombat,
     ...(m.rescueEnabled ? { rescueEnabled: true } : {}),
     players: m.order.map((p) => ({ playerId: p.playerId, name: p.name, isBot: p.isBot })), rounds: [],
@@ -88,6 +97,10 @@ export function recordReplayRescue(m, donorId, targetId) {
 }
 
 export function truncateReplay(m, round) {
+  // The client may miss PREP (reconnect) or record several fields in one round. Keep the
+  // last invalid battle sequence at each surviving cut even when console recording is off.
+  // A rewind to an earlier round subsumes every later cut. _battleSeq never rewinds.
+  m.replayCuts = [...(m.replayCuts || []).filter(([r]) => r < round), [round, m._battleSeq]];
   safely(m, () => { if (m.replay) m.replay.rounds = m.replay.rounds.filter((r) => r.round < round); });
 }
 

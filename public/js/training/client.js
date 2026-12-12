@@ -59,7 +59,7 @@ export class TrainingSessionClient {
     if (this.stopped) return Promise.reject(Object.assign(new Error('TRAINING_CANCELLED'), { name: 'AbortError' }));
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => this.stop(new Error('TRAINING_TIMEOUT')), method === 'seek' ? 90000 : 30000);
+      const timer = setTimeout(() => this.stop(new Error('TRAINING_TIMEOUT')), ['seek', 'prepareTrials', 'trial', 'timeline'].includes(method) ? 90000 : 30000);
       this.pending.set(id, { resolve, reject, timer });
       try { this.worker.postMessage({ id, method, ...extra }); } catch (e) { this.stop(e); }
     });

@@ -8,10 +8,11 @@ import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { parseManifest, parseUpdate, pathProblem, removalProblem, isSetupArt, verifyFiles, digestFile } from './update.js';
+import { parseManifest, parseUpdate, pathProblem, removalProblem, isSetupArt, verifyFiles, digestFile, updatePaths } from './update.js';
 import { readZip, zipUnpackedSize } from './release-zip.js';
 import { ART_STAGE_FILE, releaseTarget, readStagedArt, verifyStagedArt } from './release-art.js';
 import { RELEASE_TAG } from './release-version.js';
+import { compareReleaseTags, releaseArtifactNames, RELEASE_TAG_PATTERN as TAG } from './release-artifacts.js';
 import { SIGNATURE_ASSET, SUMS_ASSET, parseSignature, sumFor, verifySums } from './release-signing.js';
 import { fetch as networkFetch, ProxyAgent } from 'undici';
 import { DEFAULT_GITHUB_PROXY, normalizeProxyPrefix } from '../tools/assets/sources.mjs';
@@ -24,13 +25,7 @@ export const UPDATE_REPOSITORY = 'zhewang448/Stronghold-Protocol';
 const API = `https://api.github.com/repos/${UPDATE_REPOSITORY}/releases`;
 const HEADERS = { accept: 'application/vnd.github+json', 'user-agent': 'Stronghold-Protocol-console' };
 const BUSY = new Set(['checking', 'downloading', 'verifying', 'scheduled', 'validating', 'starting', 'rolling-back']);
-const TAG = /^v?(\d+)\.(\d+)\.(\d+)(?:-extended\.(\d+))?$/;
-export const updatePaths = (root) => ({
-  lock: path.join(root, 'logs', 'release-update.lock'),
-  status: path.join(root, 'logs', 'release-update-status.json'),
-  version: path.join(root, 'logs', 'release-version.json'),
-  network: path.join(root, 'logs', 'release-network.json'),
-});
+export { compareReleaseTags, updatePaths };
 export function saveUpdateStatus(root, status) {
   const file = updatePaths(root).status;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -49,23 +44,21 @@ export function installedTag(root) {
   } catch { /* first install */ }
   return RELEASE_TAG;
 }
-export function compareReleaseTags(a, b) {
-  const x = TAG.exec(a), y = TAG.exec(b);
-  if (!x || !y) throw new Error('无法识别扩展 Release 版本号');
-  for (let i = 1; i <= 4; i++) {
-    const d = Number(x[i] || 0) - Number(y[i] || 0);
-    if (d) return Math.sign(d);
-  }
-  return 0;
-}
 export function pickReleaseAsset(release) {
-  // Only the full package can supply extracted scenes, effects and their matching manifests.
   const assets = Array.isArray(release.assets) ? release.assets : [];
-  return assets.find((a) => /^Stronghold-Protocol-v\d+\.\d+\.\d+(?:-extended\.\d+)?-assets\.zip$/.test(a.name));
+  if (!release.tag_name) return assets.find(a => /^Stronghold-Protocol-v\d+\.\d+\.\d+(?:-extended\.\d+)?-assets\.zip$/.test(a.name));
+  const tag = release.tag_name;
+  if (!TAG.test(tag)) return undefined;
+  // A base-version -assets.zip alongside an extension is the old title-screen import example.
+  const { full } = releaseArtifactNames(tag);
+  return assets.find(a => a.name === full)
+    ?? assets.find(a => a.name === `Stronghold-Protocol-${tag.split('-extended.')[0]}.zip`);
 }
 export function pickReleaseUpdateAsset(release) {
   const assets = Array.isArray(release.assets) ? release.assets : [];
-  return assets.find((a) => /^Stronghold-Protocol-v[^/\\]+-update\.zip$/.test(a.name));
+  if (!release.tag_name) return assets.find(a => /^Stronghold-Protocol-v\d+\.\d+\.\d+(?:-extended\.\d+)?-update\.zip$/.test(a.name));
+  const { update } = releaseArtifactNames(release.tag_name);
+  return assets.find(a => a.name === update);
 }
 function preferredUpdate(release, currentTag) {
   const signed = [SUMS_ASSET, SIGNATURE_ASSET].every((name) => release.assets?.some((a) => a.name === name));
@@ -320,7 +313,10 @@ export function inspectUpdateZip(zip, tag) {
     requiresStartup = raw.requiresStartup === true;
     update = parseUpdate(text);
   });
-  if (!update || !manifest || manifest.app !== update.app || !update.fromTags || !update.tag || update.tag !== tag || !update.art) throw new Error('增量包缺少适用版本信息');
+  if (!update || !manifest || manifest.app !== update.app || (update.tag && update.tag !== tag)) throw new Error('增量包缺少适用版本信息');
+  // An authenticated manual-only package can tell us about startup, but without the
+  // console metadata it must never form an installable edge in the delta graph.
+  if (!update.fromTags || !update.tag || !update.art) return { tag, fromTags: [], requiresStartup, programBytes: 0 };
   const programBytes = [...manifest.files.values()].reduce((sum, file) => sum + file.size, 0);
   if (!Number.isSafeInteger(programBytes)) throw new Error('增量包程序大小无效');
   return { tag, fromTags: update.fromTags, requiresStartup, programBytes };
@@ -374,18 +370,10 @@ async function readBounded(response, maximum) {
  * the checksums. An unsigned one is trusted only when the Release list and the checksum both came from GitHub
  * itself (direct or through the host's own proxy), never from the mirror.
  */
-async function expectedHash({ release, asset, request, listing, keys }) {
+async function expectedHash({ release, asset, request, listing, inventory }) {
   const sums = release.assets?.find((a) => a.name === SUMS_ASSET);
   const sig = release.assets?.find((a) => a.name === SIGNATURE_ASSET);
-  if (sig) {
-    if (!sums) throw new Error('签名附件缺少对应的 SHA256SUMS.txt');
-    const signature = await request(assetUrl(sig), async (r) => parseSignature(await r.text()));
-    return request(assetUrl(sums), async (r) => {
-      const bytes = Buffer.from(await r.arrayBuffer());
-      if (!verifySums(release.tag_name, bytes, signature, keys)) throw new Error('发布签名校验失败');
-      return sumFor(bytes.toString('utf8'), asset.name);
-    });
-  }
+  if (sig) return sumFor(await inventory(release), asset.name);
   if (listing === 'mirror') throw new Error(UNSIGNED_VIA_MIRROR);
   if (sums) {
     return request(assetUrl(sums), async (r, source) => {
@@ -397,13 +385,90 @@ async function expectedHash({ release, asset, request, listing, keys }) {
   throw new Error('Release 缺少 SHA-256 校验值，无法安装');
 }
 
-async function stageDeltaRoute({ root, work, release, releases, request, keys, progress, maxBytes = Infinity }) {
-  const currentTag = installedTag(root), targetTag = release.tag_name;
-  const all = new Map(releases.map(item => [item.tag_name, item]));
-  all.set(targetTag, release);
-  const pending = [targetTag], checked = new Set(), candidates = [], archives = new Map();
+// Keep one verified inventory per release for this download. A mirror cannot hide a
+// required migration by omitting the sidecar from its copy of the release listing.
+function releaseMetadata(request, keys) {
+  const sums = new Map(), indexes = new Map();
+  async function inventory(item) {
+    if (sums.has(item)) return sums.get(item);
+    const sig = item.assets.find(a => a.name === SIGNATURE_ASSET);
+    const list = item.assets.find(a => a.name === SUMS_ASSET);
+    if (!sig || !list) throw new Error('签名附件缺少对应的 SHA256SUMS.txt');
+    const signature = await request(assetUrl(sig), async r => parseSignature(await r.text()));
+    const text = await request(assetUrl(list), async r => {
+      const bytes = await readBounded(r, 1024 * 1024);
+      if (!verifySums(item.tag_name, bytes, signature, keys)) throw new Error('发布签名校验失败');
+      return bytes.toString('utf8');
+    });
+    sums.set(item, text);
+    return text;
+  }
+  async function index(item, asset) {
+    if (indexes.has(asset)) return indexes.get(asset);
+    const expected = sumFor(await inventory(item), asset.name);
+    const value = await request(assetUrl(asset), async response => {
+      const bytes = await readBounded(response, 1024 * 1024);
+      if (crypto.createHash('sha256').update(bytes).digest('hex') !== expected) throw new Error('更新索引哈希不符');
+      const data = JSON.parse(bytes.toString('utf8'));
+      if (data?.format !== 1 || data.tag !== item.tag_name
+        || (data.requiresStartup !== undefined && typeof data.requiresStartup !== 'boolean')) throw new Error('更新索引格式错误');
+      return data;
+    });
+    indexes.set(asset, value);
+    return value;
+  }
+  return { inventory, index };
+}
+
+function requireStartup(tag) {
+  const error = new Error(`中间版本需要先启动并完成数据迁移，请先单独安装 ${tag}`);
+  error.code = 'UPDATE_REQUIRES_STARTUP';
+  error.requiredTag = tag;
+  throw error;
+}
+
+async function checkStartupRequirements(installed, target, releases, metadata, deltas) {
+  if (compareReleaseTags(installed, target.tag_name) >= 0) return;
+  const earlier = releases.filter(item => compareReleaseTags(item.tag_name, installed) > 0
+    && compareReleaseTags(item.tag_name, target.tag_name) < 0).sort((a, b) => compareReleaseTags(a.tag_name, b.tag_name));
+  for (const item of [...earlier, target]) {
+    const { migration, updateIndex, update } = releaseArtifactNames(item.tag_name);
+    const assets = item.assets || [];
+    if (!assets.some(a => a.name === SIGNATURE_ASSET)) {
+      if (assets.some(a => a.name === migration)) throw new Error('迁移索引缺少发布签名');
+      continue;
+    }
+    const inventory = await metadata.inventory(item);
+    const signed = new Set(inventory.split(/\r?\n/).map(line => line.trim().replace(/^[a-f0-9]{64}\s+\*?/i, '')));
+    // New releases can declare a previous mandatory tag even if the listing is paginated.
+    // Older releases store their own requiresStartup marker in the signed delta index.
+    for (const name of [migration, updateIndex]) {
+      if (name === updateIndex && item === target) continue;
+      const asset = assets.find(a => a.name === name);
+      if (!asset && !signed.has(name)) continue;
+      if (!asset) throw new Error(`缺少签名清单中的更新索引：${name}`);
+      const data = await metadata.index(item, asset);
+      if (name === migration && data.requiredTag !== undefined) {
+        if (typeof data.requiredTag !== 'string' || !TAG.test(data.requiredTag)
+          || compareReleaseTags(data.requiredTag, item.tag_name) >= 0) throw new Error('迁移索引的前置版本无效');
+        if (compareReleaseTags(installed, data.requiredTag) < 0) requireStartup(data.requiredTag);
+      }
+      if (item !== target && data.requiresStartup) requireStartup(item.tag_name);
+    }
+    // An old intermediate can declare its requirement only inside UPDATE.json.
+    // A full-only target has no delta edges to lead route discovery to that archive.
+    if (item !== target && !signed.has(migration) && !signed.has(updateIndex) && signed.has(update)) {
+      const asset = assets.find(a => a.name === update);
+      if (!asset) throw new Error(`缺少核对迁移要求的历史增量包：${update}`);
+      const { metadata: info } = await deltas.legacy(item, asset);
+      if (info.requiresStartup) requireStartup(item.tag_name);
+    }
+  }
+}
+
+function deltaReader({ root, work, full, request, inventory, progress }) {
   const download = async (item, asset, zip) => {
-    const want = await expectedHash({ release: item, asset, request, listing: 'mirror', keys });
+    const want = await expectedHash({ release: item, asset, request, listing: 'mirror', inventory });
     assertUpdateSpace(root, asset.size);
     await request(assetUrl(asset), async response => {
       if (!response.body) throw new Error('增量包响应为空');
@@ -422,34 +487,47 @@ async function stageDeltaRoute({ root, work, release, releases, request, keys, p
     return inspectReleaseArchive(zip, item.tag_name);
   };
   let legacyBytes = 0;
-  const fullSize = pickReleaseAsset(release)?.size;
+  const cache = new Map();
+  const fullSize = full?.size;
   const discoveryBudget = Math.min(256 * 1024 * 1024, Number.isSafeInteger(fullSize) && fullSize > 0 ? fullSize : Infinity);
+  async function legacy(item, asset) {
+    if (cache.has(item)) return cache.get(item);
+    if (!Number.isSafeInteger(asset.size) || asset.size <= 0 || legacyBytes + asset.size > discoveryBudget || cache.size >= 128) {
+      throw new Error(`无法在探测上限内核对 ${item.tag_name} 的迁移要求，请先单独升级到该版本`);
+    }
+    const zip = path.join(work, `legacy-${cache.size}.zip`);
+    const metadata = await download(item, asset, zip);
+    legacyBytes += asset.size;
+    const result = { zip, metadata };
+    cache.set(item, result);
+    return result;
+  }
+  return { download, legacy };
+}
+
+async function stageDeltaRoute({ root, work, release, releases, metadata: source, deltas, progress, maxBytes = Infinity }) {
+  const currentTag = installedTag(root), targetTag = release.tag_name;
+  const all = new Map(releases.map(item => [item.tag_name, item]));
+  all.set(targetTag, release);
+  const pending = [targetTag], checked = new Set(), candidates = [], archives = new Map();
   while (pending.length && checked.size < 128) {
     const tag = pending.shift();
     if (checked.has(tag)) continue;
     checked.add(tag);
     const item = all.get(tag), asset = item && preferredUpdate(item, currentTag);
     if (!asset || !Number.isSafeInteger(asset.size) || asset.size <= 0) continue;
-    const zip = path.join(work, `delta-${checked.size}.zip`);
+    let zip = path.join(work, `delta-${checked.size}.zip`);
     try {
-      const indexAsset = item.assets.find(entry => entry.name === `Stronghold-Protocol-${tag}-update-index.json`);
+      const { updateIndex } = releaseArtifactNames(tag);
+      const indexAsset = item.assets.find(entry => entry.name === updateIndex);
       let metadata;
       if (indexAsset) {
-        const expected = await expectedHash({ release: item, asset: indexAsset, request, listing: 'mirror', keys });
-        metadata = await request(assetUrl(indexAsset), async response => {
-          const bytes = await readBounded(response, 1024 * 1024);
-          if (crypto.createHash('sha256').update(bytes).digest('hex') !== expected) throw new Error('更新索引哈希不符');
-          const value = JSON.parse(bytes.toString('utf8'));
-          if (value.format !== 1 || value.tag !== tag || value.archive !== asset.name || value.size !== asset.size
-            || !/^[a-f0-9]{64}$/.test(value.sha256 || '') || !Array.isArray(value.fromTags)
-            || !value.fromTags.every(base => typeof base === 'string' && /^v\d+\.\d+\.\d+(?:-extended\.\d+)?$/.test(base))
-            || (value.requiresStartup !== undefined && typeof value.requiresStartup !== 'boolean')) throw new Error('更新索引格式错误');
-          return value;
-        });
+        metadata = await source.index(item, indexAsset);
+        if (metadata.archive !== asset.name || metadata.size !== asset.size
+          || !/^[a-f0-9]{64}$/.test(metadata.sha256 || '') || !Array.isArray(metadata.fromTags)
+          || !metadata.fromTags.every(base => typeof base === 'string' && /^v\d+\.\d+\.\d+(?:-extended\.\d+)?$/.test(base))) throw new Error('更新索引格式错误');
       } else {
-        if (legacyBytes + asset.size > discoveryBudget) continue;
-        metadata = await download(item, asset, zip);
-        legacyBytes += asset.size;
+        ({ metadata, zip } = await deltas.legacy(item, asset));
       }
       candidates.push({ ...metadata, size: asset.size, remaining: indexAsset ? asset.size : 0 });
       archives.set(tag, { zip, asset, item, metadata, downloaded: !indexAsset });
@@ -465,11 +543,7 @@ async function stageDeltaRoute({ root, work, release, releases, request, keys, p
   const route = planUpdateRoute(currentTag, targetTag, candidates);
   if (!route?.length) {
     const blocked = planUpdateRoute(currentTag, targetTag, candidates.map(candidate => ({ ...candidate, requiresStartup: false })));
-    if (blocked?.length) {
-      const error = new Error('中间版本需要先启动并完成数据迁移，请先单独安装该版本');
-      error.code = 'UPDATE_REQUIRES_STARTUP';
-      throw error;
-    }
+    if (blocked?.length) requireStartup(blocked.find(tag => tag !== targetTag && archives.get(tag).metadata.requiresStartup));
     return null;
   }
   const remainingBytes = route.reduce((sum, tag) => sum + (archives.get(tag).downloaded ? 0 : archives.get(tag).asset.size), 0);
@@ -479,7 +553,7 @@ async function stageDeltaRoute({ root, work, release, releases, request, keys, p
   for (const [index, tag] of route.entries()) {
     const archive = archives.get(tag);
     if (!archive.downloaded) {
-      const actual = await download(archive.item, archive.asset, archive.zip);
+      const actual = await deltas.download(archive.item, archive.asset, archive.zip);
       if (JSON.stringify([...actual.fromTags].sort()) !== JSON.stringify([...archive.metadata.fromTags].sort())
         || actual.requiresStartup !== (archive.metadata.requiresStartup === true)
         || digestFile(archive.zip)?.sha256 !== archive.metadata.sha256) throw new Error('增量包与签名索引不符');
@@ -498,14 +572,15 @@ async function stageDeltaRoute({ root, work, release, releases, request, keys, p
     asset: archives.get(targetTag).asset.name, route };
 }
 
-async function stageSplitRelease({ root, work, release, request, keys, progress, full, planOnly = false, cachedPlan = null, includeDynamic = true }) {
+async function stageSplitRelease({ root, work, release, request, inventory, progress, full, planOnly = false, cachedPlan = null, includeDynamic = true }) {
   const tag = release.tag_name, assets = release.assets || [];
-  const indexAsset = assets.find(asset => asset.name === `Stronghold-Protocol-${tag}-art-index.json`);
-  const lite = assets.find(asset => asset.name === `Stronghold-Protocol-${tag}-lite.zip`);
+  const names = releaseArtifactNames(tag);
+  const indexAsset = assets.find(asset => asset.name === names.artIndex);
+  const lite = assets.find(asset => asset.name === names.lite);
   if (!indexAsset || !lite || !assets.some(asset => asset.name === SIGNATURE_ASSET)) return null;
   let text = cachedPlan?.text, index = cachedPlan?.index, initial = cachedPlan?.initial;
   if (!cachedPlan) {
-    const wantedIndex = await expectedHash({ release, asset: indexAsset, request, listing: 'mirror', keys });
+    const wantedIndex = await expectedHash({ release, asset: indexAsset, request, listing: 'mirror', inventory });
     text = await request(assetUrl(indexAsset), async response => {
       const bytes = await readBounded(response, 32 * 1024 * 1024);
       if (crypto.createHash('sha256').update(bytes).digest('hex') !== wantedIndex) throw new Error('素材索引哈希不符');
@@ -533,7 +608,7 @@ async function stageSplitRelease({ root, work, release, request, keys, progress,
   if (includeDynamic && full && Number.isSafeInteger(full.size) && full.size > 0 && estimate >= full.size) return null;
   if (planOnly) return { text, index, initial, estimate };
   const download = async (asset, filename) => {
-    const want = await expectedHash({ release, asset, request, listing: 'mirror', keys });
+    const want = await expectedHash({ release, asset, request, listing: 'mirror', inventory });
     assertUpdateSpace(root, asset.size);
     await request(assetUrl(asset), async response => {
       if (!response.body) throw new Error('分包响应为空');
@@ -602,12 +677,14 @@ async function stageSplitRelease({ root, work, release, request, keys, progress,
 
 /** Stream with backpressure, verify published ZIP SHA-256, then verify individual program files. */
 export async function downloadAndStage({ root, release, fetchImpl = fetch, listing = 'direct', keys, progress = () => {}, platform = process.platform,
-  includeDynamic = true, releases = [], request = async (url, consume, timeout) => consume(await responseFor(url, fetchImpl, timeout), 'direct') }) {
+  includeDynamic = true, repairAssets = false, releases = [], request = async (url, consume, timeout) => consume(await responseFor(url, fetchImpl, timeout), 'direct') }) {
   const full = pickReleaseAsset(release);
   const installed = installedTag(root);
+  if (repairAssets && release.tag_name !== installed) throw new Error('只能修复当前版本的素材');
   const delta = preferredUpdate(release, installed);
   const candidates = includeDynamic ? [...(delta ? [delta] : []), ...(full ? [full] : [])] : [];
-  if (!delta && !full && !release.assets?.some(asset => asset.name === `Stronghold-Protocol-${release.tag_name}-art-index.json`)) {
+  const { artIndex } = releaseArtifactNames(release.tag_name);
+  if (!delta && !full && !release.assets?.some(asset => asset.name === artIndex)) {
     throw new Error('这个 Release 缺少完整素材包，无法保证素材完整');
   }
   const base = path.join(root, 'logs', 'update-staging');
@@ -615,17 +692,22 @@ export async function downloadAndStage({ root, release, fetchImpl = fetch, listi
   const work = fs.mkdtempSync(path.join(base, 'release-'));
   const zip = path.join(work, 'release.zip');
   try {
+    const metadata = releaseMetadata(request, keys);
+    const { inventory } = metadata;
+    const deltas = deltaReader({ root, work, full, request, inventory, progress });
+    await checkStartupRequirements(installed, release, releases, metadata, deltas);
     let lastError;
     let routed = null;
     let split = null;
     let splitPlan = null;
     if (!includeDynamic || releases.length || !delta) {
-      try { splitPlan = await stageSplitRelease({ root, work, release, request, keys, progress, full, includeDynamic, planOnly: true }); }
+      try { splitPlan = await stageSplitRelease({ root, work, release, request, inventory, progress, full, includeDynamic, planOnly: true }); }
       catch (error) { lastError = error; }
     }
     if (includeDynamic && delta && releases.length) {
       const fullSize = Number.isSafeInteger(full?.size) && full.size > 0 ? full.size : Infinity;
-      try { routed = await stageDeltaRoute({ root, work, release, releases, request, keys, progress, maxBytes: Math.min(fullSize, splitPlan?.estimate ?? Infinity) }); }
+      try { routed = await stageDeltaRoute({ root, work, release, releases, metadata, deltas, progress,
+        maxBytes: Math.min(fullSize, splitPlan?.estimate ?? Infinity) }); }
       catch (error) {
         if (error.code === 'UPDATE_REQUIRES_STARTUP') throw error;
         lastError = error;
@@ -640,7 +722,7 @@ export async function downloadAndStage({ root, release, fetchImpl = fetch, listi
     if (!routed && splitPlan) {
       try {
         fs.rmSync(path.join(work, 'Stronghold-Protocol'), { recursive: true, force: true });
-        split = await stageSplitRelease({ root, work, release, request, keys, progress, full, includeDynamic, cachedPlan: splitPlan });
+        split = await stageSplitRelease({ root, work, release, request, inventory, progress, full, includeDynamic, cachedPlan: splitPlan });
         if (split) {
           candidates.unshift(release.assets.find(asset => asset.name === split.asset));
           progress({ state: 'verifying', asset: split.asset, split: true, fallback: false, fallbackReason: undefined,
@@ -659,7 +741,7 @@ export async function downloadAndStage({ root, release, fetchImpl = fetch, listi
       try {
         assertUpdateSpace(root, Number.isSafeInteger(asset.size) && asset.size > 0 ? asset.size : 0);
         const prepared = asset === delta && routed ? routed : split && asset?.name === split.asset ? split : null;
-        const want = prepared ? null : await expectedHash({ release, asset, request, listing, keys });
+        const want = prepared ? null : await expectedHash({ release, asset, request, listing, inventory });
         const staged = prepared || await request(assetUrl(asset), async (response) => {
           fs.rmSync(path.join(work, 'Stronghold-Protocol'), { recursive: true, force: true });
           if (!response.body) throw new Error('安装包响应为空');
@@ -680,11 +762,12 @@ export async function downloadAndStage({ root, release, fetchImpl = fetch, listi
           return { stage, app: manifest.app, tag: release.tag_name, asset: asset.name };
         }, 15 * 60 * 1000);
         gameStaged = true;
+        if (repairAssets) return { ...staged, includeDynamic, repairAssets: true };
         let launcher = { state: platform === 'win32' ? 'unavailable' : 'not-applicable' };
         const launcherAsset = platform === 'win32' ? pickLauncherAsset(release) : null;
         if (launcherAsset) {
           if (!release.assets?.some(a => a.name === SIGNATURE_ASSET)) throw new Error('启动器更新要求维护者发布签名，未安装任何文件');
-          const wantLauncher = await expectedHash({ release, asset: launcherAsset, request, listing, keys });
+          const wantLauncher = await expectedHash({ release, asset: launcherAsset, request, listing, inventory });
           const targets = launcherTargets(root);
           const targetVersion = /^StrongholdProtocolLauncher-v(\d+\.\d+\.\d+)-win-x64\.zip$/.exec(launcherAsset.name)?.[1] || null;
           if (targets.every(target => launcherReceiptMatches(target, wantLauncher, targetVersion))) {
@@ -727,13 +810,13 @@ export async function downloadAndStage({ root, release, fetchImpl = fetch, listi
 }
 
 /** The installer must load and acknowledge startup before shutdown is allowed. */
-export async function scheduleInstall({ root, stage, tag, parentPid = process.pid, port = Number(process.env.PORT) || 3000 }) {
+export async function scheduleInstall({ root, stage, tag, repairAssets = false, parentPid = process.pid, port = Number(process.env.PORT) || 3000 }) {
   const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'apply-release-update.mjs');
   fs.mkdirSync(path.join(root, 'logs'), { recursive: true });
   fs.writeFileSync(updatePaths(root).lock, JSON.stringify({ pid: parentPid, at: Date.now() }), { flag: 'wx', mode: 0o600 });
   try {
     const installer = await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [script, root, stage, String(parentPid), tag], {
+      const child = spawn(process.execPath, [script, root, stage, String(parentPid), tag, ...(repairAssets ? ['--assets-only'] : [])], {
         cwd: root, env: { ...process.env, SP_UPDATE_PORT: String(port) }, detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true,
       });
       const timer = setTimeout(() => { child.kill(); reject(new Error('更新安装器启动超时')); }, 10000);
@@ -782,11 +865,12 @@ export function createReleaseUpdater({ root, port = Number(process.env.PORT) || 
   } catch { /* no previous failure */ }
   function releaseView(release) {
     const full = pickReleaseAsset(release);
+    const names = releaseArtifactNames(release.tag_name);
     const relation = compareReleaseTags(release.tag_name, installedTag(root));
     const delta = preferredUpdate(release, installedTag(root));
     const split = release.assets?.some(item => item.name === SIGNATURE_ASSET)
-      && release.assets?.some(item => item.name === `Stronghold-Protocol-${release.tag_name}-art-index.json`)
-      ? release.assets.find(item => item.name === `Stronghold-Protocol-${release.tag_name}-lite.zip`) : null;
+      && release.assets?.some(item => item.name === names.artIndex)
+      ? release.assets.find(item => item.name === names.lite) : null;
     const asset = !downloadOptions.includeDynamic && split ? split : delta || full || split;
     let reason = '';
     let launcherAsset;
@@ -800,7 +884,7 @@ export function createReleaseUpdater({ root, port = Number(process.env.PORT) || 
         assetUrl(sig);
         if (!sums) throw new Error('签名附件缺少对应的 SHA256SUMS.txt');
       } else if (listedVia.get(release.tag_name) === 'mirror') throw new Error(UNSIGNED_VIA_MIRROR);
-      launcherAsset = process.platform === 'win32' ? pickLauncherAsset(release) : null;
+      launcherAsset = relation !== 0 && process.platform === 'win32' ? pickLauncherAsset(release) : null;
       if (launcherAsset) {
         assetUrl(launcherAsset);
         if (!sig) throw new Error('包含启动器的更新必须提供发布签名');
@@ -811,8 +895,8 @@ export function createReleaseUpdater({ root, port = Number(process.env.PORT) || 
     return { tag: release.tag_name, relation: relation > 0 ? 'new' : relation < 0 ? 'old' : 'current',
       asset: asset?.name, size: asset?.size || 0, publishedAt: release.published_at,
       fallbackAsset: delta ? full?.name : undefined, fallbackSize: delta ? (full?.size || 0) : undefined,
-      dynamicOptional: release.assets?.some(a => a.name === `Stronghold-Protocol-${release.tag_name}-dynamic-art.zip`) || false,
-      dynamicSize: release.assets?.find(a => a.name === `Stronghold-Protocol-${release.tag_name}-dynamic-art.zip`)?.size || 0,
+      dynamicOptional: release.assets?.some(a => a.name === names.groups.dynamic) || false,
+      dynamicSize: release.assets?.find(a => a.name === names.groups.dynamic)?.size || 0,
       launcherAsset: launcherAsset?.name,
       signed: !!release.assets?.some((a) => a.name === SIGNATURE_ASSET), installable: !reason, reason };
   }
@@ -934,10 +1018,12 @@ export function createReleaseUpdater({ root, port = Number(process.env.PORT) || 
       if (!release) return { ...status(), error: '请先检查更新并选择列表中的 Release' };
       const view = releaseView(release);
       if (view.relation === 'current' && !repairAssets) return { ...status(), error: '选中的 Release 已是当前版本，请选择修复素材' };
+      if (repairAssets && tag !== installedTag(root)) return { ...status(), error: '只能修复当前版本的素材' };
+      if (repairAssets && fs.existsSync(path.join(root, 'UPDATE.json'))) return { ...status(), error: '请先完成待处理的程序更新，再修复素材' };
       if (!view.installable) return { ...status(), error: view.reason };
       if (view.relation === 'old' && !allowDowngrade) return { ...status(), error: '回退旧版本需要确认', code: 'DOWNGRADE_CONFIRM' };
       if (hasActive() && !force) return { ...status(), state: 'active-matches', target: tag };
-      if (prepared && (prepared.tag !== tag || prepared.includeDynamic !== includeDynamic)) {
+      if (prepared && (prepared.tag !== tag || prepared.includeDynamic !== includeDynamic || prepared.repairAssets !== repairAssets)) {
         const base = path.join(root, 'logs', 'update-staging');
         const relative = path.relative(base, prepared.stage);
         if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) fs.rmSync(path.dirname(prepared.stage), { recursive: true, force: true });
@@ -954,7 +1040,8 @@ export function createReleaseUpdater({ root, port = Number(process.env.PORT) || 
       (async () => {
         try {
           const candidates = prepared ? releases : await routeReleases();
-          prepared ||= { ...await stageRelease({ root, release, includeDynamic, releases: candidates, fetchImpl, request, listing: listedVia.get(tag), progress: (p) => { current = { ...current, ...p }; } }), includeDynamic };
+          prepared ||= { ...await stageRelease({ root, release, includeDynamic, repairAssets, releases: candidates, fetchImpl, request,
+            listing: listedVia.get(tag), progress: (p) => { current = { ...current, ...p }; } }), includeDynamic, repairAssets };
           current = { ...current, ...(prepared.route ? { route: prepared.route } : {}),
             ...(prepared.split ? { split: true, groups: prepared.groups, downloadBytes: prepared.downloadBytes } : {}) };
           if (prepared.launcher) current = { ...current, launcher: prepared.launcher };

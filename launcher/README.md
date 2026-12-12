@@ -4,12 +4,18 @@
 无需另外安装 .NET。首次安装可自动下载游戏与便携 Node.js；已有安装也可导入管理。默认中文，
 通过 `SP_LAUNCHER_LANG=en|ja|ko|zh-TW` 可显式选用项目中的对应语言包；缺少文案时回退中文。
 
+## 1.4.3 的变化
+
+本版修复了便携 Node.js 安装不完整时仍被当成可用环境的问题。启动器会运行 `node.exe --version`，检查返回结果和版本，并确认便携目录中的 `npm.cmd` 存在且非空。查找环境时会跳过无法运行的候选项，继续检查其他安装位置。新下载的便携包在移入正式目录前还要核对 Node.js 版本。多个实例同时安装时，复用先完成的那份之前也会重新检查。
+
+启动器版本独立于游戏版本。附件名为 `StrongholdProtocolLauncher-v1.4.3-win-x64.zip`。正式发布后，可在旧启动器顶部点「启动器更新」或从[发布列表](https://github.com/zhewang448/Stronghold-Protocol/releases)下载带此名称的附件。
+
 ## 快速开服
 
 只需下载并解压 Windows 启动器附件，双击 EXE，在「新建实例」里选择空的安装目录，点击「下载并安装」。
 启动器使用 .NET 自行准备正式 Release。1.4.0 新建实例增加默认关闭的「下载动态立绘（可选）」；静态头像、竖图与立绘保留，之后可在游戏控制台勾选动态并修复当前版本补装。更新器会保留未选范围的已有文件。1.3.0 在有签名索引时比较完整包与精简包、素材分包的下载量，校验后安装；旧 Release 继续使用完整包。不需要预先下载游戏包。
 缺少受支持的 Node.js 时，会从 Node.js 官网下载并校验便携 Node 22 LTS，保存在当前用户目录，不需要系统安装或管理员权限。
-首次安装需要能访问 GitHub 和 nodejs.org。下载失败、校验失败或取消时不会注册半成品实例，清理临时目录后可重试。
+首次安装游戏需要能访问 GitHub，下载便携 Node.js 时还需访问 nodejs.org。下载失败、校验失败或取消时不会注册半成品实例，清理临时目录后可重试。
 
 已有游戏目录使用「导入已有实例」；目录必须包含配套的 scripts/host-launcher.mjs。已有版本不受支持时请另建空目录安装。
 
@@ -51,7 +57,8 @@ EXE 嵌入语言包，尚未安装游戏时也能显示所选语言。
 | 现象 | 处理 |
 | --- | --- |
 | 无法选择服务器目录 | 选择与 EXE 配套的项目根目录；应包含 `package.json`、`server/index.js`、`scripts/launch.mjs` 和 `scripts/host-launcher.mjs`，不能只选 `server/` 子目录 |
-| 找不到 Node.js 或版本过旧 | 安装 Node.js 22+，可用窗口中的安装入口；安装后点击「重新检查」，仍未识别时重新打开启动器 |
+| 找不到 Node.js 或版本过旧 | 安装 Node.js 22+，可用窗口中的安装入口。安装后点击「重新检查」，仍未识别时重新打开启动器 |
+| 提示便携 Node.js 或 npm.cmd 缺失、损坏 | 先确认没有正在使用该便携运行时的服务。把提示中的 `runtime` 目录改名备份，再重试安装。默认路径为 `%LOCALAPPDATA%\StrongholdProtocol\runtime`。原游戏实例及 `servers` 目录无需移动 |
 | 游戏端口或管理端口占用 | 使用启动器建议的可用端口，或手动修改游戏端口，管理端口随之加 100 |
 | 素材缺失 | 查看环境检查里的缺失数量和素材报告。提示模型索引过旧时可刷新后重试。第三期下半的部分新增音频请用同版素材分包补齐 |
 | 检查启动器更新遇到 GitHub 限流 | 按界面显示的时间重试。也可以从正式 Release 下载新版启动器 ZIP 后手动替换 EXE |
@@ -71,7 +78,7 @@ dotnet run --project test/launcher-native/Launcher.Native.Tests.csproj
 node --test test/host-launcher.test.js test/host-runtime.test.js test/host-lifecycle-integration.test.js test/package.test.js
 ```
 
-产物位于 `dist/launcher-win-x64/StrongholdProtocolLauncher.exe`。
+单文件程序位于 `dist/launcher-win-x64/StrongholdProtocolLauncher.exe`。`launcher/build.ps1` 还会在 `dist/` 下生成 `StrongholdProtocolLauncher-v1.4.3-win-x64.zip`，根目录包含 EXE、本说明和 `THIRD-PARTY-NOTICES.md`。
 需要在项目根目录双击时，将构建产物复制过去；构建脚本本身不执行复制或启动服务：
 
 ```powershell
@@ -95,7 +102,7 @@ Get-FileHash ./StrongholdProtocolLauncher.exe -Algorithm SHA256
 视觉继承 [UI-DESIGN](../docs/UI-DESIGN.md) 的近黑绿灰、薄荷色主操作、直角细边和点阵徽记，
 使用 Windows 原生窗口缩放、键盘焦点与可滚动工作区，不改变浏览器游戏界面。
 
-本轮构建标识、专项 / 全量测试结果及未验证项见 [验收记录](../docs/HOST-LAUNCHER-VALIDATION.md)。
+早期版本的构建和验证范围见[历史验收记录](https://github.com/zhewang448/Stronghold-Protocol/blob/main/docs/HOST-LAUNCHER-VALIDATION.md)。本版运行时检查入口为 `test/launcher-native/PortableRuntimeChecks.cs`。
 
 
 ## 实例发现与删除
@@ -110,7 +117,7 @@ EXE 固定命名为 StrongholdProtocolLauncher.exe，附件名随启动器版本
 
 ### 控制台同时更新 Windows 启动器（2026-10-26）
 
-Windows 控制台升级、回退或同版修复时，若 Release 包含启动器附件，在游戏包准备后核验同一标签的 Ed25519 签名和 SHA-256。启动器成功安装或自更新后在 EXE 旁记录 ZIP 哈希、版本、文件大小和修改时间；记录与当前文件及目标 ZIP 一致时无需重复下载，记录的版本更高时不会降级。记录缺失或文件变化时重新下载验证。非 Windows 不下载，旧 Release 无附件保留原版。
+同版修复素材会保留启动器。Windows 控制台升级或回退程序时，若 Release 包含启动器附件，在游戏包准备后核验同一标签的 Ed25519 签名和 SHA-256。启动器成功安装或自更新后在 EXE 旁记录 ZIP 哈希、版本、文件大小和修改时间；记录与当前文件及目标 ZIP 一致时无需重复下载，记录的版本更高时不会降级。记录缺失或文件变化时重新下载验证。非 Windows 不下载，旧 Release 无附件保留原版。
 
 安装目标为游戏根目录 StrongholdProtocolLauncher.exe，以及新版启动器在所选实例 logs/launcher-location.json 自行登记的绝对路径和精确哈希；不扫描任意 EXE。游戏和启动器共用更新备份，失败及手动回滚同时恢复；原先不存在的根目录 EXE 回滚时移除。
 
@@ -120,7 +127,7 @@ EXE 占用或暂不可写时保留已验签载荷和受保护备份，控制台�
 
 ### 启动器独立自更新（1.2.0，2026-10-26）
 
-顶部「启动器更新」不依赖游戏实例、Node或控制台运行；启动器启动时只自动检查正式Release，不自动下载安装。按启动器附件的独立版本比较，仅提示更高版本。用户点击下载并确认后，以同一游戏Release标签绑定的Ed25519公钥验证SHA256SUMS和签名，再核对ZIP哈希、路径、EXE格式。使用NSec.Cryptography 25.4.0/libsodium实现验签，相关许可随启动器附件提供。
+顶部「启动器更新」不依赖游戏实例、Node或控制台运行；启动器启动时只自动检查正式Release，不自动下载安装。按启动器附件的独立版本比较，仅提示更高版本。用户点击下载并确认后，用内置的 Ed25519 公钥验证对应发布标签绑定的 SHA256SUMS 和签名，再核对ZIP哈希、路径、EXE格式。使用NSec.Cryptography 25.4.0/libsodium实现验签，相关许可随启动器附件提供。
 
 准备完成后从临时目录启动同版辅助进程，辅助进程重新验签并确认就绪，等待原启动器退出后替换原EXE并重新打开；仅重启启动器，不停止任何游戏服务器。目标字节被其他进程改变、验签失败或重启失败时拒绝覆盖或恢复旧EXE，结果和previous.exe保留在本用户StrongholdProtocol/launcher-updates/update-*目录。权限失败不会静默提权。取消下载保持原EXE不变。与控制台更新共用目标EXE.update.lock避免同时替换。
 

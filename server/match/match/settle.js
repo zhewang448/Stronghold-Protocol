@@ -113,7 +113,8 @@ export class MatchSettle {
     this.watchers.clear();
     this.markPublic();
     onSettle(this); // one emote per alive AI per round (enabled by default; SP_BOT_EMOTES=0 silences it)
-    this.rescueWindow = targets.length ? { round: this.round, eligible, targets: targets.map(player => player.playerId), uniteResults } : null;
+    this.rescueWindow = targets.length ? { id: this.nextDraftId('rescue'), round: this.round, eligible,
+      targets: targets.map(player => player.playerId), uniteResults } : null;
     this.setDeadline(targets.length ? 15 : DELAYS.SETTLE / 1000, () => this.afterSettle(), { silent: !targets.length && this.soloUntimed });
     if (this.rescueWindow) this.rescueWindow.deadline = this.deadline;
   }
@@ -157,9 +158,10 @@ export class MatchSettle {
     }
   }
 
-  rescuePlayer(donor, { playerId, matchId, round }) {
+  rescuePlayer(donor, { playerId, matchId, round, windowId }) {
     const window = this.rescueWindow;
-    if (this.phase !== PHASE.SETTLE || !window || round !== window.round || matchId !== `${this.roomCode}:${this.battlePrefix}`
+    if (this.phase !== PHASE.SETTLE || !window || !windowId || windowId !== window.id
+      || round !== window.round || matchId !== `${this.roomCode}:${this.battlePrefix}`
       || window.deadline > 0 && this.sched.gameNow() >= window.deadline) return fail(ERR.WRONG_PHASE);
     const target = this.players.get(playerId);
     if (!window.eligible.includes(donor.playerId) || !donor.alive || donor.left || donor.isBot || donor.autoplay || !donor.connected || donor.lp < 11
@@ -234,6 +236,7 @@ export class MatchSettle {
     }
     if (this.convenience) result.convenience = this.convenience;
     if (this.gd.enemyHpMultiplier !== 1) result.enemyHpMultiplier = this.gd.enemyHpMultiplier;
+    if (this.poolOrder) result.manualPools = true;
     if (this.independentPools) result.independentPools = true;
     if (this.allowDuplicateBands) result.allowDuplicateBands = true;
     if (this.rescueEnabled) result.rescueEnabled = true;

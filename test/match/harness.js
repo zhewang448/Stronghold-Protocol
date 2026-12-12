@@ -89,6 +89,8 @@ export function makeMatch(o = {}) {
     headlessSliceMs: o.headlessSliceMs,
     aiPicksLast: o.aiPicksLast,
     independentPools: o.independentPools,
+    poolOrder: o.poolOrder,
+    speedVoteEnabled: o.speedVoteEnabled,
     allowDuplicateBands: o.allowDuplicateBands,
     rescueEnabled: o.rescueEnabled,
     uniteLayerGains: o.uniteLayerGains,

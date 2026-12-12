@@ -503,7 +503,7 @@ const SETTINGS_CATEGORIES = [
   { id: 'resources', label: N_('资源与反馈'), micro: 'RESOURCES' },
 ];
 
-export function SettingsModal({ open, onClose }) {
+export function SettingsModal({ open, onClose, inMatch = false }) {
   const s = useSettings();
   const [tested, setTested] = useState(false);
   const [touchUi] = useState(() => detectFeatures().coarse && !detectFeatures().fine);
@@ -530,6 +530,8 @@ export function SettingsModal({ open, onClose }) {
     return () => { live = false; off(); };
   }, [open]);
   const fxTier = resolveOfficialFx(s.officialFx, true);
+  // Filter before mounting: the search index includes hidden tabs, so tab visibility alone is insufficient.
+  // The effective settings already include host overrides. Hiding a dependent control keeps its saved value.
   const entries = [
     { id: 'language', category: 'interface', render: () => html`<div class="set-row">
         <span class="set-row__label">${t('语言')}<${MicroLabel}>LANGUAGE<//></span>
@@ -553,19 +555,19 @@ export function SettingsModal({ open, onClose }) {
     { id: 'sfx', category: 'audio', render: () => html`<${Slider} setting="settings.sfx" label=${t('音效')} micro="SFX" icon="signal" value=${s.sfx}
                  onInput=${(v) => { updateSettings({ sfx: v }); if (!tested) { setTested(true); setTimeout(() => setTested(false), 400); audio.sfx('click'); } }} />` },
     { id: 'muted', category: 'audio', render: () => html`<${Toggle} setting="settings.muted" label=${t('静音')} micro="MUTE" value=${s.muted} onChange=${(v) => updateSettings({ muted: v })} />` },
-    { id: 'cornerTools', category: 'interface', render: () => html`
+    { id: 'cornerTools', category: 'interface', visible: inMatch, render: () => html`
       <div role="group" aria-label=${t('左下角工具按钮')}>
         <h4 class="set-row__label">${t('左下角工具按钮')}</h4>
         ${[
           ['history', t('每回合统计')], ['metrics', t('作战统计')], ['announcement', t('公告')],
           ['guide', t('玩法说明')], ['fullscreen', t('全屏')],
-        ].map(([id, label]) => html`<${Toggle} key=${id} setting="settings.hiddenCornerTools" label=${label} value=${!s.hiddenCornerTools.includes(id)}
+        ].filter(([id]) => id !== 'metrics' || s.combatMetrics).map(([id, label]) => html`<${Toggle} key=${id} setting="settings.hiddenCornerTools" label=${label} value=${!s.hiddenCornerTools.includes(id)}
           onChange=${visible => updateSettings({ hiddenCornerTools: visible
             ? s.hiddenCornerTools.filter(tool => tool !== id) : [...s.hiddenCornerTools, id] })} />`)}
       </div>` },
-    { id: 'showSignalTools', category: 'interface', render: () => html`<${Toggle} setting="settings.showSignalTools" label=${t('显示表情与标点栏')} value=${s.showSignalTools} onChange=${(v) => updateSettings({ showSignalTools: v })} />` },
+    { id: 'showSignalTools', category: 'interface', visible: inMatch, render: () => html`<${Toggle} setting="settings.showSignalTools" label=${t('显示表情与标点栏')} value=${s.showSignalTools} onChange=${(v) => updateSettings({ showSignalTools: v })} />` },
     { id: 'chatBubbles', category: 'interface', render: () => html`<${Toggle} setting="settings.chatBubbles" label=${t('显示消息提示气泡')} micro="CHAT PREVIEWS" value=${s.chatBubbles} onChange=${(v) => updateSettings({ chatBubbles: v })} />` },
-    { id: 'upstreamReleaseNotes', category: 'interface', render: () => html`<div data-testid="release-notes-settings">
+    { id: 'upstreamReleaseNotes', category: 'interface', visible: !inMatch, render: () => html`<div data-testid="release-notes-settings">
         <${ReleaseHistoryButton} variant="secondary" />
         <${Toggle} setting="settings.upstreamReleaseNotes" label=${t('显示上游更新内容')} micro="UPSTREAM UPDATES" value=${s.upstreamReleaseNotes} onChange=${(v) => updateSettings({ upstreamReleaseNotes: v })} />
         <${Toggle} setting="settings.extensionReleaseNotes" label=${t('显示扩展更新内容')} micro="EXTENSION UPDATES" value=${s.extensionReleaseNotes} onChange=${(v) => updateSettings({ extensionReleaseNotes: v })} />
@@ -576,7 +578,7 @@ export function SettingsModal({ open, onClose }) {
     { id: 'shopPortraitFocus', category: 'battle', render: () => html`<${Toggle} setting="settings.shopPortraitFocus" label=${t('突出商店人像')} micro="SHOP PORTRAITS" value=${s.shopPortraitFocus} onChange=${(v) => updateSettings({ shopPortraitFocus: v })} />
       <p class="set-hint">${t('放大并提亮商店与晋升奖励的人像，保持卡片和文字尺寸。')}</p>` },
     { id: 'damageNumbers', category: 'battle', render: () => html`<${Toggle} setting="settings.damageNumbers" label=${t('显示伤害数字')} micro="DAMAGE NUMBERS" value=${s.damageNumbers} onChange=${(v) => updateSettings({ damageNumbers: v })} />` },
-    { id: 'officialDamageNumbers', category: 'battle', render: () => html`<${Toggle} setting="settings.officialDamageNumbers" label=${t('官方伤害数字')} micro="OFFICIAL NUMBERS" value=${s.officialDamageNumbers} onChange=${(v) => updateSettings({ officialDamageNumbers: v })} />
+    { id: 'officialDamageNumbers', category: 'battle', visible: s.damageNumbers, render: () => html`<${Toggle} setting="settings.officialDamageNumbers" label=${t('官方伤害数字')} micro="OFFICIAL NUMBERS" value=${s.officialDamageNumbers} onChange=${(v) => updateSettings({ officialDamageNumbers: v })} />
       <p class="set-hint">${t('只显示达到官方暴击条件的红色数字。关闭时仍显示每一次命中。')}</p>` },
     { id: 'ammoEnergyCount', category: 'battle', render: () => html`<${Toggle} setting="settings.ammoEnergyCount" label=${t('显示弹药与能量数量')} micro="AMMO & ENERGY" value=${s.ammoEnergyCount} onChange=${(v) => updateSettings({ ammoEnergyCount: v })} />
       <p class="set-hint">${t('弹药类技能开启时，在弹药条下方显示剩余弹药 / 总弹药数（如 13/14）；秘术师的血条下方显示储存的攻击能量 / 上限（如 2/3）。官方界面没有这些数字。')}</p>` },
@@ -591,10 +593,22 @@ export function SettingsModal({ open, onClose }) {
       <p class="set-hint">${t('打开后，自己的作战还没结束时也能点队友前往查看，最终攻势和隐秘核心里也能看另一组。查看时本机要多演算一场战斗，较慢的设备可能卡顿。')}</p>` },
     { id: 'teamFlyoutHover', category: 'battle', render: () => html`<${Toggle} setting="settings.teamFlyoutHover" label=${t('悬停展开队友速查')} micro="TEAM PREVIEW ON HOVER"
         value=${s.teamFlyoutHover} onChange=${v => updateSettings({ teamFlyoutHover: v })} />` },
-    { id: 'deploymentZoom', category: 'battle', render: () => html`<${Toggle} setting="settings.deploymentZoom" label=${t('部署时镜头缩放')} micro="DEPLOYMENT ZOOM" value=${s.deploymentZoom} onChange=${(v) => updateSettings({ deploymentZoom: v })} />` },
-    { id: 'deploySnap', category: 'battle', render: () => html`<div data-testid="deploy-snap-setting"><${Toggle} setting="settings.deploySnap" label=${t('部署时按格子吸附')} micro="SNAP TO TILE" value=${s.deploySnap} onChange=${v => updateSettings({ deploySnap: v })} /></div>
-      <p class="set-hint">${t('关闭后，拖动中的干员自由跟随指针；松开时仍放入指针下的合法格子。')}</p>
+    { id: 'deploymentZoom', category: 'battle', visible: inMatch, render: () => html`<${Toggle} setting="settings.deploymentZoom" label=${t('部署时镜头缩放')} micro="DEPLOYMENT ZOOM" value=${s.deploymentZoom} onChange=${(v) => updateSettings({ deploymentZoom: v })} />
       <p class="set-hint">${t('拖起干员、装备或召唤物，以及放下后选择朝向时，临时收起商店并放大棋盘。关闭后，拿起时既不改变商店的收起状态，也不缩放镜头。')}</p>` },
+    { id: 'deploySnap', category: 'battle', visible: inMatch, render: () => html`<div data-testid="deploy-snap-setting"><${Toggle} setting="settings.deploySnap" label=${t('部署时按格子吸附')} micro="SNAP TO TILE" value=${s.deploySnap} onChange=${v => updateSettings({ deploySnap: v })} /></div>
+      <p class="set-hint">${t('关闭后，拖动中的干员自由跟随指针；松开时仍放入指针下的合法格子。')}</p>` },
+    { id: 'coverageMap', category: 'battle', visible: inMatch, render: () => html`
+      <${Toggle} setting="settings.coverageMap" label=${t('休整期覆盖热力图')} value=${s.coverageMap} onChange=${v => updateSettings({ coverageMap: v })} />
+      <p class="set-hint">${t('在休整期左下角选择覆盖类型。数字表示理论覆盖数量，不代表实际伤害。')}</p>` },
+    { id: 'shopWishlist', category: 'battle', visible: inMatch, render: () => html`
+      <${Toggle} setting="settings.shopWishlist" label=${t('商店心愿单')} value=${s.shopWishlist} onChange=${v => updateSettings({ shopWishlist: v })} />
+      <p class="set-hint">${t('点击卡池、盟约或商店中的星标即可关注。刷出目标时高亮卡片，已有精锐时暂停提醒。')}</p>` },
+    { id: 'wishShopStars', category: 'battle', visible: inMatch && s.shopWishlist, render: () => html`
+      <${Toggle} setting="settings.wishShopStars" label=${t('在商店显示心愿单星标')} value=${s.wishShopStars} onChange=${v => updateSettings({ wishShopStars: v })} />
+      <p class="set-hint">${t('关闭后仍会高亮目标，命中提示和刷新保护按原设置生效。')}</p>` },
+    { id: 'wishGuard', category: 'battle', visible: inMatch && s.shopWishlist, render: () => html`<${Toggle} setting="settings.wishGuard" label=${t('心愿单刷新保护')} value=${s.wishGuard} onChange=${v => updateSettings({ wishGuard: v })} />` },
+    { id: 'wishToast', category: 'battle', visible: inMatch && s.shopWishlist, render: () => html`<${Toggle} setting="settings.wishToast" label=${t('心愿单命中提示')} value=${s.wishToast} onChange=${v => updateSettings({ wishToast: v })} />` },
+    { id: 'wishSound', category: 'battle', visible: inMatch && s.shopWishlist, render: () => html`<${Toggle} setting="settings.wishSound" label=${t('心愿单提示音')} value=${s.wishSound} onChange=${v => updateSettings({ wishSound: v })} />` },
     { id: 'autoSaveReplay', category: 'battle', render: () => html`
       <${Toggle} setting="settings.autoSaveReplay" label=${t('自动保存战斗回放')} micro="AUTO SAVE REPLAY" value=${s.autoSaveReplay} onChange=${(v) => updateSettings({ autoSaveReplay: v })} />
       <p class="set-hint">${t('对局结算时自动将各回合战斗回放保存到本机 IndexedDB（超出总量上限时自动清理最旧记录），可在「统计数据」的对局记录中重放或导出。')}</p>
@@ -665,9 +679,8 @@ export function SettingsModal({ open, onClose }) {
         </select>
       </label><//>` : null}` },
     { id: 'controls2', category: 'controls', render: () => html`<${ScreenFitSection} />` },
-    { id: 'keys', category: 'controls', render: (active) => html`<${ClientPreference} name="settings.keys"><${HotkeySection} active=${active} keys=${s.keys} touchUi=${touchUi} /><//>` },
     { id: 'theme', category: 'appearance', render: () => html`<${ClientPreference} name="settings.uiTheme"><${ThemeSection} activeId=${s.uiTheme || ''} onOpenScreen=${() => { onClose?.(); openThemeScreen(); }} /><//>` },
-    { id: 'homeAccent', category: 'appearance', render: () => html`<${ClientPreference} name="settings.homeAccent">
+    { id: 'homeAccent', category: 'appearance', visible: !inMatch, render: () => html`<${ClientPreference} name="settings.homeAccent">
       <label class="set-row"><span class="set-row__label">${t('主页弹窗主题色')}</span>
         <select data-testid="home-accent" value=${s.homeAccent} onChange=${e => updateSettings({ homeAccent: e.currentTarget.value })}>
           <option value="version">${t('跟随版本')}</option>
@@ -685,15 +698,15 @@ export function SettingsModal({ open, onClose }) {
       <${Toggle} setting="settings.themeOwnUi" label=${t('自制界面跟随主题')} micro="THEME OWN UI" value=${s.themeOwnUi} onChange=${(v) => updateSettings({ themeOwnUi: v })} />
       <p class="set-hint" data-testid="theme-own-ui-hint">${t('对局里我们自己做的界面（设置等弹窗、左侧玩家列表、右侧效果栏、左下角按钮）使用主题的配色和边框')}</p>
     ` },
-    { id: 'classicUi', category: 'appearance', render: () => html`
+    { id: 'classicUi', category: 'appearance', visible: !inMatch, render: () => html`
       <${Toggle} setting="settings.classicUi" label=${t('经典界面')} micro="CLASSIC UI" value=${s.classicUi} testId="classic-ui"
         onChange=${(v) => updateSettings({ classicUi: v })} />
       <p class="set-hint">${t('使用经典的规程大厅与难度选择界面，干员调配默认显示为列表。')}</p>` },
-    { id: 'shopMarkSkill', category: 'appearance', render: () => html`
+    { id: 'shopMarkSkill', category: 'appearance', visible: inMatch, render: () => html`
       <${Toggle} setting="settings.shopMarkSkill" label=${t('卡面技能图标展示')} micro="SKILL ICON" value=${s.shopMarkSkill}
         onChange=${(v) => updateSettings({ shopMarkSkill: v })} />` },
-    { id: 'shopStockAbove', category: 'appearance', render: () => html`<${Toggle} setting="settings.shopStockAbove" label=${t('规程商店余量显示在卡图上方')} value=${s.shopStockAbove} onChange=${v => updateSettings({ shopStockAbove: v })} />` },
-    { id: 'shopMarks', category: 'appearance', render: () => {
+    { id: 'shopStockAbove', category: 'appearance', visible: inMatch, render: () => html`<${Toggle} setting="settings.shopStockAbove" label=${t('规程商店余量显示在卡图上方')} value=${s.shopStockAbove} onChange=${v => updateSettings({ shopStockAbove: v })} />` },
+    { id: 'shopMarks', category: 'appearance', visible: inMatch, render: () => {
       // Only while the selected theme can mount the canvas shop (the gate's own capability test): every other
       // theme keeps the DOM bar, where these switches would do nothing — so they are not offered there.
       if (!shopCapability(localGroups, s.uiTheme).ok) return null;
@@ -703,15 +716,15 @@ export function SettingsModal({ open, onClose }) {
       `;
     } },
     { id: 'hotkeys', category: 'controls', render: active => html`
-      <${HotkeySection} active=${active} keys=${s.keys} touchUi=${touchUi} />
+      <${ClientPreference} name="settings.keys"><${HotkeySection} active=${active} keys=${s.keys} touchUi=${touchUi} /><//>
     ` },
     { id: 'appearance3', category: 'appearance', render: () => html`<${CosmeticSection} />` },
     { id: 'appearance4', category: 'appearance', render: () => html`<${ClientPreference} name="uiPlugins.ids"><${UiPluginSection} /><//>` },
-    { id: 'data0', category: 'resources', render: () => html`<${StorageSection} />` },
+    { id: 'data0', category: 'resources', visible: !inMatch, render: () => html`<${StorageSection} />` },
     { id: 'data1', category: 'resources', render: () => html`<${DiagSection} />` },
     { id: 'data2', category: 'resources', render: () => html`${unsupportedReason() ? html`<${PreloadSection} />` : html`<${ResourceRow} enabled=${s.preload} />`}
       <p class="set-hint">${touchUi ? t('触屏操作：点击单位选中（撤退 / 出售）· 长按单位或卡牌查看详情 · 拖动部署后滑动选择朝向') : t('右键查看详情')}</p>` },
-  ];
+  ].filter(entry => entry.visible !== false);
   return html`<${Modal} open=${open} onClose=${onClose} title=${t('设置')} micro="SETTINGS" width="10rem" class="settings-modal setdlg"
                         actions=${html`<${Button} variant="secondary" icon="book" class="set-guide" onClick=${() => openGuide(0)}>${t('玩法说明')}<//>
                         <${Button} variant="primary" icon="check" onClick=${onClose}>${t('完成')}<//>`}>
@@ -722,7 +735,7 @@ export function SettingsModal({ open, onClose }) {
 /**
  * The 设置 button of the lobby and the room (GitHub #238 — before it the settings were reachable only from the title
  * screen and a running match): the twin of the 玩法说明 button (ui/guide.js GuideButton), with the settings modal behind it
- * (mounted only while open). The same modal as the title screen's and the match's: nothing in it is match-only.
+ * (mounted only while open). These entry points use the title screen's out-of-match settings.
  * `square`: the gear alone (the lobby's top bar), the name stays title / aria-label — like GuideButton's.
  * @param {{ class?: string, size?: 'sm'|'md'|'lg'|'xl', variant?: string, label?: string, square?: boolean, onOpen?: () => void }} props
  */

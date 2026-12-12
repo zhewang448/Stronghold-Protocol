@@ -261,10 +261,17 @@ describe('board geometry (layout.js)', () => {
     assert.equal(DEVICE_H.platform, TILE_H.platform);
   });
 
-  test('malformed stages never throw and still build an island', () => {
+  test('missing rows yield an empty board and malformed rows or devices still produce valid triangles', () => {
     for (const st of [null, {}, { rows: ['xyz'] }, { rows: Array(19).fill('r'.repeat(21)), devices: [{ role: 'crate', pos: [3, 3] }, { role: 'crate', pos: 'x' }] }]) {
-      const b = buildBoard(st, { area: AREAS.all });
-      assert.ok(b.buckets.board.index.length >= 0);
+      const { index, position } = buildBoard(st, { area: AREAS.all }).buckets.board;
+      if (!st?.rows) {
+        assert.equal(position.length, 0);
+        assert.equal(index.length, 0);
+        continue;
+      }
+      assert.ok(index.length > 0);
+      assert.equal(index.length % 3, 0);
+      assert.ok(index.every((i) => Number.isInteger(i) && i >= 0 && i < position.length / 3));
     }
   });
 
@@ -423,7 +430,7 @@ describe('asset pack loader (fake store)', () => {
   test('loads images through the store and meshes through fetch; null without the diffuse atlas', async () => {
     resetBoardPack();
     const manifest = { groups: {} };
-    for (const [slot, [g, n]] of Object.entries(PACK_IMAGES)) (manifest.groups[g] ||= {})[n] = { path: `/assets/local/${g}/${n}.png` };
+    for (const [g, n] of Object.values(PACK_IMAGES)) (manifest.groups[g] ||= {})[n] = { path: `/assets/local/${g}/${n}.png` };
     manifest.groups['mesh/s_common_box_01'] = { pCube2: { path: '/assets/local/mesh/s_common_box_01/pCube2.obj' } };
     manifest.groups['mesh/trap_110'].trap_1105_accrate = { path: '/assets/local/mesh/trap_110/trap_1105_accrate.obj' };
     manifest.groups['map/fx'] = { ...manifest.groups['map/fx'], Start_up: { path: '/assets/local/map/fx/Start_up.obj' }, prefab: { path: '/assets/local/map/fx/prefab.json' } };

@@ -11,6 +11,7 @@ import {
   formatSummary, isSkippedCiStep, parseArgs, parseMatrix, parseWorkflow, selectSteps, stepEnv, runStep,
 } from '../tools/ci.mjs';
 import { SHARD_COUNT } from '../tools/ci-shards.mjs';
+import { VERSIONS } from '../shared/versions.js';
 
 const workflowText = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8').replace(/\r\n?/g, '\n');
 const workflow = parseWorkflow(workflowText);
@@ -78,7 +79,9 @@ test('the commands match ci.yml: the run lines, the npm scripts ci.yml calls, th
   assert.equal(pkg.scripts.ci, 'node tools/ci.mjs');
 });
 
-test('the full Golden check runs independently once on Ubuntu / Node 22 and cannot update or hide differences', () => {
+const goldenRun = 'npm run golden -- --version "${{ matrix.version }}"';
+
+test('each registered version has one full Golden job, with no filtered scenarios or expected-result writes', () => {
   const golden = workflow.jobs.golden;
   assert.ok(golden, 'ci.yml must have a separate golden job');
   assert.deepEqual(golden.env, {});
@@ -86,7 +89,7 @@ test('the full Golden check runs independently once on Ubuntu / Node 22 and cann
     { uses: workflow.jobs.test.steps[0].uses },
     { uses: workflow.jobs.test.steps[1].uses, other: ['with'] },
     { name: 'Install (npm ci → postinstall copies public/vendor)', run: 'npm ci --no-audit --no-fund' },
-    { name: 'Full Golden regression check', run: 'npm run golden' },
+    { name: 'Full Golden regression check', run: goldenRun },
   ]);
   // The small workflow reader deliberately ignores job settings and nested action inputs: pin this job's here.
   const jobText = workflowText.match(/^  golden:\n((?:\n| {4}[^\n]*\n)*)/m)?.[1];
@@ -95,19 +98,22 @@ test('the full Golden check runs independently once on Ubuntu / Node 22 and cann
   assert.match(jobText, /^    timeout-minutes: 15$/m);
   assert.match(jobText, /^          node-version: 22$/m);
   assert.match(jobText, /^          cache: npm$/m);
-  assert.doesNotMatch(jobText, /^\s*(strategy|needs|if|continue-on-error|defaults|env):/m);
+  assert.deepEqual(parseMatrix(workflowText).golden, { version: VERSIONS.map(v => v.id) });
+  assert.match(jobText, /^      fail-fast: false$/m);
+  assert.doesNotMatch(jobText, /^\s*(include|exclude|needs|if|continue-on-error|defaults|env):/m);
   assert.equal(pkg.scripts.golden, 'node tools/golden.mjs');
   assert.deepEqual(STEPS.map((s) => s.id), ['setup', 'test', 'smoke', 'guards', 'lint', 'imports', 'typecheck']);
 });
 
 test('the separate Golden skip is scoped to its job, step name and unfiltered comparison command', () => {
-  const step = { job: 'golden', name: 'Full Golden regression check', run: 'npm run golden' };
+  const step = { job: 'golden', name: 'Full Golden regression check', run: goldenRun };
   assert.equal(isSkippedCiStep(step), true);
   for (const changed of [
     { ...step, job: 'test' }, { ...step, job: 'tooling' }, { ...step, job: undefined },
     { ...step, name: 'Another check' }, { ...step, run: undefined },
-    { ...step, run: 'npm run golden:update' }, { ...step, run: 'npm run golden -- --fast' },
-    { ...step, run: 'npm run golden -- --family roster' }, { ...step, run: 'npm run golden || true' },
+    { ...step, run: 'npm run golden' }, { ...step, run: 'npm run golden:update' },
+    { ...step, run: goldenRun + ' --fast' }, { ...step, run: goldenRun + ' --family roster' },
+    { ...step, run: goldenRun + ' || true' },
     { job: 'golden', name: 'Another check', run: 'node --test' },
   ]) assert.equal(isSkippedCiStep(changed), false, JSON.stringify(changed));
 });
@@ -135,7 +141,7 @@ test('npm test runs every test file and nothing else under test/: no helper, no 
 
 test('the test matrix runs every shard exactly once, on both systems, for node 22', () => {
   const matrix = parseMatrix(workflowText);
-  assert.deepEqual(Object.keys(matrix), ['test'], 'only the test job is a matrix');
+  assert.deepEqual(Object.keys(matrix).sort(), ['golden', 'test']);
   const m = matrix.test;
   // The shard numbers, not the count: a matrix that listed [0, 1, 3] would run three quarters of the suite and stay
   // green — the table's own guard (test/ci-shards.test.js) only proves the partition inside ci-shards.json.

@@ -4,12 +4,35 @@ import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import { WebSocket } from 'ws';
 import { computeBuildTag } from './http/buildTag.js';
-import { VERSIONS } from '../shared/versions.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const runNode = promisify(execFile);
+
+// The installer and its ESM cache predate the file swap. Resolve BOTH inputs in a fresh
+// process rooted at the verified candidate (or the restored installation after rollback).
+const identityScript = `
+  import path from 'node:path';
+  import { VERSIONS } from './shared/versions.js';
+  import { computeBuildTag } from './server/http/buildTag.js';
+  const enabled = JSON.parse(process.argv[1]);
+  const unknown = enabled.some(id => !VERSIONS.some(version => version.id === id));
+  const servedVersionDirs = VERSIONS.filter(version => version.dir && enabled.includes(version.id))
+    .map(version => path.resolve('data', version.dir));
+  console.log(JSON.stringify({ unknown, build: unknown ? null : computeBuildTag(process.cwd(), { servedVersionDirs }) }));
+`;
+async function releaseIdentity(root, enabled, timeout) {
+  if (!Array.isArray(enabled) || enabled.some(id => typeof id !== 'string')) throw new Error('服务报告玩法版本格式错误');
+  // Legacy single-season builds have neither module nor a versions field.
+  if (!enabled.length && !fs.existsSync(path.join(root, 'shared/versions.js'))
+    && !fs.existsSync(path.join(root, 'server/http/buildTag.js'))) return { build: computeBuildTag(root) };
+  const { stdout } = await runNode(process.execPath, ['--input-type=module', '-e', identityScript, JSON.stringify(enabled)],
+    { cwd: root, windowsHide: true, timeout: Math.max(1, timeout) });
+  return JSON.parse(stdout);
+}
 export function supportsUpdateProbe(root) {
   return ['server/http/boot.js', 'server/index.js'].some((rel) => {
     try { return fs.readFileSync(path.join(root, rel), 'utf8').includes('SP_UPDATE_PROBE'); } catch { return false; }
@@ -35,20 +58,21 @@ async function socketCheck(port) {
 }
 export async function waitReleaseHealth(root, port, { app, timeout = 30000, exited = () => false } = {}) {
   const until = Date.now() + timeout;
-  let last = '服务尚未就绪';
+  let last = '服务尚未就绪', identity, previous;
   while (Date.now() < until && !exited()) {
     try {
       const get = (rel) => fetch(`http://127.0.0.1:${port}${rel}`, { signal: AbortSignal.timeout(1500), redirect: 'error' });
       const response = await get('/healthz');
       if (!response.ok) throw new Error('健康接口未就绪');
       const h = await response.json();
-      // Historical data contributes to the serving process fingerprint only when enabled.
-      // Use the local registry to resolve its directories, matching startServer's buildTag inputs.
-      const enabled = Array.isArray(h.versions?.enabled) ? h.versions.enabled : [];
-      if (enabled.some(id => !VERSIONS.some(version => version.id === id))) throw new Error('服务报告未知玩法版本');
-      const servedVersionDirs = VERSIONS.filter(version => version.dir && enabled.includes(version.id))
-        .map(version => path.join(root, 'data', version.dir));
-      const build = computeBuildTag(root, { servedVersionDirs });
+      const enabled = h.versions === undefined ? [] : h.versions?.enabled;
+      const key = JSON.stringify(enabled);
+      if (!identity || key !== previous) {
+        identity = await releaseIdentity(root, enabled, until - Date.now());
+        previous = key;
+      }
+      if (identity.unknown) throw new Error('服务报告未知玩法版本');
+      const { build } = identity;
       if (h.ok !== true || h.app !== app || h.build !== build) throw new Error('服务版本或构建指纹与目标不一致');
       const page = await get('/'), script = await get('/js/main.js');
       if (!page.ok || !/<html[\s>]/i.test(await page.text()) || !script.ok || !(await script.text()).trim()) throw new Error('关键前端资源验证失败');

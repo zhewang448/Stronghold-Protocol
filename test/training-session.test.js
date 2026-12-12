@@ -6,6 +6,7 @@ import { readStudioData } from '../server/studio/gameData.js';
 import { buildTraining } from '../server/training.js';
 import { newTraining } from '../shared/training.js';
 import { loadBrowserSim } from '../public/js/battle/simLoader.js';
+import { traceBattle } from '../public/js/training/timeline.js';
 import { simulateTraining } from '../public/js/training/simulation.js';
 import { TrainingSimulation } from '../public/js/training/session.js';
 import { autoTrainingPlacement, rangeAt } from '../public/js/training/placement.js';
@@ -144,4 +145,20 @@ test('ranking, percentages and exact number display handle zero-output and mixed
   assert.equal(formatResultNumber(12345.67, { compact: false }), '12,345.7');
   assert.notEqual(formatResultNumber(12345.67), formatResultNumber(12345.67, { compact: false }));
   assert.equal(formatResultNumber(NaN), '—');
+});
+
+test('the on-demand timeline reproduces the same battle, without altering its source or the next run', async () => {
+  const built = scene(), sim = await engine(built), before = structuredClone(built.spec);
+  const trace = traceBattle(built, sim);
+  assert.deepEqual(built.spec, before);
+  assert.equal(trace.truncated, false);
+  assert.ok(trace.events.length && trace.events.every((e, i) => !i || e.at >= trace.events[i - 1].at));
+  assert.ok(trace.tracks[0].hp.length > 1);
+  assert.ok(trace.tracks[0].attacks > 0);
+  assert.ok(trace.grid.length > 0);
+  const fast = await simulateTraining(built, sim, { yieldTask: async () => {} });
+  assert.equal(Math.round(trace.tracks[0].damage), Math.round(fast.damage));
+  assert.equal(Math.round(trace.grid.reduce((total, [, n]) => total + n, 0)), Math.round(fast.damage));
+  const stopped = traceBattle(built, sim, [{ t: 'end', tick: 60, reason: 'timeout' }]);
+  assert.equal(Math.round(stopped.duration * 30), 60);
 });

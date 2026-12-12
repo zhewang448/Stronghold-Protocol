@@ -1,4 +1,8 @@
 {
-  "prompt": "Existing real project screenshot from .cache/domain-recovery/recovery-desktop.png; original source SHA256 615cb27ad90dbb1761dd72847dcf4130f45ccfe2443d6c700f4648213c82895b. The image is resized only. Game artwork rights follow NOTICE.md.",
-  "createdAt": "2026-11-16T05:54:32.478Z"
+  "source": "docs/img/features/recovery-desktop.webp",
+  "sourceSha256": "6d6dd8a598838c207e12ebd78fa61ca845f44bf0286ab0ec78da4335bad440fb",
+  "sha256": "6d6dd8a598838c207e12ebd78fa61ca845f44bf0286ab0ec78da4335bad440fb",
+  "capturedOn": "2026-12-12",
+  "kind": "local-server",
+  "rights": "NOTICE.md"
 }

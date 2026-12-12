@@ -302,12 +302,22 @@ public sealed class BootstrapInstaller(HttpClient http, string[]? releaseKeys = 
 
     public async Task<string> EnsureRuntimeAsync(IProgress<InstallProgress>? progress = null, CancellationToken token = default, string? destination = null)
     {
-        destination ??= RuntimeDirectory;
+        token.ThrowIfCancellationRequested();
+        destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination ?? RuntimeDirectory));
         var executable = Path.Combine(destination, "node.exe");
-        if (File.Exists(executable)) return executable;
-        var parent = Path.GetDirectoryName(destination)!;
+        var parent = Path.GetDirectoryName(destination) ?? throw new IOException("Invalid portable runtime directory.");
         Directory.CreateDirectory(parent);
         RejectLinks(parent);
+        async Task<string> CheckExistingAsync()
+        {
+            RejectLinks(destination);
+            var installed = await Task.Run(() => NodeRuntime.Probe(executable, portable: true), token);
+            token.ThrowIfCancellationRequested();
+            if (installed?.IsSupported != true)
+                throw new IOException($"Portable Node.js 22+ or npm.cmd is missing or damaged. Move \"{destination}\" aside and retry.");
+            return executable;
+        }
+        if (Directory.Exists(destination) || File.Exists(destination)) return await CheckExistingAsync();
         var work = Path.Combine(parent, ".node-install-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(work);
         try
@@ -326,14 +336,15 @@ public sealed class BootstrapInstaller(HttpClient http, string[]? releaseKeys = 
             var stage = Path.Combine(work, "stage");
             await Task.Run(() => Extract(zip, stage, token), token);
             var root = Path.Combine(stage, $"node-{version}-win-x64");
-            if (!File.Exists(Path.Combine(root, "node.exe")) || !File.Exists(Path.Combine(root, "npm.cmd"))) throw new IOException("Invalid portable Node.js package.");
+            var staged = await Task.Run(() => NodeRuntime.Probe(Path.Combine(root, "node.exe"), portable: true), token);
             token.ThrowIfCancellationRequested();
-            if (Directory.Exists(destination))
+            if (staged?.IsSupported != true || staged.Version != version) throw new IOException("Invalid portable Node.js package.");
+            try { Directory.Move(root, destination); }
+            catch (IOException) when (Directory.Exists(destination))
             {
-                if (File.Exists(executable)) return executable;
-                throw new IOException("Portable runtime directory already exists; move it aside and retry.");
+                // Another installer won the atomic move. Verify its result before reusing it.
+                return await CheckExistingAsync();
             }
-            Directory.Move(root, destination);
             return executable;
         }
         finally { if (Directory.Exists(work)) Directory.Delete(work, true); }

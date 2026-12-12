@@ -26,6 +26,20 @@ const art = {
 const zipFor = (entries = art) => archive(Object.entries(entries).map(([rel, body]) => [`Stronghold-Protocol/${rel}`, body]));
 const stage = (root, zip = zipFor()) => downloadAndStage({ root, release: releaseFor(zip), fetchImpl: async () => new Response(zip) });
 
+test('tagged releases distinguish the full archive from the old title-screen import example', () => {
+  const release = releaseFor();
+  const base = release.tag_name.split('-extended.')[0];
+  const unrelated = [
+    { name: `Stronghold-Protocol-${base}-assets.zip` },
+    { name: `Stronghold-Protocol-${base}-import.zip` },
+    { name: `Stronghold-Protocol-${RELEASE_TAG}-assets.zip` },
+  ];
+  const legacy = { name: `Stronghold-Protocol-${base}.zip` };
+  assert.equal(pickReleaseAsset({ ...release, assets: unrelated }), undefined);
+  assert.equal(pickReleaseAsset({ ...release, assets: [...unrelated, legacy] }), legacy);
+  assert.equal(pickReleaseAsset({ ...release, assets: [...unrelated, legacy, ...release.assets] }), release.assets[0]);
+});
+
 test('complete signed archive is preferred over lite; lite-only releases are not silently installed', async t => {
   const root = fixture(t), zip = zipFor(), full = releaseFor(zip);
   const lite = { ...full.assets[0], name: full.assets[0].name.replace('-assets.zip', '-lite.zip') };
@@ -114,14 +128,19 @@ test('silently corrupted writes roll back assets and program; forged staging pat
   }
 });
 
-test('current release repair is explicit and still honors active-match protection', async t => {
-  const root = fixture(t); let active = true, downloads = 0;
+test('repair requires the current tag, no pending manual update and active-match confirmation', async t => {
+  const root = fixture(t), newer = releaseFor();
+  let active = true, downloads = 0;
   const updater = createReleaseUpdater({ root, onReady() {}, hasActive: () => active,
-    fetchImpl: async () => new Response(JSON.stringify([releaseFor(undefined, RELEASE_TAG)])),
+    fetchImpl: async () => new Response(JSON.stringify([releaseFor(undefined, RELEASE_TAG), newer])),
     stageRelease: async () => { downloads++; throw new Error('test stops before install'); }, log: { warn() {} } });
   const status = await updater.check();
   assert.equal(status.versions.find(r => r.tag === RELEASE_TAG).installable, true);
   assert.match(updater.install({ tag: RELEASE_TAG }).error, /当前版本/);
+  assert.match(updater.install({ tag: newer.tag_name, repairAssets: true }).error, /只能修复当前版本/);
+  put(root, 'UPDATE.json', '{}');
+  assert.match(updater.install({ tag: RELEASE_TAG, repairAssets: true }).error, /待处理/);
+  fs.unlinkSync(path.join(root, 'UPDATE.json'));
   assert.equal(updater.install({ tag: RELEASE_TAG, repairAssets: true }).state, 'active-matches'); assert.equal(downloads, 0);
   active = false;
   updater.install({ tag: RELEASE_TAG, repairAssets: true });

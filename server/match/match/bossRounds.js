@@ -17,6 +17,7 @@ import { cleanLeaderOps, syncFieldLeaderOps, leaderTopRows } from '../leaderRank
 import { FieldRunner, HeadlessPacer, syntheticResult, BOSS_SILENCE_MS, CATCHUP_TICKS_PER_INTERVAL } from '../fields.js';
 import { FLOW_TICKER_PRIORITY, BOSS_CLOCK_MS, DELAYS, applyTempLayers, commitBattleLayerGains } from './common.js';
 import { recordRound } from '../history.js';
+import { captureReplayFields } from '../replay.js';
 
 /** b.pool broadcasts at most this often (ms). */
 const POOL_MIN_GAP_MS = 250;
@@ -43,9 +44,11 @@ const BOSS_LP_PER_GS = 1;
 
 export class MatchBoss {
   startFinalAssault(hidden) {
+    if (this.speedVoteEnabled) this.gameSpeed = this.baseGameSpeed;
     const alive = this.alivePlayers();
     if (!alive.length) { this.finish({ victory: false, reason: 'eliminated' }); return; }
     this.phase = hidden ? PHASE.HIDDEN_CORE : PHASE.FINAL_ASSAULT;
+    this._finalEnding = null;
     this.lastResults = new Map();
     if (!hidden) this._openTeamLp();
     this.bossRoundOpeningLp = this.teamLp;
@@ -160,12 +163,12 @@ export class MatchBoss {
   _startFinalClient(hidden) {
     const pool = this.bossPool;
     const recs = this.fields.map((x) => this._ccField({ fieldId: x.fieldId, kind: x.kind, players: x.players, opts: x.opts, boss: { poolHp: pool.hp, poolMax: pool.maxHp } }));
-    this._finalEnding = null;
     this._bossStartAt = this.sched.now();
     this.watchers.clear();
     if (!recs.some((f) => this._authorityFor(f))) {
       // nobody to simulate on a client: the server runs every boss field (FieldRunner, no streaming)
       this.fields = recs;
+      captureReplayFields(this, recs); // this path bypasses _launch
       for (const f of recs) {
         f.mode = 'server';
         // a CreditPool with nothing acknowledged credits everything; it counts this field's damage for b.pool `acked`
@@ -213,7 +216,7 @@ export class MatchBoss {
     const reported = Number(cum);
     // the team LP ran out first: the run failed at that moment (PRTS "…使目标生命值扣除至0，则无视倒计时直接失败"), so
     // damage reported afterwards — in flight, or rounded up in the final b.result — changes nothing (user playtest #6)
-    if (!pool || !Number.isFinite(reported) || this._finalEnding === 'forced') return;
+    if (!pool || !Number.isFinite(reported) || this._finalEnding === 'forced' || pool.ending === 'forced') return;
     if (!f.bossReported || reported > f.bossReported.cum) {
       const next = { cum: reported, by: by && typeof by === 'object' ? { ...by } : null };
       // a later report with no `ops` keeps the previous split; an explicit list replaces it (an empty list clears)
@@ -398,17 +401,25 @@ export class MatchBoss {
     else this._bossClockOn = false;
   }
 
+  /** The first depletion wins even within a single step. Test commands can also set either value directly. */
+  _bossOutcome() {
+    if (this.bossPool.ending) return this.bossPool.ending;
+    if (this.bossPool.hp <= 0) return 'cleared';
+    return this.teamLp != null && this.teamLp <= 0 ? 'forced' : null;
+  }
+
   /** Pool depleted → victory; team LP 0 → defeat: every boss field is ended. */
   _checkFinalEnd() {
     if (this._finalEnding || !this.bossPool || !this.fields.some((f) => f.cc)) return;
     if (this.phase !== PHASE.FINAL_ASSAULT && this.phase !== PHASE.HIDDEN_CORE) return;
-    if (this.bossPool.hp <= 0) this._endFinal('cleared');
-    else if (this.teamLp != null && this.teamLp <= 0) this._endFinal('forced');
+    const reason = this._bossOutcome();
+    if (reason) this._endFinal(reason);
   }
 
   _endFinal(reason, { waitForClient = true } = {}) {
     if (this._finalEnding) return;
     this._finalEnding = reason;
+    this.runner?.stop(); // a console override can end an all-server client-combat round
     this._broadcastPool(true);
     for (const f of this.fields) {
       if (!f.cc || f.done) continue;
@@ -498,7 +509,9 @@ export class MatchBoss {
   _teamLpLoss(amount) {
     const n = Number(amount);
     if (this.teamLp == null || !Number.isFinite(n) || !(n > 0)) return;
+    if (this.bossPool && (this.bossPool.ending || this.bossPool.hp <= 0)) return;
     this.teamLp = Math.max(0, this.teamLp - n);
+    if (this.teamLp === 0 && this.bossPool) this.bossPool.ending = 'forced';
     if (this._bossLazyPublic()) { this._bossPublic(); return; }
     this._syncTeamLp();
     this.markPublic();
@@ -560,19 +573,28 @@ export class MatchBoss {
   }
 
   _bossTick(runner) {
-    this._applyOvertime(runner.time);
+    if (!this.bossPool.ending) this._applyOvertime(runner.time);
     if (this.bossPool && this.bossPool.ops && this._finalEnding !== 'forced') {
       for (const f of this.fields) this._syncLeaderOps(f);
     }
-    if (this.teamLp <= 0 && this.bossPool.hp > 0) runner.forceAll('forced');
+    this._finalEnding = this._bossOutcome();
     // client-side combat with every boss field on the server: humans that reconnect / watch run display replicas
     // whose LocalBossPool follows b.pool
     if (this.fields.some((f) => f.cc)) { this._broadcastPool(false); this._bossPublic(); }
     else if (runner.ticks % 6 === 0) this.markPublic();
     if (runner.ticks % 30 === 0) this.flush();
+    if (this._finalEnding) runner.forceAll('forced');
   }
 
-  _finalDone(runner, hidden) { this._finishFinal(hidden, (f) => runner.resultOf(f)); }
+  _finalDone(runner, hidden) {
+    if (!this.clientCombat) return this._finishFinal(hidden, (f) => runner.resultOf(f));
+    // Match the client / hybrid path: record each adopted result, then settle once via the last _fieldDone.
+    for (const f of runner.fields) {
+      f.result = runner.resultOf(f);
+      f.resultSource = 'server';
+      this._fieldDone(f);
+    }
+  }
 
   /** Every boss field is over: stats, bounties, then the Hidden Core or RESULT. */
   _finishFinal(hidden, resultOf) {

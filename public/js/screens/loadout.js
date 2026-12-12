@@ -88,9 +88,8 @@ import { diyCount, sanitizeDiyPicks, setPick, serializeDiy, parseDiyImport, DIY_
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { copyText } from '../ui/clipboard.js';
 import { toast } from '../ui/toasts.js';
-import { useLoadoutPresets } from '../ui/loadoutPresets.js';
-import { loadPresetRosters, applyTransferredSnapshot, presetPermissions, validateTransferChoices } from '../ui/loadoutPresetsState.js';
-import { operatorScope } from '../ui/loadoutPresetsModel.js';
+import { useLoadoutPresets, usePresetRosters, readyOperatorScope } from '../ui/loadoutPresets.js';
+import { applyTransferredSnapshot, presetPermissions, validateTransferChoices } from '../ui/loadoutPresetsState.js';
 import { transferPayload, parseTransfer, transferParts, restrictTransferScope } from '../ui/loadoutTransferModel.js';
 import { VERSIONS } from '../../../shared/versions.js';
 import { pageVersion } from '../content.js';
@@ -329,10 +328,11 @@ export function DeckDetail({ m, chess, golden, entries, ops = {}, onChange, onOp
 // ---- filters -------------------------------------------------------------------------------------------------------------
 
 /** The roster's filters; `onDeck` (the list view): a button at the end that switches to the 卡片视图. */
-function Filters({ m, filters, onFilters, bonds, onDeck = null, versionRosters = null, versionError = false, onRetry = null, roster = [] }) {
+function Filters({ m, filters, onFilters, bonds, onDeck = null, rosterState, roster = [] }) {
+  const { versions, complete, rosters: versionRosters, error: versionError, retry: onRetry } = rosterState;
   const set = (patch) => onFilters({ ...filters, ...patch });
   const operatorMode = filters.operatorMode || 'all';
-  const selectedVersions = filters.operatorVersions || [];
+  const selectedVersions = (filters.operatorVersions || []).filter(id => versions.some(v => v.id === id));
   return html`<div class="lo-filters">
     <div class="lo-frow">
       <div class="lo-chips" role="group" aria-label=${t('阶级')}>
@@ -360,16 +360,18 @@ function Filters({ m, filters, onFilters, bonds, onDeck = null, versionRosters =
       <label class="lo-select"><span class="lo-select__k">${t('干员范围')}</span>
         <select aria-label=${t('按版本干员范围筛选')} data-testid="loadout-operator-mode" value=${operatorMode}
           onChange=${e => set({ operatorMode: e.currentTarget.value, operatorVersions: selectedVersions.length ? selectedVersions : [pageVersion()] })}>
-          <option value="all">${t('当前版本全部干员')}</option><option value="roster">${t('所选版本的全部干员')}</option><option value="exclusive">${t('所选版本的独有干员')}</option>
+          <option value="all">${t('当前版本全部干员')}</option><option value="roster">${t('所选版本的全部干员')}</option><option value="exclusive" disabled=${!complete}>${t('所选版本的独有干员')}</option>
         </select>
       </label>
-      ${operatorMode !== 'all' ? html`<div class="lo-version-filter__choices" role="group" aria-label=${t('筛选版本')}>${VERSIONS.map(v => {
-        const ids = versionRosters ? new Set(operatorScope(operatorMode, [v.id], versionRosters).charIds) : null;
+      ${!complete ? html`<p class="lo-version-filter__hint">${t('本服未开放全部版本，无法判断哪些干员为版本独有。')}</p>` : null}
+      ${operatorMode !== 'all' ? html`<div class="lo-version-filter__choices" role="group" aria-label=${t('筛选版本')}>${versions.map(v => {
+        const scope = readyOperatorScope(operatorMode, [v.id], versionRosters);
+        const ids = scope ? new Set(scope.charIds) : null;
         const count = ids ? roster.filter(c => ids.has(c.charId)).length : null;
         return html`<label><input type="checkbox" data-filter-version=${v.id} checked=${selectedVersions.includes(v.id)}
           onChange=${() => set({ operatorVersions: selectedVersions.includes(v.id) ? selectedVersions.filter(id => id !== v.id) : [...selectedVersions, v.id] })} />
           <span>${t(v.label)}${count === null ? '' : html` · ${t('{n} 名干员', { n: count })}`}</span></label>`;
-      })}</div><p class="lo-version-filter__hint">${t('仅筛选当前页面已有干员，不切换玩法版本；独有指其他三个版本都没有。')}</p>
+      })}</div><p class="lo-version-filter__hint">${t('仅筛选当前页面已有干员，不切换玩法版本。独有指其他版本都没有。')}</p>
         ${!versionRosters ? html`<p role="status" class="lo-version-filter__hint">${versionError ? t('版本名单加载失败，请重试。') : t('正在读取版本干员名单…')}
           ${versionError ? html`<button type="button" class="lp-textbtn" onClick=${onRetry}>${t('重试')}</button>` : null}</p>` : null}
         ${!selectedVersions.length ? html`<p class="lo-version-filter__hint">${t('请至少选择一个干员名单版本。')}</p>` : null}` : null}
@@ -841,18 +843,14 @@ function LoadoutScreen({ st }) {
       .sort((a, b) => (b.isCore ? 1 : 0) - (a.isCore ? 1 : 0) || (a.identifier ?? 99) - (b.identifier ?? 99) || (a.bondOrder ?? 0) - (b.bondOrder ?? 0)
         || String(a.name).localeCompare(String(b.name), 'zh'));
   }, [ready, roster]);
-  const [versionRosters, setVersionRosters] = useState(null);
-  const [versionError, setVersionError] = useState(false);
+  const [io, setIo] = useState(null); // 导出 / 导入 dialog: { mode, text } | null
   const operatorMode = st.filters.operatorMode || 'all';
   const operatorVersions = st.filters.operatorVersions || [];
-  useEffect(() => {
-    if (operatorMode === 'all' || versionRosters || versionError) return;
-    let live = true;
-    loadPresetRosters().then(value => { if (live) setVersionRosters(value); }, () => { if (live) setVersionError(true); });
-    return () => { live = false; };
-  }, [operatorMode, versionRosters, versionError]);
-  const allowedChars = useMemo(() => operatorMode === 'all' ? null : new Set(versionRosters && operatorVersions.length
-    ? operatorScope(operatorMode, operatorVersions, versionRosters).charIds : []), [operatorMode, operatorVersions, versionRosters]);
+  const rosterState = usePresetRosters(operatorMode !== 'all' || (io?.scopeMode ?? 'all') !== 'all');
+  const { versions: offered, complete, rosters: versionRosters, error: versionError } = rosterState;
+  const allowedChars = useMemo(() => operatorMode === 'all' ? null : new Set(
+    readyOperatorScope(operatorMode, operatorVersions.filter(id => versionRosters?.[id]), versionRosters)?.charIds
+  ), [operatorMode, operatorVersions, versionRosters]);
   const list = filterRoster(roster, st.filters, st.entries, getChess, getBond, st.ops, potentialEditable, allowedChars);
   const selId = st.sel && (allowedChars ? list : roster).some((c) => c.chessId === st.sel) ? st.sel : list[0]?.chessId || (allowedChars ? null : roster[0]?.chessId) || null;
   const { base, golden } = selId ? recordsOf(selId, getChess) : { base: null, golden: null };
@@ -868,15 +866,8 @@ function LoadoutScreen({ st }) {
   // the detail's 普通 / 精锐 skill toggle: one preview for its skills, its 特质 and the rows' skill details (display only)
   // (the card view opens it on 精锐, as the official panel does [ASSUMED]; the list on 普通 as before)
   const [previewLevel, setPreviewLevel] = useState(() => (loadoutViewPref() === 'deck' ? 'elite' : 'normal'));
-  const [io, setIo] = useState(null);                      // 导出 / 导入 dialog: { mode, text } | null
   const ioRef = useRef(io);
   ioRef.current = io;
-  useEffect(() => {
-    if (!io || !io.scopeMode || io.scopeMode === 'all' || versionRosters || versionError) return;
-    let live = true;
-    loadPresetRosters().then(value => { if (live) setVersionRosters(value); }, () => { if (live) setVersionError(true); });
-    return () => { live = false; };
-  }, [io?.scopeMode, versionRosters, versionError]);
   // 卡片视图: the view, 快速配置, the detail drawer, the 筛选 / 更多 popovers, ⓘ, the tier at the deck's left edge
   const [view, setViewState] = useState(loadoutViewPref);
   const viewPolicy = useStore(s => s.config.defaults['loadout.view'] + ':' + s.config.userControls['loadout.view'], Object.is, clientPreferencePolicy);
@@ -1032,7 +1023,7 @@ function LoadoutScreen({ st }) {
   const upstreamExport = io?.format === 'upstream';
   let transferScope = null;
   if ((selectiveExport || selectiveImport) && io.scopeMode && io.scopeMode !== 'all' && versionRosters && io.scopeVersions?.length) {
-    transferScope = operatorScope(io.scopeMode, io.scopeVersions, versionRosters);
+    transferScope = readyOperatorScope(io.scopeMode, io.scopeVersions, versionRosters);
   }
   const scopeReady = !io?.scopeMode || io.scopeMode === 'all' || !!transferScope;
   const ioText = selectiveExport ? scopeReady ? JSON.stringify(transferPayload({ ...io.snapshot, random: { ...io.snapshot.random, locked: io.snapshot.locks } }, exportParts, transferScope,
@@ -1137,15 +1128,16 @@ function LoadoutScreen({ st }) {
     <label class="lo-export__format"><select aria-label=${t('调配文件干员范围')} data-testid="loadout-transfer-mode" value=${io.scopeMode || 'all'} disabled=${upstreamExport}
       onChange=${e => setIo({ ...io, scopeMode: e.currentTarget.value, error: null })}>
       <option value="all">${t(selectiveImport ? '文件记录的全部干员' : '全部已保存配置')}</option>
-      <option value="roster">${t('所选版本的全部干员')}</option><option value="exclusive">${t('所选版本的独有干员')}</option>
+      <option value="roster">${t('所选版本的全部干员')}</option><option value="exclusive" disabled=${!complete}>${t('所选版本的独有干员')}</option>
     </select></label>
-    ${io.scopeMode && io.scopeMode !== 'all' ? html`<div class="lo-version-filter__choices">${VERSIONS.map(v => {
-      const count = versionRosters ? operatorScope(io.scopeMode, [v.id], versionRosters).charIds.length : null;
+    ${!complete ? html`<p class="lo-io__hint">${t('本服未开放全部版本，无法判断哪些干员为版本独有。')}</p>` : null}
+    ${io.scopeMode && io.scopeMode !== 'all' ? html`<div class="lo-version-filter__choices">${offered.map(v => {
+      const count = readyOperatorScope(io.scopeMode, [v.id], versionRosters)?.charIds.length ?? null;
       return html`<label><input type="checkbox" data-transfer-version=${v.id} checked=${io.scopeVersions?.includes(v.id)} onChange=${() => setIo({ ...io, error: null,
         scopeVersions: io.scopeVersions.includes(v.id) ? io.scopeVersions.filter(id => id !== v.id) : [...io.scopeVersions, v.id] })} />
         <span>${t(v.label)}${count === null ? '' : html` · ${t('{n} 名干员', { n: count })}`}</span></label>`;
     })}</div>${!versionRosters ? html`<p role="status" class="lo-io__hint">${versionError ? t('版本名单加载失败，请重试。') : t('正在读取版本干员名单…')}
-      ${versionError ? html`<button type="button" class="lp-textbtn" onClick=${() => setVersionError(false)}>${t('重试')}</button>` : null}</p>` : null}
+      ${versionError ? html`<button type="button" class="lp-textbtn" onClick=${rosterState.retry}>${t('重试')}</button>` : null}</p>` : null}
       ${!io.scopeVersions?.length ? html`<p class="lo-io__hint">${t('请至少选择一个干员名单版本。')}</p>` : null}
       ${transferScope && !transferScope.charIds.length ? html`<p class="lo-io__hint">${t('所选版本没有符合范围的干员，请更换版本或保存范围。')}</p>` : null}` : null}
     <p class="lo-io__hint">${upstreamExport ? t('上游兼容格式不支持干员范围；请选择本库格式以保留范围保护。')
@@ -1347,7 +1339,7 @@ function LoadoutScreen({ st }) {
               <${Icon} name="search" /><span class="lo-tbtn__l">${t('筛选')}</span>${nFilters ? html`<b class="lo-tbtn__n num">${nFilters}</b>` : null}</button>
             ${menu === 'filter' ? html`<div class="lo-pop lo-pop--filter">
               <${Filters} m=${m} filters=${st.filters} bonds=${bonds} onFilters=${(filters) => loadoutStore.set({ filters })}
-                versionRosters=${versionRosters} versionError=${versionError} onRetry=${() => setVersionError(false)} roster=${roster} />
+                rosterState=${rosterState} roster=${roster} />
               <div class="lo-pop__row">
                 <span class="lo-pop__k">${t('显示方式')}</span>
                 <${ClientPreference} name="loadout.view"><div class="lo-seg" role="tablist">
@@ -1425,7 +1417,7 @@ function LoadoutScreen({ st }) {
       : html`<main class=${cx('lo-body', narrowDetail && 'is-detail')}>
       <section class="lo-roster">
         <${Filters} m=${m} filters=${st.filters} bonds=${bonds} onFilters=${(filters) => loadoutStore.set({ filters })} onDeck=${() => setView('deck')}
-          versionRosters=${versionRosters} versionError=${versionError} onRetry=${() => setVersionError(false)} roster=${roster} />
+          rosterState=${rosterState} roster=${roster} />
         <div class="lo-list" ref=${gridRef}>
           <${RosterHead} />
           <div class="lo-list__rows" role="list" aria-label=${t('干员列表')}>

@@ -53,6 +53,7 @@ import { formatBondEffect } from './richText.js';
 import { bondEffectRecord } from './bondEffect.js';
 import { bondIconUrl, uiUrl } from './assetUrls.js';
 import { data } from '../data.js';
+import { WishStar, wishStar } from './wishlist.js';
 import { t, tParts, tName } from '../../../shared/i18n.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
@@ -263,7 +264,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
 
 /**
  * Bond detail popup.
- * @param {{ bondId: string, entry?: any, priv?: any, banned?: string[], onClose: Function,
+ * @param {{ bondId: string, entry?: any, priv?: any, stock?: any, wishlist?: any, banned?: string[], onClose: Function,
  *   onMember?: (chessId:string, items?:string[]|null, standInFor?:string|null, diy?:any)=>void,
  *   place?: 'left'|'beside'|'besideR'|'right'|null, over?: boolean, beside?: 'left'|'right'|null, owner?: string|null,
  *   ownerId?: string|null, off?: boolean, morphMode?: string, modal?: boolean, dimUnowned?: boolean }} props
@@ -281,7 +282,7 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
  *   An add-on stays on `off`.
  *   `entry.harmony` (the server's bond views: the +1 调和 added to `count`): 在场 n（含调和 +1） and the 调和 row
  */
-export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onClose, onMember, place = null, over = false, beside = null, owner = null, ownerId, off = false, coreAbsent = false, modal = false, dimUnowned = true, forecast = null, morphMode = 'official', onPrevious = null, onNext = null }) {
+export function BondPopup({ bondId, entry, priv, stock = null, wishlist = null, banned = [], onClose, onMember, place = null, over = false, beside = null, owner = null, ownerId, off = false, coreAbsent = false, modal = false, dimUnowned = true, forecast = null, morphMode = 'official', onPrevious = null, onNext = null }) {
   const { record: b, count, layers, tempLayers, total, thresholds: th, tier: reachedTier, stage: reachedStage, phased, countCap } = bondDisplay(bondId, entry);
   if (!b) return null;
   // A greyed regulation core must not use `off`: that sentence is the opposite of "its operators cannot appear".
@@ -366,7 +367,7 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
           const items = mb.granted && Array.isArray(mb.items) ? mb.items : null;
           const remaining = !mb.banned && Object.hasOwn(stock?.counts || {}, mb.id) ? stock.counts[mb.id] : undefined;
           const hasStock = remaining === null || Number.isInteger(remaining) && remaining >= 0;
-          return html`<${onMember ? 'button' : 'div'} key=${mb.id} type=${onMember ? 'button' : undefined} class=${cx('bpop__member', mb.onBoard && 'is-on', mb.owned && !mb.onBoard && 'is-owned', mb.banned && 'is-banned', mb.granted && 'is-granted', si && 'is-standin')}
+          const member = html`<${onMember ? 'button' : 'div'} key=${mb.id} type=${onMember ? 'button' : undefined} class=${cx('bpop__member', mb.onBoard && 'is-on', mb.owned && !mb.onBoard && 'is-owned', mb.banned && 'is-banned', mb.granted && 'is-granted', si && 'is-standin')}
               onClick=${onMember ? () => (si ? onMember(mb.id, items, si.standInFor) : mb.pick ? onMember(mb.id, items, null, mb.pick) : onMember(mb.id, items)) : undefined}
               data-granted=${mb.granted ? '1' : null} data-standin=${si ? si.charId : null} data-diy=${mb.diy ? mb.rec?.charId || '1' : null}
               title=${`${name}${si ? t('（{note}）', { note: standInForText(mb.name) }) : ''}${mb.granted ? t('（变形同构体：视为本盟约成员）') : ''}${mb.banned ? t('（本局禁用）') : mb.onBoard ? t('（在场）') : mb.owned ? t('（整备区）') : ''}`}>
@@ -378,6 +379,10 @@ export function BondPopup({ bondId, entry, priv, stock = null, banned = [], onCl
             ${mb.granted ? html`<span class="bpop__iso" aria-hidden="true">${t('同构')}</span>` : null}
             ${mb.diy ? html`<span class="bpop__iso bpop__diy" data-diy="1" aria-hidden="true">${t('自选')}</span>` : null}
           <//>`;
+          if (!hasStock || !wishlist?.visible) return member;
+          return html`<div key=${mb.id} class="bpop__wish-member">${member}
+            <${WishStar} star=${wishStar('chess/' + mb.id, name, wishlist.list)} toggle=${wishlist.toggle} />
+          </div>`;
         })}
       </div>
     </section>

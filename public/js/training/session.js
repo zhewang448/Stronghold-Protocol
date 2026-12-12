@@ -8,7 +8,7 @@ export class TrainingSimulation {
   }
   reset() {
     this.report?.stop();
-    this.battle = this.sim.spec.createBattleFromSpec(this.compiled.spec, this.sim.ds, { quiet: true, recordEvents: true });
+    this.battle = this.sim.spec.createBattleFromSpec(this.compiled.spec, this.sim.ds, { quiet: true, recordEvents: true, resourceNumbers: true });
     this.report = createTrainingReport(this.battle, this.compiled); this.ticks = 0;
     this.battle.start(); this.report.sample();
   }

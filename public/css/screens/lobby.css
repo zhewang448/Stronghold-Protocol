@@ -1909,6 +1909,18 @@ button.ally-card:disabled { filter: grayscale(.7) brightness(.7); cursor: var(--
 .rs-foot--options { z-index: 5; }
 .rs-opts { width: min(max(5.2rem, 32px, calc(320px * var(--sp-ui, 1))), calc(100vw - 24px)); max-height: min(75svh, calc(100svh - 1rem)); overflow-y: auto; overscroll-behavior: contain; }
 .rs-convenience { display: flex; flex-direction: column; gap: .12rem; min-width: 0; margin: 0; padding: .12rem 0 0; border: 0; border-top: 1px solid var(--line); }
+.rs-pools__list { display: grid; gap: .08rem; margin-top: .08rem; color: var(--text-lo); font-size: max(12px, calc(.15 * var(--t))); }
+.rs-pools__list small { font-size: inherit; }
+.rs-pools__row { display: grid; grid-template-columns: .34rem repeat(2, minmax(0, 1fr)); gap: .06rem; }
+.rs-pools__row > b { grid-row: 1 / span 3; align-self: stretch; display: grid; place-items: center; color: var(--pool-color); border-left: 2px solid currentColor; }
+.rs-pools__row button {
+  display: flex; align-items: center; gap: .08rem; min-height: max(28px, .4rem); padding: .04rem .1rem;
+  background: #12191e; border: 1px solid var(--line-2); color: var(--text-hi); font: inherit; cursor: pointer;
+}
+.rs-pools__row button b { color: var(--pool-color); }
+.rs-pools__row button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rs-pools__row button:disabled { cursor: default; }
+.rs-pools__row button:hover:not(:disabled), .rs-pools__row button[aria-pressed="true"] { background: #183833; border-color: var(--mint-400); }
 .rs-convenience legend { padding: 0 .06rem 0 0; color: var(--text-hi); font-size: max(calc(.18 * var(--t)), 12px); font-weight: 700; }
 .rs-convenience > small { color: var(--text-lo); font-size: max(calc(.13 * var(--t)), 11px); }
 .rs-opts h4 { display: flex; align-items: baseline; justify-content: space-between; margin: 0; font-size:max(calc(.2 * var(--t)), 13px); }

@@ -13,7 +13,9 @@
 | 磁盘 | 素材约 720 MB（`public/assets`，含中文约 65 MB、日文约 85 MB、英文约 71 MB、韩文约 80 MB、本土语言约 18 MB 的干员语音）+ 依赖约 125 MB（`node_modules`；整合包只带运行依赖，约 65 MB）；可选的本地提取约 40 MB（`.venv-extract`）+ 约 330 MB（贴图、各战场官方场景和官方战斗特效，见第 6 节）。完整包解压后约 1.16 GB。 |
 | 玩家设备 | 支持 WebGL 的现代浏览器（Chrome / Edge / Firefox / Safari 最新版），电脑或手机平板（横屏）。老旧设备可在设置里调低画质或访问 `/?board=2d`。 |
 
-房间和对局只存在内存里，没有数据库和对局存档。重启服务器会结束正在进行的对局（包括断线后本可在 24 小时内回来继续的独立模拟）。自己安装或制作的插件、`plugins/config.json` 和工作台钥匙保存在磁盘上，请按需备份 `plugins/`。
+正常开服默认在 `logs/recovery/` 保存最近一次休整期开始时的对局，作战中重启需要重打本回合。恢复要求发行版本、服务端规则和本局玩法内容一致。首个休整期之前、测试房和沙箱脚本插件房没有自动存档。恢复文件包含重连令牌，请勿公开分享。备份时同时保留 `plugins/` 下的插件、配置和工作台钥匙。
+
+若恢复失败，主机控制台的恢复设置会列出文件和原因。原档继续占用对应房间号，避免新局覆盖。修复版本或插件问题后重启重试。确定放弃时可单独删除该文件。关闭恢复会删除全部恢复快照。
 
 **房主帮 AI 试算布阵（可选）：**环境变量 `SP_BOT_REHEARSAL` 不设或设为 `server` 时，AI 布阵试算仍在服务器上（默认）。设为 `host` 后，当前房主的浏览器在整备阶段用同源的模块 Worker（`/js/battle/rehearsalWorker.js`，不绘图、不用 `eval`）比较 AI 队友的几种布阵，只把选中的序号发回；服务器直接采用，不再重算。房主掉线、换人、报错、答案不合法或超时（默认 3 秒）时，服务器用同一批候选自己算。整备先结束则取消试算、保留默认布阵，不延长回合。正式战斗和真人「AI 托管」不受影响。开了玩法插件的房间不走这条路：对局在内容组合自己的进程里，仍由服务器试算，避免浏览器用错数据包或绕过脚本额度。没有可用房主时也不会减少服务器负担。浏览器会多算一些，耗时取决于房主设备和局面。这个接口（任务、答案序号、超时、回退到服务器）以后可以换成本机或外部计算，当前版本不会对外发起网络请求。
 
@@ -26,8 +28,8 @@
 
 安装目录建议使用固定、简短的路径，例如 `C:\Stronghold-Protocol`，并避开 OneDrive 同步目录。以下方式任选一种。
 
-1. **Windows 启动器（推荐）**。从[本库发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)下载并解压 `StrongholdProtocolLauncher-*-win-x64.zip`，双击 EXE，在「新建实例」选择空目录并点击「下载并安装」。启动器会下载和验证所需分包，缺少 Node.js 时也会准备便携版本。选择开服方式后点击「启动服务器」。关闭启动器窗口会保留后台服务。 [Windows 启动器说明](../launcher/README.md)
-2. **手动组装分包**。安装 Node.js 22 或更高版本，从[同一发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)下载同版 `*-lite.zip`、`*-common-art.zip`、`*-local-art.zip` 和 `*-fx-art.zip`。将四个 ZIP 中的 `Stronghold-Protocol` 文件夹合并到同一安装目录。需要动态立绘时，再合并同版 `*-dynamic-art.zip`。双击实例内的 `scripts\start-windows.bat` 开服。
+1. **Windows 启动器（推荐）**。下载并解压 [StrongholdProtocolLauncher-v1.4.3-win-x64.zip](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.5/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，双击 EXE，在「新建实例」选择空目录并点击「下载并安装」。启动器会下载和验证所需分包，缺少 Node.js 时也会准备便携版本。选择开服方式后点击「启动服务器」。关闭启动器窗口会保留后台服务。 [Windows 启动器说明](../launcher/README.md)
+2. **手动组装分包**。安装 Node.js 22 或更高版本，从[游戏正式发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)下载同版 `*-lite.zip`、`*-common-art.zip`、`*-local-art.zip` 和 `*-fx-art.zip`。将四个 ZIP 中的 `Stronghold-Protocol` 文件夹合并到同一安装目录。需要动态立绘时，再合并同版 `*-dynamic-art.zip`。双击实例内的 `scripts\start-windows.bat` 开服。
 3. **从源码运行**。安装 Node.js 22 或更高版本和 Git，再执行下面的命令。启动脚本会检查依赖和素材，缺失时会准备所需文件。下载中断后可再次运行以续传。
 
    ```powershell
@@ -135,11 +137,17 @@ nssm start StrongholdProtocol
 
 发布提供素材索引与分包时，更新器还会比较 lite 和缺失素材的预计下载量，复用哈希相同的本地素材。普通素材有签名索引中可用的公开源时先逐文件校验并获取，否则下载普通素材分包；本地提取素材和官方特效分别有独立分包。全部目标文件校验通过才安装；公开源、分包或签名验证失败时按情况使用完整包或报告错误。旧 Release 没有这些新附件，继续使用原有更新方式。首次使用本能力前，旧安装仍需先升级到包含新更新器的版本。
 
-Windows 启动器 1.3.0 新建实例时同样比较完整包与 lite 加素材分包的下载量，核验发布签名和各文件；已存在的实例仍由其游戏控制台执行增量更新。1.2.0 需要先更新启动器才能获得新行为。
+从 1.3.0 起，Windows 启动器新建实例时会比较完整包和 Lite 加素材分包的下载量，核验发布签名和各文件。现有实例通过游戏控制台升级。启动器与游戏分别编号，游戏更新不一定附带新启动器。
 
-`v0.4.2-extended.2` 的增量包直接支持 `v0.4.2-extended.1`。从 `v0.4.1-extended.1` 升级时，控制台可先应用 `v0.4.2-extended.1`，再应用本版。第三期下半的 28 条莫菲丝中日语音及 9 条战斗音效随签名素材分包提供。单独使用 Lite 或源码时，可合并同版分包，或使用官方 Windows 客户端按[提取记录](history/0.4.0.md)补齐。
+升级到 `v0.4.2-extended.5` 前请结束对局，备份现有安装和存档。控制台只提供已公开的正式版本。以目标版本签名增量索引中的 `fromTags` 判断当前安装能否直接升级，不能仅凭版本号相邻推定可用。服务重启后请所有玩家刷新页面，载入与主机匹配的回放和联机功能。旧版休整期快照可能因战斗规则变化而失效。
 
-维护者先按现有流程制作同一标签的完整包、lite 包和增量包，然后在同一附件目录生成素材分包并一起签名：
+从源码启动时，第三期下半的莫菲丝中日语音及战斗音效可用同版素材分包补齐，或用官方 Windows 客户端按[提取记录](history/0.4.0.md)准备。
+
+**旧版跨赛季升级**　从五季版（例如 `v0.4.1-extended.1`）首次升到六季版时，旧安装器可能把第三期下半判成未知版本并回滚。先备份，记录原来的 `SP_VERSIONS`。在启动服务的同一环境临时设置 `SP_VERSIONS=act2autochess,act2autochess@V2_1,act1autochess,act1autochess@V1_1,act3autochess@V3_1`，重启旧服务后再更新。原本只启用部分旧季的主机可保留原列表。服务守护器也须沿用同一设置。确认已安装后，恢复原环境设置并再次重启。新版安装器会在独立进程中按目标程序的版本表和算法核对构建指纹。
+
+**同版修复**　“修复素材并重启”只写入校验过的素材、字体及其索引。即使下载包含程序的 Lite 或完整包，也保留本地程序、依赖、安装清单、版本记录和启动器。解压过手动更新包时先完成该更新。要重新安装程序，请先备份，按首次安装步骤在单独目录安装。
+
+维护者先按[打包说明](#7-打包发布维护者)制作同一标签的完整包、Lite 包和增量包。完整包可只供拆分与验证使用。在独立附件目录中放好要分发的 Lite 包、增量包与增量索引，再生成素材分包，统一签名并复核。
 
 ```powershell
 node tools/split-release.mjs <完整包.zip> <Release标签> <附件目录> .cache/assets-ledger.json
@@ -147,7 +155,13 @@ node tools/release-sign.mjs sign <Release标签> <附件目录>
 node tools/release-sign.mjs verify <Release标签> <附件目录>
 ```
 
-最后一个参数是可选的素材下载记录；不提供时更新器使用签名分包，不从公开源逐文件下载。生成的 `*-art-index.json`、`*-common-art.zip`、`*-local-art.zip`、`*-fx-art.zip` 与打包增量时生成的 `*-update-index.json` 均须与目标 Release 的校验文件和签名一起发布。空分组不生成附件。若该版本必须在后续更新前运行一次迁移，打增量包时设置 `SP_UPDATE_REQUIRES_STARTUP=1`；旧包缺少此标记，仍按原有跨版本升级兼容性处理。
+最后一个参数是可选的素材下载记录；不提供时更新器使用签名分包，不从公开源逐文件下载。生成的 `*-art-index.json`、`*-common-art.zip`、`*-local-art.zip`、`*-fx-art.zip`、可选的 `*-dynamic-art.zip` 与打包增量时生成的 `*-update-index.json` 均须与目标 Release 的校验文件和签名一起发布。空分组不生成附件。
+
+需要启动一次才能完成迁移的版本，打包时设置 `SP_UPDATE_REQUIRES_STARTUP=1`。后续各版本设置 `SP_UPDATE_REQUIRED_TAG` 为最近一次必须启动的较早发行标签。同一标签的完整包、Lite、增量包使用相同设置，将生成的 `*-migration.json` 随包签名和发布。即使旧版列表不全，目标索引仍可阻止跳过这个节点。历史发行缺少迁移索引时，更新器会检查列表内已签名的中间增量索引。若迁移要求只写在旧增量 ZIP 内，需要先下载并校验该 ZIP。超过探测上限时，请按提示分步升级。先安装并启动提示的版本，再继续升级。下载动态立绘的选项不改变迁移要求。
+
+#### 从源码安装的实例
+
+确认没有需要保留的本地更改后再更新。下面的示例会还原 setup 生成的素材清单。
 
 ```powershell
 cd C:\Stronghold-Protocol
@@ -177,7 +191,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-service-windows.ps1 -Re
 启动时（双击启动、`npm start`、开机自启的计划任务、NSSM / systemd 都一样）服务器先完成更新：按 `MANIFEST.json` 核对全部程序文件（代码、数据、运行依赖、前端库和说明文档；素材归 setup 管，不在其中），删除 `UPDATE.json` 列出的、新版本不再使用的旧文件（只删内容与旧版本发布时完全一样的文件：自己改过的文件、自己装的内容包、`logs`、`.cache` 都不会动），再把 `UPDATE.json` 改名为 `.update-applied.json`，然后照常启动，日志里有一行「已更新到 v<版本>」。
 
 - **文件夹不是更新包对应的版本**（例如 0.1.x、只解压了一部分、程序文件被改过）：服务器**不启动**，提示「这个更新包只能覆盖在 v0.2.0 … 的整合包安装上（检测到 N 个文件与 v<版本> 不一致或缺失）」并举出几个文件（开机自启的，`-Status` 显示的日志里能看到）。新旧文件混在一起运行，容易出现看起来像游戏 bug 的错误，所以宁可不启动。下载完整包重新安装，或把更新包重新完整解压一遍再启动（`UPDATE.json` 还在，会重新检查；在此之前什么都不删）。
-- 只有说明文档、`scripts\`、`tools\` 里的文件不一致：照常启动，日志里列出是哪些文件。`UPDATE.json` 损坏：跳过并提示，按现有文件启动。
+- 只有说明文档、许可或非运行必需的辅助工具不一致时，服务器照常启动并列出差异。服务依赖的工具模块和更新、恢复脚本缺失或校验不通过时会阻止启动，保留 `UPDATE.json` 供补齐后重试。`UPDATE.json` 本身损坏时仍按原有规则提示并跳过。
 - **精简包装的也能用**：程序部分与完整包完全相同；更新包带着完整包里改动过的素材，其余素材仍由 setup 补齐。如果更新包带来了新的本地客户端素材清单（`data/local-assets.json`）而这台电脑没有对应的素材，启动时会提示：从同一版本的完整包复制 `public/assets/local/`（第 6 节），或运行 `node tools/setup.mjs --local` 提取，不需要时删掉 `data/local-assets.json` 即可。
 - 更新包不联网、不会自动更新，和完整包一样从 Releases 手动下载。`npm run doctor` 的「文件校验 MANIFEST.json」一行随时显示全部程序文件是否与这个版本一致（源码目录没有这个文件，不做校验）。
 
@@ -291,7 +305,7 @@ https / wss 说明：页面通过 https 打开时客户端自动连接 `wss://�
 项目提供[资源完整性检查接口](ASSETS.md#client-resource-completeness-api)，方便希望节省服务器流量、让玩家自备素材包的站点定制资源检查流程。
 
 - 只有 **HTTPS** 或 **localhost** 能导入。浏览器只在安全上下文里提供 Service Worker 和可用的 Cache Storage。`http://局域网IP:3000` 可以正常玩游戏，也可以用「下载完整素材」，但不能导入；按钮下面和导入窗口里都会说明原因，而不是报错。
-- 玩家导入的是自己已经有的文件：维护者另外提供的素材包 `Stronghold-Protocol-v<版本>-assets.zip`（见第 7 节，不在 GitHub Releases 里），setup 得到的 `public/assets`，或完整发布包 zip。校验通过的文件存在这台浏览器里，并且按地址分开：换了域名或端口就要重新导入。整套素材包约 3.1 万个文件，桌面版 Chrome 导入约 1–2 分钟；zip 分段读取，不会整个读进内存。
+- 玩家导入的是自己已经有的文件：维护者另外提供的素材包 `Stronghold-Protocol-v<版本>-import.zip`（见第 7 节，不在 GitHub Releases 里），setup 得到的 `public/assets`，或完整发布包 zip。校验通过的文件存在这台浏览器里，并且按地址分开：换了域名或端口就要重新导入。整套素材包约 3.1 万个文件，桌面版 Chrome 导入约 1–2 分钟；zip 分段读取，不会整个读进内存。
 - 和服务器清单里 SHA-256 一致的文件不再向这台服务器请求。整套美术大约 1 GB（下载的约 720 MB，加本地提取的场景和官方战斗特效）；玩家第一局真正用到的通常约 20–50 MB。导入能省下的，是这些本来会从你的机器发出去的字节。哈希对不上的旧版本文件会被拒绝，仍走下载。
 - 导入不经过服务器，服务器日志里看不到这些文件。Service Worker 只回答带内容哈希的 `/assets/`、`/fonts/`、`/media/`。页面、脚本、`/data/`、`/sim/` 和 `/ws` 仍每次走网络。
 
@@ -411,26 +425,28 @@ volumes:
 
 ## 7. 打包发布（维护者）
 
-Releases 的 zip（完整包、精简包，0.2.1 起还有更新包）由 `tools/package.mjs` 生成，在**源码仓库**里运行（整合包里没有这个工具）：
+在源码仓库中用 `tools/package.mjs` 构建。先核对 `package.json` 中的基础游戏版本和 `server/release-version.js` 中的扩展标签。源码目录与输出目录必须互不包含。工具用 Git 索引选择玩家文件，`--allow-dirty` 只放宽已跟踪文件的检查，无法自动纳入新增的未跟踪模块。
+
+完整包用于生成独立素材分包和比对更新。扩展版完整包、Lite、增量包与更新索引均直接按完整发行标签命名，无需手动改名。将要发布的附件集中到独立目录，按[分包流程](#本库控制台的增量链与素材分包)生成素材分包，签名后在同一目录复核。检查会拒绝空清单、重复名称、缺件、未签名的目标附件和内容不符的文件。标题页导入示例单独存放。
 
 ```bash
 npm run package -- --dry-run --list   # 只检查：列出每个文件和大小，不写任何文件（精简包加 --lite）
-npm run package -- --out <目录>        # 完整包 Stronghold-Protocol-v<版本>.zip
-npm run package:lite -- --out <目录>   # 精简包 Stronghold-Protocol-v<版本>-lite.zip
-npm run package -- --update --from <旧版本的完整包>[,<…>] --out <目录>   # 更新包 Stronghold-Protocol-v<版本>-update.zip
-node tools/package.mjs --assets --out <目录>   # 素材包 Stronghold-Protocol-v<版本>-assets.zip（给「导入素材包」用，不放进 Releases）
+npm run package -- --out <目录>        # 完整包 Stronghold-Protocol-<发行标签>-assets.zip
+npm run package:lite -- --out <目录>   # 精简包 Stronghold-Protocol-<发行标签>-lite.zip
+npm run package -- --update --from <旧版本的完整包>[,<…>] --out <目录>   # 更新包 Stronghold-Protocol-<发行标签>-update.zip
+node tools/package.mjs --assets --out <目录>   # 素材包 Stronghold-Protocol-v<版本>-import.zip（给「导入素材包」用，不放进 Releases）
 node tools/package.mjs --theme-packs --out <目录>   # 主题包 Stronghold-Protocol-v<版本>-theme-ac_s_closur.zip（给「界面主题 → 导入主题包」用，不放进 Releases）
 ```
 
 完整包在打包机已经提取战场场景时带上 `public/assets/local/scene/`（`--dry-run` 摘要里的 `battlefield scenes` 一行）。还没有提取时完整包仍能打，棋盘用金属地块。要带上 11 个官方场景，先运行 `python3 tools/local-extract/fetch_scenes.py`，再用提取环境的 Python 运行 `tools/local-extract/extract.py --only scene`（或 `node tools/setup.mjs --scenes`），然后再 `npm run package`。精简包不带场景。`.cache/official-scenes/` 在拒绝名单里，不会打进任何包。`tools/local-extract/scenes.py` 和 `fetch_scenes.py` 必须先提交：打包读的是 `git ls-files`，未提交的脚本不会进玩家包。
 
-- **打进去的**：`git ls-files` 里的 `server/`、`shared/`、`data/`、`public/`（不含 `public/dev/`）、`packs/`（随仓库提交的内容包；只在本机安装、没提交的不打进去）、`plugins/`（只允许 `README.md`、`AGENTS.md` 与 `_template/`，即使误跟踪服主插件也不打进去；服务器自己放进去的插件不会提交，也不打进去，见 [PLUGINS.md](PLUGINS.md)）、启动脚本、玩家会运行的工具（setup、vendor、fetch-assets 与 `tools/assets/`、doctor，以及 setup 调用的 `tools/local-extract/` 和 `crop-board-atlas.mjs`）、`tools/plugin.mjs`、`schemas/`、插件作者文档（`docs/PLUGINS.md`、`docs/PLUGIN-GUIDE.md`、`docs/PLUGIN-DSL.md`、`docs/PLUGIN-API.md` 与目录示例）、`test/helpers/battleHarness.js`（作者测试使用，只依赖包内的 server/shared）、服务器和 fetch-assets 读取的 4 张研究数据表（`docs/research/` 的 `03-operators`、`05-enemies`、`05-maps`、`07-assets` 四个 JSON）、`package.json` / `package-lock.json`、许可证与说明（`LICENSE`、`NOTICE.md`、`THIRD-PARTY-NOTICES.md`、`README.md`、`CHANGELOG.md`）、`docs/PLAYING.md` 和本文；然后在临时目录里生成 `packs/index.json`（打进去的语言包和内容包的列表，供纯静态托管使用；服务器自己会实时列出，见 [PACKS.md](PACKS.md)），再 `npm ci --omit=dev` 装上运行依赖和 `public/vendor`（含沙箱必需的 SES / Acorn 及其浏览器文件，玩家无需另装）。完整包再加上 `data/assets.json` 列出的素材、`public/fonts`，以及本地提取的 `public/assets/local/` 和 `data/local-assets.json`——但 `public/assets/local/fonts/`（`tools/local-extract/fonts.py` 提取的官方字体）和暂存 `data/local-assets.json` 里的 `fonts` 组都不进任何包（`FONT_ART_PREFIX` / `dropStagedFonts`），发布机做过本地提取也不会随包带出，运行端缺这些字体时退回系统字体。磁盘上有、清单却没列出的文件不打进去（例如 0.2.0 移出自选的焰狐龙梓兰的旧素材）。日文干员语音（`audio.voiceJp`，`public/assets/audio/voice/jp/` 的 2674 个文件，约 85 MB，zip 后约 76 MB）默认也打进完整包；`tools/package.mjs` 里的开关 `FULL_ZIP_JP_VOICE` 改成 `false` 时，完整包（以及由它比较出的更新包）不带这些文件：玩家首次启动时 setup 会像精简包那样下载它们，下载完成前选「日本語」会播中文语音，更新包也不会删除玩家已有的日文语音。英语、韩语和本土语言配音（`audio.voiceEn` / `audio.voiceKr` / `audio.voiceNative`）同样默认打进完整包（5712 个文件，约 169 MB，zip 后约 157 MB）；开关是 `FULL_ZIP_OPTIONAL_VOICE`（`tools/package.mjs`，默认 `true`）。改成 `false` 时完整包不带这些文件，玩家首次启动时 setup 再下载，下载完成前缺的那一句播中文，更新包也不会删除玩家已有的这些配音。
-- **不打进去的**：`test/` 除上述作者助手外的文件、维护用的工具（数据构建、golden、botbench、i18n、导入检查、本工具等）、`scripts/make-windows-bundle.mjs`（Windows 便携包，见 [WINDOWS.md](WINDOWS.md)）、其他文档、研究笔记和 `docs/img/`、`handoff/`、`.github/`、`types/`、lint / 编辑器 / Docker 配置。和 0.1.x 的整树打包（全部跟踪文件加上 `public/assets` 的全部内容）相比，0.2.0 的完整包少了约 640 个文件、解压后小约 26 MB，zip 小约 8 MB。
+- **打进去的**：`git ls-files` 里的 `server/`、`shared/`、`data/`、`public/`（`public/dev/` 仅允许 `isDevToolResource` 列出的项目）、`packs/`（随仓库提交的内容包；只在本机安装、没提交的不打进去）、`plugins/`（只允许 `README.md`、`AGENTS.md` 与 `_template/`，即使误跟踪服主插件也不打进去；服务器自己放进去的插件不会提交，也不打进去，见 [PLUGINS.md](PLUGINS.md)）、启动脚本、玩家会运行的工具（setup、vendor、fetch-assets 与 `tools/assets/`、doctor，以及 setup 调用的 `tools/local-extract/` 和 `crop-board-atlas.mjs`）、`tools/plugin.mjs`、`schemas/`、插件作者文档（`docs/PLUGINS.md`、`docs/PLUGIN-GUIDE.md`、`docs/PLUGIN-DSL.md`、`docs/PLUGIN-API.md` 与目录示例）、`test/helpers/battleHarness.js`（作者测试使用，只依赖包内的 server/shared）、`RUNTIME_RESEARCH` 指定的运行时数据表（干员、敌人、地图、素材、皮肤、海报、动态立绘和新增干员语音等）、`package.json` / `package-lock.json`、许可证与说明（`LICENSE`、`NOTICE.md`、`THIRD-PARTY-NOTICES.md`、`README.md`、`CHANGELOG.md`）、`PLAYER_DOCS` 指定的玩家文档、`docs/img/features/` 功能截图、`docs/img/theme-guide/` 主题配图和 `docs/examples/ui-theme-demo/` 主题示例。然后在临时目录里生成 `packs/index.json`（打进去的语言包和内容包的列表，供纯静态托管使用；服务器自己会实时列出，见 [PACKS.md](PACKS.md)），再 `npm ci --omit=dev` 装上运行依赖和 `public/vendor`（含沙箱必需的 SES / Acorn 及其浏览器文件，玩家无需另装）。完整包再加上 `data/assets.json` 列出的素材、`public/fonts`，以及本地提取的 `public/assets/local/` 和 `data/local-assets.json`——但 `public/assets/local/fonts/`（`tools/local-extract/fonts.py` 提取的官方字体）和暂存 `data/local-assets.json` 里的 `fonts` 组都不进任何包（`FONT_ART_PREFIX` / `dropStagedFonts`），发布机做过本地提取也不会随包带出，运行端缺这些字体时退回系统字体。磁盘上有、清单却没列出的文件不打进去（例如 0.2.0 移出自选的焰狐龙梓兰的旧素材）。日文干员语音（`audio.voiceJp`，`public/assets/audio/voice/jp/` 的 2674 个文件，约 85 MB，zip 后约 76 MB）默认也打进完整包；`tools/package.mjs` 里的开关 `FULL_ZIP_JP_VOICE` 改成 `false` 时，完整包（以及由它比较出的更新包）不带这些文件：玩家首次启动时 setup 会像精简包那样下载它们，下载完成前选「日本語」会播中文语音，更新包也不会删除玩家已有的日文语音。英语、韩语和本土语言配音（`audio.voiceEn` / `audio.voiceKr` / `audio.voiceNative`）同样默认打进完整包（5712 个文件，约 169 MB，zip 后约 157 MB）；开关是 `FULL_ZIP_OPTIONAL_VOICE`（`tools/package.mjs`，默认 `true`）。改成 `false` 时完整包不带这些文件，玩家首次启动时 setup 再下载，下载完成前缺的那一句播中文，更新包也不会删除玩家已有的这些配音。
+- **不打进去的**：`test/` 除上述作者助手外的文件、维护用的工具（数据构建、golden、botbench、i18n、导入检查、本工具等）、`scripts/make-windows-bundle.mjs`（Windows 便携包，见 [WINDOWS.md](WINDOWS.md)）、其他文档、研究笔记、`docs/img/features/` 和 `docs/img/theme-guide/` 之外的文档配图、`handoff/`、`.github/`、`types/`、lint / 编辑器 / Docker 配置。和 0.1.x 的整树打包（全部跟踪文件加上 `public/assets` 的全部内容）相比，0.2.0 的完整包少了约 640 个文件、解压后小约 26 MB，zip 小约 8 MB。
 - **打包前的检查**（`--dry-run` 也全部做一遍）：拒绝名单（`pv`、`review`、`.cache`、`.claude`、`.git`、`logs`、`.env`、`scripts/service.env.cmd`、`handoff`、`test` 除精确允许的作者助手外、服主自己的插件、`plugins/_dist/` / `_moved/` 等）；每个打进去的模块的相对导入、玩家用的 npm 脚本（start / setup / doctor / launch / postinstall / vendor / assets）都指向包里的文件；完整包里 `data/assets.json` 和 `data/local-assets.json` 列出的文件都在（本地提取的字体除外：它们不进包，见上一条；缺了先运行 `node tools/fetch-assets.mjs`）；没有只差大小写的两个路径；包里的文件（二进制素材也查）不含个人目录路径（`/Users/…`、`C:\Users\…`、`/home/…`）或本机的账户名（运行时从系统读取；`SP_PACKAGE_SCAN_USER=0` 跳过这个账户名，`SP_PACKAGE_SCAN_NAMES=a,b` 可以再加名字）；打进去的已跟踪文件没有未提交的改动（重新生成的 `data/assets.json` 要先提交）。有任何问题都会列出原因、以非零状态结束，不写 zip；正式打包时还会核对临时目录里的文件和计划完全一致。
-- **玩家包里的脚本和文档链接**：临时目录里的 `package.json` 只留下每条 `node <文件>` 都指向包内文件、并且至少指出一个文件的脚本（`start`、`dev`、`setup`、`doctor`、`launch`、`postinstall`、`vendor`、`assets`）。`test`、`golden`、数据构建、lint、本工具等不留，避免玩家运行 `npm test` 时在没有测试文件的情况下得到「0 个测试、成功退出」。`README.md`、`CHANGELOG.md`、`NOTICE.md`、`THIRD-PARTY-NOTICES.md`、`docs/PLAYING.md`、本文、插件参考和作者指南里，指向包内没有的文件的相对链接改成该版本 GitHub 标签上的同一路径（版本号去掉末尾的 `-dev` 后加 `v`；图片用 `raw`，其余用 `blob`）；`../../releases/latest` 改为仓库的 Releases 地址。源码仓库里的这些文件仍是相对链接。
-- **MANIFEST.json**：三种包的根目录都有（`npm ci` 之后写入）：除素材（`public/assets/`、`public/fonts/`、`data/assets.json`、`data/local-assets.json`，归 setup 管）以外每个文件的大小和 sha256，同一版本的三种包内容相同。`npm run doctor` 和更新包的启动检查（`server/update.js`）用它核对安装。
-- **更新包**（0.2.1 起，每个版本都发）：`--from` 后面列出**此次支持升级的每个旧版本完整包**（Releases 上的 zip，或它解压出来、没动过的文件夹；逗号分隔或写多个 `--from`），例如发布 0.2.2 时 `--from Stronghold-Protocol-v0.2.0.zip,Stronghold-Protocol-v0.2.1.zip`。工具照常构建完整包的临时目录（`npm ci` 等），逐个文件（大小 + sha256）和每个旧版本比较：和任何一个旧版本不同、或旧版本没有的文件都打进去，所以一个更新包能覆盖在列出的每个版本上；旧版本有、新版本没有的文件记进 `UPDATE.json` 的 `removed`（连同各旧版本里的 sha256，玩家那边只删内容一致的文件；只差大小写的同名文件和 `.env` 之类的本机文件名不删，摘要里会列出）。旧版本必须比当前版本旧、带素材（不能是精简包或更新包）、每个版本只给一次，`--dry-run` 只读取并检查旧版本。更新包里还有新版本的 `MANIFEST.json` 和 `UPDATE.json`（适用的旧版本、文件数、字节数、文件列表和 `removed`），同样经过拒绝名单和个人信息检查；摘要列出和每个旧版本相比改动 / 新增 / 删除的文件数和更新包里各类文件的数量。发布时在 Releases 说明里写明更新包适用的版本（即 `--from` 列出的版本）。0.3.0 至少以 0.2.6 完整包为基线；新增的插件模块、Schemas、作者工具、模板、SES / Acorn 与前端库都会作为新增或改变的文件进入更新包。删除列表以实际基线比较为准，不要凭开发过程里曾出现过的页面名手写。`--keep-stage` 保留更新包目录和完整包的临时目录（`<目录>/Stronghold-Protocol-v<版本>-update/` 里的 `Stronghold-Protocol/` 和 `.full/`）。
-- **素材包**（`--assets`，0.3.0 起，可选）：给标题画面「导入素材包」用的范例，只含这个版本导入时能收下的美术——`data/assets.json`、`data/local-assets.json`、`data/local-fx.json` 列出的文件（本机提取的官方字体留在本机），按打包机上的语音和官方特效开关取舍，和完整包一致；不含清单本身（浏览器读的是服务器上的清单）、清单没有列出的本地提取残留文件，也不含任何代码。zip 里只有一个文件夹 `Stronghold-Protocol-v<版本>-assets/`，里面是 `public/assets/…`、`public/fonts/…` 和中英文说明 `README.txt`（是什么、对应哪个版本的清单、怎么导入；其他版本的服务器上，内容变了的文件校验不符、不会收下）。每个路径都带 `public/`，导入时整包按同一个前缀识别；说明文件是导入结果里唯一「跳过」的文件。打包前做和完整包相同的检查：清单列出的文件都在、没有只差大小写的路径、个人信息扫描（素材也查）、`data/assets.json` 已提交（`--allow-dirty` 跳过这一项）、开发版本要加 `--allow-dev`；`--dry-run [--list]` 只检查、不写文件。不运行 `npm ci`，也没有 `MANIFEST.json`。素材包要和发布的完整包用同一份素材来打：打包后又重新提取过本地素材（例如官方特效）就要重打，改过的文件在别人的服务器上会校验不符；本地提取的那部分（场景、官方特效等）也只对提供同一份提取结果的服务器（这个版本的完整包）有效，自己从其他客户端版本提取的服务器会拒收这些文件，其余照常导入。0.3.0 的素材包是 30936 个文件、990 MB，zip 约 711 MB。素材包**不附在 GitHub Release 上，也不提交到仓库**：维护者可以把它放到网盘等处另行提供下载；Releases 仍然只有完整包、精简包和更新包。
+- **玩家包里的脚本和文档链接**：临时目录里的 `package.json` 只留下每条 `node <文件>` 都指向包内文件、并且至少指出一个文件的脚本（`start`、`dev`、`setup`、`doctor`、`launch`、`postinstall`、`vendor`、`assets`）。`test`、`golden`、数据构建、lint、本工具等不留，避免玩家运行 `npm test` 时在没有测试文件的情况下得到「0 个测试、成功退出」。`README.md`、`CHANGELOG.md`、`NOTICE.md`、`THIRD-PARTY-NOTICES.md`、`docs/PLAYING.md`、本文、插件参考和作者指南里，指向包内没有的文件的相对链接改成该版本 GitHub 标签上的同一路径（基础游戏版本匹配时使用当前扩展标签。图片用 `raw`，其余用 `blob`）；`../../releases/latest` 改为仓库的 Releases 地址。源码仓库里的这些文件仍是相对链接。
+- **MANIFEST.json**：三种包的根目录都有（`npm ci` 之后写入）：除素材（`public/assets/`、`public/fonts/`、`data/assets.json`、`data/local-assets.json`、`data/local-fx.json`，归 setup 管）以外每个文件的大小和 sha256，同一版本的三种包内容相同。`npm run doctor` 和更新包的启动检查（`server/update.js`）用它核对安装。 `runtimeTools` 列出服务入口、插件校验进程和安装、恢复助手依赖的工具与脚本。预检会在加载应用前核对这些文件。旧清单缺少该字段时，使用已知运行依赖列表。
+- **增量更新包**：`--from` 后面列出**此次支持升级的每个旧版本完整包**（完整 ZIP 或未修改的解压目录，可用逗号分隔或写多个 `--from`。只有 Lite 和分包时，先在新目录合并同版程序与全部素材，不要混用其他版本或已运行的实例），例如发布 0.2.2 时 `--from Stronghold-Protocol-v0.2.0.zip,Stronghold-Protocol-v0.2.1.zip`。工具照常构建完整包的临时目录（`npm ci` 等），逐个文件（大小 + sha256）和每个旧版本比较：和任何一个旧版本不同、或旧版本没有的文件都打进去，所以一个更新包能覆盖在列出的每个版本上；旧版本有、新版本没有的文件记进 `UPDATE.json` 的 `removed`（连同各旧版本里的 sha256，玩家那边只删内容一致的文件；只差大小写的同名文件和 `.env` 之类的本机文件名不删，摘要里会列出）。旧版本必须比当前版本旧、带素材（不能是精简包或更新包）、每个版本只给一次，`--dry-run` 只读取并检查旧版本。更新包里还有新版本的 `MANIFEST.json` 和 `UPDATE.json`（适用的旧版本、文件数、字节数、文件列表和 `removed`），同样经过拒绝名单和个人信息检查；摘要列出和每个旧版本相比改动 / 新增 / 删除的文件数和更新包里各类文件的数量。发布时在 Releases 说明里写明更新包适用的版本（即 `--from` 列出的版本）。0.3.0 至少以 0.2.6 完整包为基线；新增的插件模块、Schemas、作者工具、模板、SES / Acorn 与前端库都会作为新增或改变的文件进入更新包。删除列表以实际基线比较为准，不要凭开发过程里曾出现过的页面名手写。`--keep-stage` 保留更新包目录和完整包的临时目录（`<目录>/Stronghold-Protocol-v<版本>-update/` 里的 `Stronghold-Protocol/` 和 `.full/`）。
+- **素材包**（`--assets`，0.3.0 起，可选）：给标题画面「导入素材包」用的范例，只含这个版本导入时能收下的美术——`data/assets.json`、`data/local-assets.json`、`data/local-fx.json` 列出的文件（本机提取的官方字体留在本机），按打包机上的语音和官方特效开关取舍，和完整包一致；不含清单本身（浏览器读的是服务器上的清单）、清单没有列出的本地提取残留文件，也不含任何代码。zip 里只有一个文件夹 `Stronghold-Protocol-v<版本>-import/`，里面是 `public/assets/…`、`public/fonts/…` 和中英文说明 `README.txt`（是什么、对应哪个版本的清单、怎么导入；其他版本的服务器上，内容变了的文件校验不符、不会收下）。每个路径都带 `public/`，导入时整包按同一个前缀识别；说明文件是导入结果里唯一「跳过」的文件。打包前做和完整包相同的检查：清单列出的文件都在、没有只差大小写的路径、个人信息扫描（素材也查）、`data/assets.json` 已提交（`--allow-dirty` 跳过这一项）、开发版本要加 `--allow-dev`；`--dry-run [--list]` 只检查、不写文件。不运行 `npm ci`，也没有 `MANIFEST.json`。素材包要和发布的完整包用同一份素材来打：打包后又重新提取过本地素材（例如官方特效）就要重打，改过的文件在别人的服务器上会校验不符；本地提取的那部分（场景、官方特效等）也只对提供同一份提取结果的服务器（这个版本的完整包）有效，自己从其他客户端版本提取的服务器会拒收这些文件，其余照常导入。0.3.0 的素材包是 30936 个文件、990 MB，zip 约 711 MB。素材包**不附在 GitHub Release 上，也不提交到仓库**：维护者可以把它放到网盘等处另行提供下载。
 本库的完整包与素材包继续保留打包机已安装的可露希尔主题。另可运行 `node tools/package.mjs --theme-packs` 生成独立导入包，在「设置 → 界面主题」导入，供未安装主题的服务器使用。导入只保存在当前站点的浏览器；服务端同名主题优先。此处与上游默认扣除可露希尔的发行安排不同，具体取舍见 [0.4.0 增量适配](UPSTREAM-V0.4.0-20261115.md)。
 - **需要**：已下载素材的仓库（完整包）——打包前先联网运行一次 `node tools/fetch-assets.mjs`，补齐清单计划但本机还没有的素材（清单只列出磁盘上有的文件，打包工具看不出缺了哪些；`data/assets.json` 有变化就先提交）；能访问 npm 的网络（`npm ci`）；`zip`（或 bsdtar 的 `tar`，Windows 10 起自带）；更新包还要之前各版本的完整包（工具自己读 zip，不需要 `unzip`；Releases 上可以重新下载）。`--out` 默认是系统临时目录下的 `stronghold-protocol-release`，不能在仓库里面；`--force` 覆盖已有的 zip，`--keep-stage` 保留打包用的目录供检查。
 
@@ -561,7 +577,7 @@ Node 22 的 `--permission` **不限制网络**（TCP/UDP/DNS/监听均可能可�
 
 ## 11. 六版本开放与部署配置
 
-本扩展分支默认开放第一期、第二期、第三期各自的上半和下半，共六个玩法版本。大厅默认选中第三期下半（`act3autochess@V3_1_1`）。省略版本字段的旧对局仍表示第二期下半（`act2autochess`）。大厅可自行选择，已有房间仍通过房主提案与真人一致投票切换，不会因默认启用列表改变而强制切版。`SP_VERSIONS=act2autochess` 可恢复单版部署，也可指定版本 id 的逗号列表；`SP_VERSIONS=all` 与当前默认一致。`SP_VERSION_DEFAULT` 必须属于启用列表，`startServer({ versions })` 显式选项优先于环境变量。历史版使用隔离宿主，仅首次开局启动，受 `SP_MAX_VERSION_HOSTS` 限制。本地七名联动仅默认版开放，旧安装快照不承诺跨升级恢复。外部 LLM 仍禁用，观战接替 AI 可由主机控制台“对局设置 → 观战接替 AI”保存放行，未保存时默认允许，可用 `SP_AI_TAKEOVER=0` 显式关闭，保存值优先；额外策略、Worker 和事件循环采样默认关闭。
+本扩展分支默认开放第一期、第二期、第三期各自的上半和下半，共六个玩法版本。大厅默认选中第三期下半（`act3autochess@V3_1_1`）。省略版本字段的旧对局仍表示第二期下半（`act2autochess`）。大厅可自行选择，已有房间仍通过房主提案与真人一致投票切换，不会因默认启用列表改变而强制切版。`SP_VERSIONS=act2autochess` 可恢复单版部署，也可指定版本 id 的逗号列表；`SP_VERSIONS=all` 与当前默认一致。`SP_VERSION_DEFAULT` 必须属于启用列表，`startServer({ versions })` 显式选项优先于环境变量。历史版使用隔离宿主，仅首次开局启动，受 `SP_MAX_VERSION_HOSTS` 限制。六个玩法版本均支持七名联动干员的 5 阶和 6 阶自选编队。旧安装快照不承诺跨升级恢复。外部 LLM 仍禁用，观战接替 AI 可由主机控制台“对局设置 → 观战接替 AI”保存放行，未保存时默认允许，可用 `SP_AI_TAKEOVER=0` 显式关闭，保存值优先；额外策略、Worker 和事件循环采样默认关闭。
 
 启动脚本支持直接指定启用版本与默认选中项，无需先修改终端环境变量：
 
@@ -615,7 +631,7 @@ node scripts/host-launcher.mjs --port 3001 --host 127.0.0.1 --versions act2autoc
 
 ### 控制台同时更新 Windows 启动器（2026-10-26）
 
-Windows 控制台升级、回退或同版修复时，若 Release 包含启动器附件，在游戏包准备后核验发布签名和 ZIP 哈希。成功安装或自更新后在 EXE 旁记录 ZIP 哈希、版本、文件大小和修改时间；匹配时跳过下载，已自行更新到更高版本的启动器不会被旧附件覆盖。记录缺失或文件变化时重新下载验证。非 Windows 不下载，旧 Release 无附件保留原版。
+同版修复素材会保留启动器。Windows 控制台升级或回退程序时，若 Release 包含启动器附件，在游戏包准备后核验发布签名和 ZIP 哈希。成功安装或自更新后在 EXE 旁记录 ZIP 哈希、版本、文件大小和修改时间；匹配时跳过下载，已自行更新到更高版本的启动器不会被旧附件覆盖。记录缺失或文件变化时重新下载验证。非 Windows 不下载，旧 Release 无附件保留原版。
 
 安装目标为游戏根目录 StrongholdProtocolLauncher.exe，以及新版启动器在所选实例 logs/launcher-location.json 自行登记的绝对路径和精确哈希；不扫描任意 EXE。游戏和启动器共用更新备份，失败及手动回滚同时恢复；原先不存在的根目录 EXE 回滚时移除。
 
@@ -645,7 +661,9 @@ EXE 占用或暂不可写时保留已验签载荷和受保护备份，控制台�
 
 ## 13. 其余环境变量
 
-监听、战斗模式、人机表情和启动脚本的短说明在 [README](../README.md) 的「端口与配置」。配额见 §12，版本见 §11，插件和测试房间见 §8–§10，P2P 见 §2.6，场景分段见 §6。下表把 README 里那几项的接受范围写全，并补上前面没有单独列出的变量。只在自动化测试里读取的变量（例如 `SP_E2E`、`SP_PLUGIN_TEST_SET`）不在这里列。写错整数时，下面凡是写了「非法则默认」的，都回到默认，不会夹到最近的合法值。
+监听、战斗模式、人机表情和启动脚本的短说明在 [README](../README.md) 的「端口与配置」。配额见 §12，版本见 §11，插件和测试房间见 §8–§10，场景分段见 §6。下表把 README 里那几项的接受范围写全，并补上前面没有单独列出的变量。只在自动化测试里读取的变量（例如 `SP_E2E`、`SP_PLUGIN_TEST_SET`）不在这里列。写错整数时，下面凡是写了「非法则默认」的，都回到默认，不会夹到最近的合法值。
+
+本分支由服务器通过 WebSocket 向每位在线成员直接发送公共对局状态（`m.public`）。上游的 WebRTC 转发功能未接入本分支，设置 `SP_P2P` 不生效。反向代理需转发 `/ws`，配置见 §2.4。
 
 | 变量 | 默认 | 取值 |
 |---|---|---|
@@ -668,6 +686,18 @@ EXE 占用或暂不可写时保留已验签载荷和受保护备份，控制台�
 
 `SP_FX_INDEX` 只给维护者的特效缺漏工具用，玩家包里没有那个工具，这里不列。
 
-## v0.4.2-extended.3 客户端策略
+## 14. 客户端偏好与同盟房规
 
-控制台的客户端设置可设置或锁定左下角工具、表情与标点栏及规程商店余量位置。锁定解除后恢复玩家保存的值。升级从签名清单所列路径进行。 [发布说明](RELEASE-V0.4.2-EXTENDED.3.md)
+控制台的客户端设置可下发默认值并锁定玩家修改权限。锁定解除后恢复玩家保存的值。除左下角工具、表情与标点栏、商店余量位置等已有设置外，`v0.4.2-extended.5` 还支持以下选项。
+
+| 客户端偏好 | 初始默认值 |
+| --- | --- |
+| 自动保存战斗回放 | 开，保存到玩家浏览器。服务器录制由管理端单独控制 |
+| 商店心愿单、商店星标、刷新保护、命中提示 | 开 |
+| 心愿单提示音、休整期覆盖热力图 | 关 |
+
+局内才显示心愿单、热力图、部署缩放、按格吸附、商店标记、左下角工具和表情与标点栏。局外才显示主页弹窗主题色、经典界面、更新提醒和存储管理。搜索遵循相同的显示条件。关闭心愿单会收起相关选项，关闭作战统计会收起工具栏对应的子项，已保存的偏好都会保留。快捷键使用同一组控件，服主锁定后不可改键。
+
+玩家的战斗回放按浏览器和站点保存在本机，默认最多 50 局、合计 64 MiB。更换域名或端口前，可在「统计数据 → 对局记录」打开要保留的回放并导出。主机备份不包含玩家的浏览器数据。详细范围见[数据与隐私](PRIVACY.md)。
+
+房主可在「同盟设置 → 便利设置」中调整手动卡池分组和联机投票加速，默认都关闭。手动分组沿用独立卡池的房主修改权限，两种分池方式互斥。联机投票加速有独立的服主默认值和修改权限。开启任意一项后，房间不能公开搜寻队友。详细操作见[本版说明](RELEASE-V0.4.2-EXTENDED.5.md)。

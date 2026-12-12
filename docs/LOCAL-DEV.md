@@ -1,17 +1,30 @@
 # 扩展分支开发笔记
 
-这份文档记录本仓库在上游 [sganggs/Stronghold-Protocol](https://github.com/sganggs/Stronghold-Protocol) 之上做的改动，以及读代码时摸清的结构和坑，方便之后继续开发。上游自己的架构文档见 [DESIGN.md](https://github.com/sganggs/Stronghold-Protocol/blob/v0.3.1/docs/DESIGN.md)（总体）、[META.md](https://github.com/sganggs/Stronghold-Protocol/blob/v0.3.1/docs/META.md)（对局与经济）、[SIM.md](https://github.com/sganggs/Stronghold-Protocol/blob/v0.3.1/docs/SIM.md)（战斗模拟）。
+这份文档记录本仓库在上游 [sganggs/Stronghold-Protocol](https://github.com/sganggs/Stronghold-Protocol) 之上做的改动，以及读代码时摸清的结构和坑，方便之后继续开发。当前代码结构见 [ARCHITECTURE.md](ARCHITECTURE.md)，规则索引见 [DESIGN.md](DESIGN.md)。对局与经济见 [META.md](META.md)，战斗模拟见 [SIM.md](SIM.md)。
 
 ## 1. 仓库与分支
 
 客户端显示偏好的主机配置见 [客户端偏好规则](design/client.md#客户端偏好默认值与修改权限2026-11-05) 和
-[本次验收记录](CLIENT-PREFERENCES-ACCEPTANCE.md)。`shared/clientPreferences.js` 是字段、默认值和校验的共同入口；
+[早期验收记录](CLIENT-PREFERENCES-ACCEPTANCE.md)。`shared/clientPreferences.js` 是字段、默认值和校验的共同入口；
 `server/clientPreferences.js` 提供主机状态，`public/js/clientPreferences.js` 分离个人保存值与当前生效值。
 新增偏好必须接入该目录及写入权限，禁止订阅生效值后把整个对象写回个人存储。控制台默认值/权限保存在既有 admin settings 文件，
 用户设置仍沿用原 key、稀疏保存和别名迁移；锁定只覆盖生效层。测试入口为 `test/client-preferences.test.js` 和
 启用 `SP_E2E=1` 的 `test/ui/client-preferences.e2e.test.js`。
 
-当前版本为 `v0.4.2-extended.4`，基础游戏 0.4.2，启动器 1.4.2。 [发布记录](RELEASE-V0.4.2-EXTENDED.4.md)
+当前版本为 `v0.4.2-extended.5`，基础游戏 0.4.2，启动器 1.4.3。 [本版说明](RELEASE-V0.4.2-EXTENDED.5.md)
+
+本库提交 `5d7f51f82` 已跟进[上游第 104–110 轮](history/0.4.0.md#本库跟进上游第-104110-轮)。本版还整合了以下改动。
+
+| 模块 | 维护要点 | 验证入口 |
+| --- | --- | --- |
+| [回放和试算](TRAINING.md#从回放重新推演) | 玩家回放与管理端录制分别保存。单阵地普通战斗的重新推演锁定原局 A，B 可调整。批量比较同轮共用种子，战斗事件和覆盖范围按局面重算。 | `test/training-session.test.js`、`test/ui/replay.test.js`、`test/ui/training.e2e.test.js` |
+| [心愿单和场景设置](design/client.md#商店心愿单) | 星标按本局、玩家和当前标签页隔离。普通与画布商店、卡池、详情和盟约共用名单，偏好及锁定遵循 `shared/clientPreferences.js`。 | `test/ui/tactical-tools.test.js`、`test/client-preferences.test.js`、`test/ui/settings-search.e2e.test.js` |
+| 触屏队友速查 | 按实际商店位置避让普通商店和画布商店的冻结、刷新按钮。检查第四席头像、观察入口、策略与干员卡的对齐和点按。 | `test/ui/team-mobile-layout.e2e.test.js` |
+| [同盟房规和结算](design/network.md#扩展版同盟的可选消息) | `poolOrder` 仅改变库存归属，`stockGroups` 用于显示实际卡池。加速在每场普通战斗开始时判定。点赞按对局和参战席位去重，结算重连时恢复。 | `test/match/coop-options.test.js`、`test/recovery.test.js`、`test/ui/coop-options.e2e.test.js` |
+
+设置项在 `public/js/ui/settings.js` 中先根据场景和主开关过滤，再交给设置列表和搜索。关闭心愿单时保留星标、刷新保护、提示和音效的原值。关闭作战统计只收起工具栏中的对应子项。快捷键共用一组控件，遵循 `settings.keys` 修改权限。
+
+大厅观战经过 `requestSpectatorSeat`。仅收到 `ERR.RATE` 时等待 1 秒，确认仍是同一在线玩家且尚未进入房间，再发一次请求。普通入房、超时和其他错误不走这条重试路径。回归入口为 `test/ui/lobby-hub.test.js`。
 
 v0.3.3 整合候选及验证边界见 [整合说明](UPSTREAM-V0.3.3-INTEGRATION.md)。
 
@@ -28,7 +41,7 @@ v0.3.3 整合候选及验证边界见 [整合说明](UPSTREAM-V0.3.3-INTEGRATION
 控制台标签切换（2026-10-24）：点击立即显示目标栏目及加载状态，接口在后台完成；设置页复用已初始化表单，保留未保存草稿，保存或撤销时显式重读。独立设置接口并行加载，同一栏目正在加载时复用请求。源码修改后需重启服务并刷新控制台才生效。回归：`test/ui/admin-navigation.e2e.test.js`。
 
 多域名迁移（2026-10-24）：控制台新增正式网址、最多 12 个旧站及四种展示/跳转模式；
-首页两个个人数据入口已从右上角移至开始按钮下方并排显示，小横屏保持可见和足够点击高度。
+首页两个个人数据入口位于开始按钮下方，小横屏保持可见和足够点击高度。进入大厅后先打开「个人数据」，再选找回或导入导出。本机战斗回放和时间线标记独立于个人数据备份。
 找回面板已自动汇总全部启用旧站回复，复用一个窗口，无需逐站检查；受弹窗拦截时点击一次查找全部旧站。
 旧站「迁移存档并前往新站」已改为一键直传，新站直接确认预览，不再重复打开旧站检查。
 首页/大厅「找回数据」、首次提示、旧站授权摘要选择、最近真实进入时间和恢复前本机备份/撤销，
@@ -55,9 +68,9 @@ v0.3.3 整合候选及验证边界见 [整合说明](UPSTREAM-V0.3.3-INTEGRATION
 - 合并上游新版本时从 `main` 开功能分支，完成适配与测试后再合并回 `main`。
 - 同步上游：`git fetch upstream` → `git merge upstream/master` → `npm install` → `npm run setup`（上游常会加素材）→ `node --test`。
 - 素材 `public/assets/`、`.cache/`、`.claude/` 都在 `.gitignore` 里，不进仓库。新机器 clone 后要先 `npm install && npm run setup`。
-- 当前版本为 `v0.3.3-extended.10`，基于上游 `v0.3.3`；新增表情弹幕，修复启动头像与随机策略文案。保留盟约库存、头像/立绘预设、可选独立卡池、救援和自动增量选路；签名素材分包与启动器 1.4.0 的发布方式见部署说明。
+- 在 `v0.3.3-extended.10` 合入上游 `v0.3.3` 后新增表情弹幕，修复启动头像与随机策略文案。保留盟约库存、头像和立绘预设、可选独立卡池、救援和自动增量选路。
 
-当前源码已整合上游 `v0.3.3`；`package.json` / APP_VERSION 为基础版本 0.3.3；`server/release-version.js` 单独记录扩展标签。发布附件与公开状态以 Releases 为准。
+`package.json` 与 `APP_VERSION` 记录游戏基础版本，`server/release-version.js` 单独记录扩展标签。发布附件与公开状态以 Releases 为准。
 
 上游 v0.3.1 合并的兼容处理（2026-10-18，随 v0.3.1-extended.1 发布）：
 
@@ -148,7 +161,7 @@ Ctrl / ⌘ 点击、中键及浏览器菜单仍可另开页面。预览无法复
 | `server/match/match/phases.js`、`bossRounds.js` | 生成波次的三处（`startRound`、`_planBossWaves`、领袖战开打）把 `this.factions` 换成 `waveSource(this)` |
 | `server/match/audit.js` | 休整期倒计时的检查改用 `prepSeconds()` |
 | `server/http/boot.js` | `runMain()` 里启动控制台，打印 `Console:` 地址 |
-| `tools/build-data.mjs` | 加了 `DIY_COLLAB_ALLOWED`：列在里面的联动 6★ 不受两条联动排除规则限制，进自选池（见第 8 节） |
+| `tools/versions/diy-collabs.mjs` | `DIY_COLLAB_ALLOWED` 列出可进入自选池的联动 6★，由数据生成器统一读取（见第 8 节） |
 | `server/sim/content/kits/index.js` | `OPERATOR_KIT_FILES` 末尾加了 7 个联动 kit（`op-ash.js` … `op-makoto.js`） |
 | `server/sim/ai.js` | `attack` hook 多带一个 `attackId`（两处 `b.emit('attack', …)`），丰川祥子的音符要用 |
 | `server/sim/battle/combat.js` | 加了 `nextAttackId()`：丰川祥子没有目标时的「持续攻击」自己领一个攻击编号 |
@@ -401,17 +414,21 @@ LOBBY → INFO_CHECK → BAND_DRAFT → BATTLE_CHECK
 | `GET /api/update` | 更新状态：当前 / 最新扩展标签、`versions`（`new/current/old`、附件及不可安装原因）、`hasMore`、网络配置、请求来源、下载字节数、错误和是否支持重启 |
 | `POST /api/update` | `open`：每个 updater 生命周期仅首次自动检查，只有首次调用返回新版 `notify`；`check`：刷新正式 Release 列表；`more`：获取下一页（每页 30）；`network`：保存 `{ network: { proxy, mirror } }`；`install`：按已查询的 `tag` 后台下载，旧版需 `allowDowngrade:true`，当前版修复需 `repairAssets:true`，活动对局需 `force:true` |
 
-首次打开行为由服务端消费，刷新和多页并发不会重复检查或提醒；检查请求并发合并。查询正式版本按数值排序，过滤草稿、预发布和无法识别的标签；当前版本没有远程附件时仍显示。当前版本仅在显式 `repairAssets:true` 时允许重新安装，用于修复素材；旧版回退和活动对局分别确认。网络配置保存在 `logs/release-network.json`；运行时使用 undici 的 HTTP/HTTPS `ProxyAgent`，兼容 Node 22.14，不依赖启动时环境变量。先代理 / 直连 GitHub，失败后绕过该代理直接访问镜像（默认复用素材工具的 `https://gh-proxy.com/` 前缀）。整个响应消费含 JSON、校验文本、流下载、SHA-256 与程序清单验证均可回退，更新忙碌或已有待安装包时拒绝修改网络配置。
+首次打开行为由服务端消费，刷新和多页并发不会重复检查或提醒；检查请求并发合并。查询正式版本按数值排序，过滤草稿、预发布和无法识别的标签；当前版本没有远程附件时仍显示。当前版本仅在显式 `repairAssets:true` 时允许修复素材和索引，保留程序、依赖、版本标记与启动器。旧版回退和活动对局分别确认。网络配置保存在 `logs/release-network.json`；运行时使用 undici 的 HTTP/HTTPS `ProxyAgent`，兼容 Node 22.14，不依赖启动时环境变量。先代理 / 直连 GitHub，失败后绕过该代理直接访问镜像（默认复用素材工具的 `https://gh-proxy.com/` 前缀）。整个响应消费含 JSON、校验文本、流下载、SHA-256 与程序清单验证均可回退，更新忙碌或已有待安装包时拒绝修改网络配置。
 
-更新只访问 `zhewang448/Stronghold-Protocol` 的正式 Release；只有 lite 时显示不可安装，不接受源码包。升级可从签名的 `*-update-index.json` 查找多版本增量链，按剩余下载量选择路径；没有索引的旧增量包需要下载并验签后读取 `UPDATE.json`。查询最多五页 Release、128 个候选，旧包探测不超过 256 MiB 或目标完整包大小。路径逐步在暂存区合成，每步校验基线、完整程序清单和目标素材哈希，最后一次备份、安装和重启；中间版本不运行。`requiresStartup: true` 的中间版本禁止跳过，维护者用 `SP_UPDATE_REQUIRES_STARTUP=1` 标记要求启动迁移的发布；历史包没有标记，沿用原有可直接升级的假设。
+更新只访问 `zhewang448/Stronghold-Protocol` 的正式 Release；只有 lite 时显示不可安装，不接受源码包。升级可从签名的 `*-update-index.json` 查找多版本增量链，按剩余下载量选择路径；没有索引的旧增量包需要下载并验签后读取 `UPDATE.json`。查询最多五页 Release、128 个候选，旧包探测不超过 256 MiB 或目标完整包大小。路径逐步在暂存区合成，每步校验基线、完整程序清单和目标素材哈希，最后一次备份、安装和重启；中间版本不运行。`requiresStartup: true` 的中间版本禁止跳过，维护者用 `SP_UPDATE_REQUIRES_STARTUP=1` 标记要求启动迁移的发布。后续版本用 `SP_UPDATE_REQUIRED_TAG` 指定最近一个必须启动的版本。更新器先读取签名的 `*-migration.json` 及已知中间版本的增量索引，再选择增量、分包或完整包。旧包没有声明时，沿用原有可直接升级的假设。
 
 发布提供签名素材索引时，同版修复、回退和不能使用增量的升级也可选择 lite 加按需素材分包。索引记录每个素材的目标 SHA-256、分组及可选公开来源，逐项复用本机一致的文件；公开来源不可用或字节不符时下载已签名分包。三组分别为普通素材、本地提取素材和官方特效；最终素材清单与引用在安装前后校验。缺索引、验证失败或分包方案不合适时使用完整包，完整包仍独立验证签名与哈希。控制台显示实际路径和分组；不会因增量失败改用未签名校验。
 
-`release-art.js` 将已认证的完整目标素材哈希记入内部暂存清单 `RELEASE-ART.json`，安装前后校验全部目标素材及三份素材清单的引用。下载、暂存解压容量和安装备份空间都在对应写入前预检。变化的程序、素材和素材清单一起备份、替换与回滚；额外本机素材不删除。停服前等安装助手握手成功；新版本在回环隔离子进程校验健康接口、build、HTML、主模块和 WebSocket ping，并关闭插件脚本、PREP 恢复、控制台及数据写入。兼容只读探测协议的候选失败时，在释放安装锁前校验并恢复原程序和版本标记；旧版本先在隔离暂存目录验证，不对用户目录运行旧引导程序。
+`release-art.js` 将已认证的完整目标素材哈希记入内部暂存清单 `RELEASE-ART.json`，安装前后校验全部目标素材及三份素材清单的引用。下载、暂存解压容量和安装备份空间都在对应写入前预检。程序更新会一并备份、替换与回滚程序和变化的素材。素材修复只处理变化的素材和索引。两者都会保留额外本机素材。停服前等安装助手握手成功；新版本在回环隔离子进程校验健康接口、build、HTML、主模块和 WebSocket ping，并关闭插件脚本、PREP 恢复、控制台及数据写入。独立进程使用目标目录的版本表与构建算法校验候选和重启后的服务。兼容只读探测协议的候选失败时，在释放安装锁前校验并恢复原程序和版本标记；旧版本先在隔离暂存目录验证，不对用户目录运行旧引导程序。
+
+手动解压增量包后，`server/index.js` 先调用 `server/update.js` 检查 `UPDATE.json`，通过后再加载 `server/start-server.js`。打包器按服务、工作台校验子进程、安装和恢复入口的导入关系生成 `MANIFEST.json` 中的 `runtimeTools`。这些工具缺失或哈希不符时保留待处理清单并阻止启动。纯文档等差异只记录警告，日志区分检查数与通过数。
 
 正式进程对外启动失败与只读探测失败区分处理：正式版本可能已触及主机设置或运行态，只标记 `recovery-required`，保留锁、备份和诊断状态，不自动覆写运行中的程序或数据。独立于游戏服务器的离线工具 `node scripts/recover-release.mjs --backup release-<id> --port <游戏端口> --confirm` 只在端口空闲、备份内容逐文件验证且恢复目标与记录一致时恢复；先后回退，不能把不同时间点的反向补丁当成独立完整快照。
 
-控制台「维护与扩展 → 更新备份与空间」显示占用，默认保留最近 2 个验证通过的更新前恢复点，可设 1–20 个；最新已验证恢复点、进行中的事务以及需要恢复 / 检查的备份不可自动清除。日志和状态在 `logs/release-update-status.json` 与 `logs/release-restart.log`；正式启动在验证完成前不会显示“已安装”。回退保留主机原有设置和记录，不做格式逆迁移。
+离线恢复会先检查文件，再记录事务和进度，逐个在同目录校验临时副本并替换。中途遇到文件占用时，解除占用后重跑同一命令。恢复工具只接受记录中的当前内容，或本次事务已处理到的原版内容。遇到其他更改会列出冲突路径，保留备份供检查。仅修复素材的备份不写版本记录。恢复全部完成后，挂起的启动器替换任务会被取消。
+
+控制台「维护与扩展 → 更新备份与空间」由后台线程统计占用，缓存最多 30 秒，手动刷新可重新统计，默认保留最近 2 个验证通过的更新前恢复点，可设 1–20 个；最新已验证恢复点、进行中的事务以及需要恢复 / 检查的备份不可自动清除。日志和状态在 `logs/release-update-status.json` 与 `logs/release-restart.log`；正式启动在验证完成前不会显示“已安装”。回退保留主机原有设置和记录，不做格式逆迁移。
 
 解压、与本机素材逐文件比较及暂存校验由 `release-stage-worker.js` 工作线程执行，不占用服务主线程；线程退出后才允许安装或清理暂存目录。停服后的安装器仍会重新校验素材，发现期间被修改的文件时拒绝安装。
 
@@ -421,7 +438,7 @@ LOBBY → INFO_CHECK → BAND_DRAFT → BATTLE_CHECK
 - 没有 `.sig` 的版本（`v0.2.5-extended.2` 及更早）：版本列表和校验值（`SHA256SUMS.txt` 或 API 的 `digest`）都必须直连或经主机自己的代理从 GitHub 取得，ZIP 本身仍可走镜像。列表来自镜像时 `releaseView` 给出不可安装原因。请求经过哪条路由由 `createUpdateRequest` 作为 `consume` 的第二个参数传出，更新器按标签记在 `listedVia`，安装时以 `listing` 传给 `downloadAndStage`。
 - 旧版控制台不认识 `.sig`，照旧按 SHA-256 安装新版，不受影响。
 
-`package.json` 是上游游戏版本，扩展标签由 `server/release-version.js` 的 `RELEASE_TAG` 记录，**每次扩展发布必须更新**，并同步 README、HANDOFF §2、本文第 1 节的「当前版本」和 LOCAL-CHANGELOG 最新一节的标题（`test/local-docs-version.test.js` 会检查）。打包后在附件目录运行 `node tools/release-sign.mjs sign <标签> <目录>`，生成 `SHA256SUMS.txt` 与 `SHA256SUMS.txt.sig`，再用 `verify` 复核，两者都上传到 Release。私钥默认在 `~/.stronghold-release/release-ed25519.pem`（`SP_RELEASE_KEY` 可改），不进 Git、不进发布包，需要另外备份。换密钥时，用旧密钥签一个把新公钥加进 `RELEASE_PUBLIC_KEYS` 的版本，下一版再去掉旧公钥。私钥丢失时，用新公钥发一个不带 `.sig` 的版本：已安装的控制台按未签名规则，只在直连 GitHub 时安装它。只有在没有私钥的机器上才用 `keygen` 生成新密钥。安装器另在 `logs/release-version.json` 写入实际安装标签与源码指纹（优先扩展版本文件，无该文件时使用入口文件）；指纹和基础版本均匹配时允许记录较旧标签，正确识别回退。手动替换源码使指纹失效后使用源码声明，兼容旧标记时仍不让较旧标签覆盖声明。打包必须包含 `scripts/apply-release-update.mjs`、运行依赖 undici 和复用的 `tools/assets/sources.mjs`；ZIP 读取器放在 `server/` 与打包器共用。启动时看到安装锁会等复制完成后退出，让 supervisor 再启动一份读取新文件的进程。
+`package.json` 是上游游戏版本，扩展标签由 `server/release-version.js` 的 `RELEASE_TAG` 记录，**每次扩展发布必须更新**，同步更新 README、HANDOFF §2、本文第 1 节的「当前版本」、LOCAL-CHANGELOG 最新一节的标题，以及部署与脚本说明。同步核对 `site/catalogue.json` 的 `forkRelease` 和图文，再运行 `node --test test/site.test.js test/local-docs-version.test.js`。打包前确认新增模块已经被 Git 跟踪，签名前确认工作区干净，版本与目标标签一致，已有同名标签时还须核对其提交与 HEAD 相同。打包后在附件目录运行 `node tools/release-sign.mjs sign <标签> <目录>`，生成 `SHA256SUMS.txt` 与 `SHA256SUMS.txt.sig`，再用 `verify` 复核，两者都上传到 Release。私钥默认在 `~/.stronghold-release/release-ed25519.pem`（`SP_RELEASE_KEY` 可改），不进 Git、不进发布包，需要另外备份。换密钥时，用旧密钥签一个把新公钥加进 `RELEASE_PUBLIC_KEYS` 的版本，下一版再去掉旧公钥。私钥丢失时，用新公钥发一个不带 `.sig` 的版本：已安装的控制台按未签名规则，只在直连 GitHub 时安装它。只有在没有私钥的机器上才用 `keygen` 生成新密钥。安装器另在 `logs/release-version.json` 写入实际安装标签与源码指纹（优先扩展版本文件，无该文件时使用入口文件）；指纹和基础版本均匹配时允许记录较旧标签，正确识别回退。手动替换源码使指纹失效后使用源码声明，兼容旧标记时仍不让较旧标签覆盖声明。打包必须包含 `scripts/apply-release-update.mjs`、运行依赖 undici 和复用的 `tools/assets/sources.mjs`；ZIP 读取器放在 `server/` 与打包器共用。启动时看到安装锁会等复制完成后退出，让 supervisor 再启动一份读取新文件的进程。
 
 对局操作：`rewind`（`value` 为回合数，空则最新）、`endPrep`、`pause`（仅独立模拟）、`endMatch`、`enemyPick`（`{ round, id }`，指定某回合的敌人组合，`id` 为空恢复原定）、`battleWin` / `battleLose`（`{ field, battleId?, n? }`，仅客户端战斗）、`prepTimer`（同设置页的休整期配置，`null` 恢复跟随控制台）。旧 `timerScale`（0.1–10）兼容为仅设置本房间休整期倍率。
 
@@ -436,7 +453,7 @@ LOBBY → INFO_CHECK → BAND_DRAFT → BATTLE_CHECK
 - **装备超库存确认（`v0.2.4-extended.4` 起）**：`item` 仍支持字符串 ID；库存不足返回 `ITEM_STOCK_CONFIRM`，没有状态变化。页面弹出「是，强制加入 / 否」确认框，Esc 取消；只有点是才重发 `{ id, force: true }`。`pieceEquip` 直接装备也使用相同确认码，保留 `{ target, item }` 并在确认后补 `force: true`；不允许未经确认绕过库存。此入口仅在已鉴权的本机控制台，普通游戏协议不能调用。`acquireItem.forceStock` 给实际超限的装备记 `adminStockCopies`，合成累加授权份数，回档随棋子快照恢复；库存仍按全部普通 1 / 进阶 2 计数，审计只扣除明确授权的份数，普通装备超限仍报错。容量已满仍拒绝，操作日志区分首次拒绝和确认后的发放。
 
 - **每回合记录**：`history.js` 的 `recordRound(m)` 在 `settle()` 结尾写一条 `{ round, enemy, players: [...] }`。`enemy` 是这回合的敌人组合（类型、特殊 / 普通 / 精英的名字、是否控制台指定）。每个玩家有 LP、剩余金币、商店等级、累计花费 / 伤害 / 漏怪 / 击杀，以及本回合的扣血、漏怪、击杀、伤害、是否无伤、每个造成伤害的干员（来自 `lastResults` 的 `unitStats`，召唤物不算）。领袖战回合不经过 `settle()`，在 `_finishFinal()` 完成结果统计后、进入下一回合前立即记录，避免第 14 回合进入隐秘核心时漏记；`finish()` 按回合去重补记。未结算的休整期 / 作战期手动终止不复用上一回合明细。旧记录的缺失逐干员数据不能由总伤害推回。`history` 在 `MATCH_KEYS` 里，回档时自动截断，被放弃的回合不保留。
-- **伤害的含义**：模拟器记的是实际从敌人身上扣掉的生命值（减防、减抗、护盾之后，不算溢出，`server/sim/damage.js` 的 `applyHpLoss`）。同一波怪全部击杀时，几个玩家的伤害基本相同，等于这波怪的总血量；差别来自漏怪、悬赏怪、敌人回血或召唤。元素损伤不扣血，不计入。联防里的伤害只进累计数，不分干员。游戏结算页的「造成伤害」是同一个数。
+- **伤害的含义**见 `server/sim/attack/health.js` 的 `applyHpDecrease`。模拟器记录减防、减抗和护盾结算后实际扣掉的生命值，不算溢出。同一波怪全部击杀时，几个玩家的伤害基本相同，等于这波怪的总血量。差别来自漏怪、悬赏怪、敌人回血或召唤。元素损伤不扣血，不计入。联防里的伤害只进累计数，不分干员。游戏结算页的「造成伤害」是同一个数。
 - **累计数据**：直接读 `ps.stats`（`statsOf()`），实时。`gold` 是花掉的金币，`fundsGained` 含利息、悬赏和控制台加的。
 - **操作日志**：`handleAction` 每次执行后写进 `room.adminLog`（最多 100 条，失败的也记，`closeRoom` 不记），跨对局保留到房间关闭。
 - **对局记录**：`startAdmin` 包装了 `lobby.onMatchEnd`（`onEnd` 闭包按属性名调用它，所以实例上的包装会生效；这样不用改上游的 `lobby.js`），在原函数清掉 `room.match` 之前写 `logs/results/<时间>-<房间>.json`：`{ savedAt, room, mode, difficulty, result, history }`。`result` 是 `buildResult` 的结算数据，阵容、道具、盟约、分队补上了名字，`stats` 合并了 `statsOf()`。写文件失败只记日志，不影响对局。同一份数据精简后存在 `room.adminLastMatch`，房间卡片据此显示「上一局统计」，下一局开始后换回本局。`startAdmin({ resultsDir })` 可以改目录（测试用临时目录）；`SP_ADMIN=0` 时不存记录。
@@ -546,7 +563,7 @@ LOBBY → INFO_CHECK → BAND_DRAFT → BATTLE_CHECK
 
 ## 8. 联动干员进自选池
 
-上游以版权为由把联动 6★ 排除在自选池外（`tools/build-data.mjs` 的 `DIY_EXCLUDED_TEAMS` 按阵营、`DIY_EXCLUDED_NUMBER_PREFIXES` 按编号前缀）。本分支的决定（2026-10-09）是把联动干员放进来：charId 列在同一文件里的 `DIY_COLLAB_ALLOWED`，再按下面的步骤重新生成。7 名全部加入：0.2.2 的自选池 71 → 78，当前 0.2.3 为 72 → 79。
+本分支将 7 名联动干员的 charId 列入 `tools/versions/diy-collabs.mjs` 的 `DIY_COLLAB_ALLOWED`。0.2.2 当时的自选池由 71 增至 78 名，0.2.3 由 72 增至 79 名。自 [v0.4.2-extended.4](RELEASE-V0.4.2-EXTENDED.4.md) 起，六个赛季的 5 阶和 6 阶自选编队均可使用这些干员。维护时须按版本检查各自的候选、自选槽和盟约映射。
 
 ### 已加入
 
@@ -781,7 +798,7 @@ WPF `--render-preview` 生成默认、在线演示、紧凑和端口占用演示
 
 ### 四版本默认开放与启动参数（2026-10-25）
 
-未配置启用列表时开放四个注册玩法版本，默认选中第二期下半。既有大厅选择、房间一致投票和历史版独立宿主直接沿用；本地七名联动仍只属于默认版。`scripts/launch.mjs` 与 `scripts/host-launcher.mjs` 新增 `--versions all|id,id` 和 `--version-default id`，可显式限制单版或选择默认版。参数只影响新启动的进程，图形启动器从服务端继承四版默认。历史版仍展示已有预览与规则推算提示；默认开放不表示完成长时压力或正式发布验收。本次实现后按用户要求不再运行测试。
+2026-10-25 当时开放四个玩法版本，默认选中第二期下半。现已开放六个版本，默认选中第三期下半，七名联动干员在各期均可自选。已有玩家保留大厅选择。房间切换版本仍需一致投票，历史版本沿用独立宿主。`scripts/launch.mjs` 与 `scripts/host-launcher.mjs` 新增 `--versions all|id,id` 和 `--version-default id`，可显式限制单版或选择默认版。参数只影响新启动的进程，图形启动器从服务端继承四版默认。历史版仍展示已有预览与规则推算提示；默认开放不表示完成长时压力或正式发布验收。本次实现后按用户要求不再运行测试。
 
 ### 上游与扩展更新说明（2026-10-25）
 
@@ -897,7 +914,7 @@ WPF `--render-preview` 生成默认、在线演示、紧凑和端口占用演示
 
 ### 控制台同时更新 Windows 启动器（2026-10-26）
 
-Windows 控制台升级、回退或同版修复时，若 Release 包含启动器附件，在游戏包准备后继续下载启动器。要求同一标签的 Ed25519 签名和 SHA-256；附件损坏、未签名、路径或 EXE 格式异常在停服前拒绝。非 Windows 不下载，旧 Release 无附件保留原版。
+同版修复素材会保留启动器。Windows 控制台升级或回退程序时，若 Release 包含启动器附件，在游戏包准备后继续下载启动器。要求同一标签的 Ed25519 签名和 SHA-256；附件损坏、未签名、路径或 EXE 格式异常在停服前拒绝。非 Windows 不下载，旧 Release 无附件保留原版。
 
 安装目标为游戏根目录 StrongholdProtocolLauncher.exe，以及新版启动器在所选实例 logs/launcher-location.json 自行登记的绝对路径和精确哈希；不扫描任意 EXE。游戏和启动器共用更新备份，失败及手动回滚同时恢复；原先不存在的根目录 EXE 回滚时移除。
 
@@ -934,7 +951,7 @@ EXE 占用或暂不可写时保留已验签载荷和受保护备份，控制台�
 回归入口：`node --test test/ui/loadout-presets.test.js`；真实UI：`SP_E2E=1 node --test test/ui/loadout-presets.e2e.test.js`（Windows需设置CHROME_PATH）。
 
 追加版本名单范围：保存全部配置、所选版本全部干员、所选版本独有干员三选一；后两项按官方chess可调配名单的charId计算，可勾选多个版本取并集。
-独有必须在其他三个版本均不存在，第一期上下半当前没有独有项；空范围不允许保存无意义的干员快照。
+名单仅从本服开放的版本读取。六个版本均开放且名单加载完整时才能筛选独有干员，要求该干员在其余五个版本均不存在。空范围无法保存干员快照。
 scope记录mode/versions/charIds，缺省仍保持旧预设全局行为；应用、更新与脏标记都只处理保存时名单，皮肤与锁定同样限名单。
 读入兼容预设库v1；首次保存名单范围升为v2，旧页面明确拒绝较新库，避免把名单快照误作全局覆盖。
 随机皮肤策略本身为全局开关，UI显式提示；自选版本勾选与干员名单彼此独立。复制已有预设保留原范围，不能凭空扩大。

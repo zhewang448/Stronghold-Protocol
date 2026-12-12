@@ -57,10 +57,13 @@ node tools/golden.mjs --fast --list              # list only the fast subset
 GOLDEN_FULL=1 node --test test/golden.test.js   # the whole corpus (≈ 20 s with 4 worker threads)
 node --test test/golden.test.js                 # the fast subset
 npm run golden                                  # the same comparison from the tool (all families, a short report)
+npm run golden -- --version act3autochess@V3_1_1 # all families for a specific version
 npm run golden:update                           # recompute and rewrite test/golden/*.json
 node tools/golden.mjs --twice                   # determinism: the corpus twice in one process, the second pass reversed
 ```
 
+- **Version coverage.** With no version flag, the tool uses `act2autochess`. CI checks each registered
+  version independently. See [the local commands](../../docs/CI.md) to reproduce the matrix.
 - **A refactor commit must never change these files.** Run `GOLDEN_FULL=1 node --test test/golden.test.js` before
   committing it. If a digest moves, the refactor changed behaviour: find out why (the first differing value of `snaps`
   says when two runs parted, in 10-game-second steps) instead of updating the files.
@@ -238,3 +241,10 @@ The six corpora live under `<versionSlug>/`; root JSON files remain the default.
 - `fields.json`（3）`boss-boss_2-pair`、`boss-boss_3-solo`、`hidden-boss_9-solo`
 - `matches.json`（9）`solo-HARD-1`、`solo-ABYSS-1`、`solo-ABYSS-2`、`coop2-HARD-4`、`coop3-ABYSS-5`、`coop4-ABYSS-7`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-1-unowned-roster`
 - `roster.json`（10）`roster-006`、`roster-008`、`roster-015`、`roster-017`、`roster-018`、`roster-019`、`roster-022`、`roster-029`、`roster-033`、`roster-046`
+
+## 规程贝洛内三技能「牵绊」（2026-12-12）
+
+两期官方表的 `skchr_demetr_3.overrideTokenKey` 均指向 `token_10065_demetr_dmtpos`。生成器补齐非默认技能的召唤物后，贝洛内移动会保留原格。独立重放仅阻止该召唤物生成即可完整复现三场旧摘要，详见 [规则记录](../../docs/history/0.4.0.md)。
+
+- `act3autochess-v3_1/roster.json` 的 `roster-056` 在 13.50 秒首次留下牵绊，击杀 39 → 77，漏怪 39 → 1，结束从 205.43 秒清场变为 230 秒超时。
+- `act3autochess-v3_1_1/roster.json` 的 `roster-055` 在 115 秒首次留下牵绊，玩家阵亡次数 3 → 4。该版 `roster-056` 在 140.17 秒首次留下牵绊，战斗时长 221.50 → 220.37 秒。
