@@ -36,6 +36,7 @@ import { diyPool, diySlot, diySlotIds, isPrototypePick } from '../shared/diy.js'
 import { checkDiyPicks } from '../shared/protocol.js';
 import { setGameData, itemEffectKey, itemIdsWithEffect, officialItemIdsWithEffect, isMutationCell, mutationCellIds } from '../server/sim/content/support/index.js';
 import { BATTLE_EFFECT_IDS, DEFAULT_ITEM_KEYS, battleEffectOf, hasBattleEffect, hammerKeys } from '../server/sim/content/items/battle.js';
+import { PlayerEconomy } from '../server/match/player/economy.js';
 import { PlayerPrep } from '../server/match/player/prep.js';
 import { applyPatches } from '../shared/plugins/patch.js';
 import { itemMetaBindings } from '../server/sim/content/items/meta.js';
@@ -628,6 +629,7 @@ test('凯瑟琳: picking the cell of the match\'s data from her offer uses the a
     const ps = {
       _gate: () => null, offers: [{ source: 'band:band_cathy', slots: [{ kind: 'item', id, price: 0 }] }], hand: [null], funds: 0,
       gd: { raw: data, item: (x) => data.items[x] ?? null }, counters: {},
+      _gainDisplayed: PlayerEconomy.prototype._gainDisplayed,
       acquireItem: () => true, spend() {}, _afterSpend() {}, recompute() {},
     };
     assert.deepEqual(PlayerPrep.prototype.pickReward.call(ps, 0), { ok: true });
