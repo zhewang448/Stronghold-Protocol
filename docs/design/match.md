@@ -52,7 +52,7 @@ LOBBY(room) → INFO_CHECK (co-op 25 s; solo and any single-human match untimed 
 ```
 Solo FUNNY has 9 rounds (boss at R9); everything is read from `data/config.json → modes[modeId]`.
 
-领袖战的共享血池和队伍生命按服务端处理扣减的先后顺序判定。首个归零条件锁定胜负，服务端统一模拟时等当前步结束再收尾。启用客户端战斗和控制台录像时，即使开战时无人能主持，服务端仍逐场记录输入和结算结果。共享血池录像仅供查看。
+领袖战的共享血池和队伍生命按服务端处理扣减的先后顺序判定。首个归零条件锁定胜负。服务端统一模拟时，所有战场在当前步结束后一起停止，先处理的战场不会多执行一步或额外获得盟约层数。启用客户端战斗和控制台录像时，即使开战时无人能主持，服务端仍逐场记录输入和结算结果。共享血池录像仅供查看。
 
 The extension adds a first-slot `sp_random_strategy` card (name and LP `?`) to the strategy draft. It is a reveal-on-assignment choice: the server
 draws one still-free allowed strategy from `rngDraft`, records the selected real strategy as the player pick, and grants

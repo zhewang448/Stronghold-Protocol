@@ -578,9 +578,9 @@
           "title": {"id":"comment_3","name":"不朽盟约","picId":"comment_icon_1_2","text":"目标生命值损失最少"},
           "trophies": 3,
           "reward": 0,
-          "stats": {"activatedLayers":186,"bossDamage":311691,"dmgDealt":1893801,"gold":143,"itemsEquipped":5,"kills":271,"leaks":0,"lpLost":0,"merges":4,"perfectRounds":13,"refreshes":34},
+          "stats": {"activatedLayers":185,"bossDamage":311691,"dmgDealt":1893801,"gold":143,"itemsEquipped":5,"kills":271,"leaks":0,"lpLost":0,"merges":4,"perfectRounds":13,"refreshes":34},
           "lineup": ["3_06_a@12,3","5_05_a@12,7","5_diy2_a@12,8","4_01_a@11,6","3_16_b@11,7","5_diy1_a@11,8","4_23_a@10,7","5_19_a@10,8"],
-          "bonds": ["deputShip 0/66","docShip 0/29","indomShip 0/1","preciShip 1/79","steadShip 0/51","swiftShip 0/54","visiShip 1/25","yanShip 2/82"]
+          "bonds": ["deputShip 0/66","docShip 0/29","indomShip 0/1","preciShip 1/78","steadShip 0/51","swiftShip 0/54","visiShip 1/25","yanShip 2/82"]
         },
         "ai_2": {
           "alive": true,

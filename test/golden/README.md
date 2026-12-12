@@ -242,6 +242,10 @@ The six corpora live under `<versionSlug>/`; root JSON files remain the default.
 - `matches.json`（9）`solo-HARD-1`、`solo-ABYSS-1`、`solo-ABYSS-2`、`coop2-HARD-4`、`coop3-ABYSS-5`、`coop4-ABYSS-7`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-1-unowned-roster`
 - `roster.json`（10）`roster-006`、`roster-008`、`roster-015`、`roster-017`、`roster-018`、`roster-019`、`roster-022`、`roster-029`、`roster-033`、`roster-046`
 
+## 领袖战共享血池归零（2026-12-12）
+
+`act3autochess-v3_1/matches.json` 仅更新 `coop4-FUNNY-6`。第 14 回合第 1339 帧，共享血池归零，队伍生命剩余 116。以前先结算的战场会再运行第 1340 帧，黑键的驻场效果因此额外触发一次。按[领袖战规则](../../docs/design/match.md#扩展版同盟的卡池与战斗速度)在归零步结束所有战场后，`ai_1` 的精准层数从 79 变为 78，激活总层数从 186 变为 185。胜负、伤害和其余记录保持一致。仅恢复旧版胜利时的收尾时机即可复现旧摘要。
+
 ## 规程贝洛内三技能「牵绊」（2026-12-12）
 
 两期官方表的 `skchr_demetr_3.overrideTokenKey` 均指向 `token_10065_demetr_dmtpos`。生成器补齐非默认技能的召唤物后，贝洛内移动会保留原格。独立重放仅阻止该召唤物生成即可完整复现三场旧摘要，详见 [规则记录](../../docs/history/0.4.0.md)。
