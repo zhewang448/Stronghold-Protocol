@@ -74,6 +74,19 @@ test('package records transitive runtime tools and update helpers, and checks th
   assert.throws(() => runtimeToolFiles(src, new Set(all.filter(rel => rel !== 'tools/extra.mjs'))), /missing runtime dependency/);
 });
 
+test('the server API and admin can load together in a fresh ESM process without starting a listener', () => {
+  // A warm module cache masks the unsettled top-level await on Node 22.23.5.
+  const child = spawnSync(process.execPath, ['--input-type=module', '--eval', `
+    import assert from 'node:assert/strict';
+    import { startServer } from './server/index.js';
+    import { startAdmin } from './server/admin.js';
+    assert.equal(typeof startServer, 'function');
+    assert.equal(typeof startAdmin, 'function');
+  `], { cwd: new URL('../', import.meta.url), encoding: 'utf8', timeout: 30000, windowsHide: true });
+  assert.ifError(child.error);
+  assert.equal(child.status, 0, child.stderr);
+});
+
 test('legacy startup rejects a missing static import before loading the app and respects recovery and probe modes', t => {
   const root = temp(t);
   const files = {
