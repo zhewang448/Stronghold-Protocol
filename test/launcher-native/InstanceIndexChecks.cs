@@ -21,11 +21,20 @@ static class InstanceIndexChecks
         try
         {
             var index=Path.Combine(work,"index");var managed=Path.Combine(work,"managed");
-            var one=Make("one");var two=Make("two");var direct=Make("managed/direct");var deep=Make("managed/container/deep");
+            var one=Make("runneradmin/token-fixtures/one");var two=Make("two");var direct=Make("managed/direct");var deep=Make("managed/container/deep");
             InstanceIndex.Register(one,3000,index);InstanceIndex.Register(one,3001,index);
             Check(Directory.GetFiles(index,"*.json").Length==1,"register same root atomically without duplicate entries");
             var json=File.ReadAllText(Directory.GetFiles(index,"*.json")[0]);
-            Check(!json.Contains("token") && !json.Contains("admin") && json.Contains("3001"),"discovery metadata excludes credentials and updates port");
+            // A valid root can contain "admin" or "token", including the Windows runner's profile.
+            using var record = JsonDocument.Parse(json);
+            var metadata = record.RootElement;
+            Check(metadata.EnumerateObject().Select(field => field.Name).Order(StringComparer.Ordinal)
+                    .SequenceEqual(["format", "port", "root", "updatedAt"])
+                && metadata.GetProperty("format").GetInt32() == 1
+                && metadata.GetProperty("root").GetString() == one
+                && metadata.GetProperty("port").GetInt32() == 3001
+                && metadata.GetProperty("updatedAt").TryGetDateTimeOffset(out _),
+                "discovery metadata excludes credentials and updates port");
             await Task.WhenAll(Task.Run(()=>InstanceIndex.Register(one,3000,index)),Task.Run(()=>InstanceIndex.Register(two,3002,index)));
             Check(InstanceIndex.Read(index).Length==2,"independent instance writers retain both index records");
             File.WriteAllText(Path.Combine(index,"broken.json"),"broken");
