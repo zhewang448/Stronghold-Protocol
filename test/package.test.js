@@ -282,6 +282,29 @@ test('required local art: full includes it; lite, missing/empty/broken manifests
   }
 });
 
+test('required local art rejects a stale summon manifest even when every listed file exists (#32)', (t) => {
+  const { dir, put } = fakeCheckout();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const id = 'token_10073_morphs_ghost';
+  const group = `spine/token/${id}`;
+  const spineLocal = { group, skel: 'ghost.skel', atlas: 'ghost.atlas', textures: ['ghost.png'], anims: { idle: 'Idle' } };
+  put('data/assets.json', JSON.stringify({ tokens: { [id]: { spineLocal } } }));
+  const local = JSON.parse(fs.readFileSync(path.join(dir, 'data/local-assets.json'), 'utf8'));
+  const check = (requireLocalArt) => plan(dir, { requireLocalArt, allowDirty: true, scan: false, measure: false }).problems;
+  assert.deepEqual(check(false), [], 'local overlays remain optional for ordinary builds');
+  assert.ok(check(true).some((p) => p.includes(group)), 'group missing');
+  local.groups[group] = {};
+  for (const name of [spineLocal.skel, spineLocal.atlas, ...spineLocal.textures]) {
+    const url = `/assets/local/${group}/${name}`;
+    put(`public${url}`);
+    local.groups[group][name] = { path: url };
+    local.count++;
+    put('data/local-assets.json', JSON.stringify(local));
+    if (name !== 'ghost.png') assert.ok(check(true).some((p) => p.includes(group)), 'incomplete group');
+  }
+  assert.deepEqual(check(true), []);
+});
+
 test('dry-run on a temporary checkout: the full and the lite file lists, the summary, nothing written', () => {
   const { dir } = fakeCheckout();
   try {

@@ -1,4 +1,4 @@
-// test/local-token-models.test.js — the token (summon) models only the local client has (0.2.0): 40 summon overlays — most of the
+// test/local-token-models.test.js — the token (summon) models only the local client has: 43 summon overlays — most of the
 // 自选 picks' (data/backups.json `tokens`), 凯瑟琳's 爬行号·防护单元 and 凛御银灰's 风雪之眼 — have no battle Spine in
 // any community dump (fetch-assets reported "missing skel"), so the client drew their avatar diamond. Their official
 // skeletons come from the battle token packs of the local client (tools/local-extract/extract.py TOKEN_SPINES →
@@ -56,8 +56,7 @@ function localManifest(ids, drop = null) {
 describe('the 自选 summon models from the local client are an optional overlay', () => {
   test('the committed metadata: the TOKEN_SPINES of extract.py, each a skeleton + same-stem atlas + pages, its roles on its own clips', () => {
     assert.equal(IDS.length, 43);
-    if (TOKEN_SPINES) assert.deepEqual(IDS, [...TOKEN_SPINES, 'token_10018_robrta_mach', 'token_10037_mitm_trshrb', 'token_10073_morphs_ghost'].sort(),
-      'the default extraction list plus regulation-only summons and 卡尔顿 (extracted, not in TOKEN_SPINES)');
+    if (TOKEN_SPINES) assert.deepEqual(TOKEN_SPINES, IDS, 'full extraction includes every season’s summon models');
     for (const id of IDS) {
       const m = COMMITTED[id];
       assert.match(m.skel, /\.skel$/, id);

@@ -119,6 +119,20 @@ describe('official skill effects in headless Chrome', { skip }, () => {
     return { img: decodePng(Buffer.from(buf)), plan, ...geo };
   }
 
+  test('第三期下半: 莫菲丝 and 镜匠 draw their own skill effects (#32)', async () => {
+    for (const [unit, s, key, script = [['on'], 12]] of [
+      ['char_4152_morphs', 0, 'morphs_skill_01_start_01', [['on'], ['attack'], ['off'], 8]],
+      ['char_4152_morphs', 1, 'morphs_skill_02_buff_01'],
+      ['char_4152_morphs', 2, 'morphs_skill_03_buff_01'],
+      ['char_4169_caledo', 0, 'caledo_skill_01_buff_01', [['sp', 10], 30]],
+      ['char_4169_caledo', 1, 'caledo_skill_02_buff_01'],
+    ]) {
+      const r = await shot(key, unit, { s }, script);
+      assert.ok(r.keys.includes(key), `${key} in ${r.plan.sid}: ${r.keys}`);
+      assert.ok(changed(r.img, r.src.x, r.src.y, 90) > 20, key);
+    }
+  });
+
   test('克莱门莎 S1 (an instant skill with its attack): the skill\'s cast on her and its hit on the dummy', async () => {
     const r = await shot('clemnt-s1', 'char_4231_clemnt', { s: 0, kind: 'none', dist: 1 }, [['on'], ['attack'], ['off'], 8]);
     assert.equal(r.plan.sid, 'skchr_clemnt_1');

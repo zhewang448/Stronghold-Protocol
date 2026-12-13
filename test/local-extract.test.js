@@ -11,6 +11,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { VERSIONS } from '../shared/versions.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = path.join(ROOT, 'tools/local-extract');
@@ -161,14 +162,18 @@ with tempfile.TemporaryDirectory() as tmp:
     assert.equal(enemySpines.sub, 'spine/enemy');
     // every listed id is a token of the game data without a web model (data/assets.json tokens[id].spine), sorted, unique
     const ids = tokenSpines.ids;
-    assert.equal(ids.length, 40);
+    assert.ok(ids.includes('token_10073_morphs_ghost'), '卡尔顿 is included even in a fresh full extract (#32)');
     assert.deepEqual([...ids].sort(), ids);
     assert.equal(new Set(ids).size, ids.length);
-    const tokens = JSON.parse(readFileSync(path.join(ROOT, 'data/tokens.json'), 'utf8'));
-    const backups = JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8'));
+    const tokens = new Set();
+    for (const { dir } of VERSIONS) {
+      const read = (name) => JSON.parse(readFileSync(path.join(ROOT, 'data', dir, name), 'utf8'));
+      for (const id of Object.keys(read('tokens.json'))) tokens.add(id);
+      for (const id of Object.keys(read('backups.json').tokens)) tokens.add(id);
+    }
     const web = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8')).tokens;
     for (const id of ids) {
-      assert.ok(tokens[id] || backups.tokens[id], `${id}: a token of the game data`);
+      assert.ok(tokens.has(id), `${id}: a token of the game data`);
       if (id === 'token_10031_swire2_gdtrap') assert.ok(web[id]?.spine, 'champagne has a web skin fallback');
       else assert.equal(web[id]?.spine, undefined, `${id}: no web model`);
     }

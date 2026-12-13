@@ -4,11 +4,8 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { assetCoverage } from '../tools/assets/coverage.mjs';
-import { addManifestEntries, presentationUnion, versionAssetData, versionAssetJobs, versionAudioData } from '../tools/assets/versions.mjs';
-import { localFxIndexPath } from '../tools/assets/cache.mjs';
+import { addManifestEntries, presentationUnion, versionAssetData } from '../tools/assets/versions.mjs';
 import { VERSIONS } from '../shared/versions.js';
-import { loadProfile, pinnedShaOf } from '../tools/versions/profiles.mjs';
-import { sourceOfProfile } from '../tools/versions/sources.mjs';
 import { fxFixture } from './helpers/fxFixtures.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -63,6 +60,61 @@ test('add-only keeps existing nested values, arrays and null while admitting new
   const next = { chars: { old: { avatar: '/new.png', events: ['b'], optional: 'new' }, added: { avatar: '/added.png' } } };
   assert.deepEqual(addManifestEntries(old, next), { ...old, chars: { ...old.chars, added: next.chars.added } });
   assert.deepEqual(old.chars.old.events, ['a']);
+});
+
+test('the full manifest retains both English deployment lines and 车尔尼’s second attack pool', () => {
+  for (const id of ['char_218_cuttle', 'char_4045_heidi']) {
+    assert.deepEqual(assets.audio.voiceEn[id].place, ['023', '024'].map((n) => `/assets/audio/voice/en/${id}/cn_${n}.mp3`));
+  }
+  const { attacks, attackPools } = assets.audio.sfx.units.char_4047_pianst;
+  assert.equal(attacks[1], '/assets/audio/sfx/player/p_imp/p_imp_pianohit_s1.mp3');
+  assert.equal(attackPools[1], 'battle.ON_ABILITY_ON.char_4047_pianst.attack.2');
+});
+
+test('upstream art sync is additive, dry by default and idempotent', (t) => {
+  const f = fxFixture(t);
+  const script = `
+import io, json, runpy, zipfile
+from pathlib import Path
+m = runpy.run_path('tools/sync-upstream-art.py')
+root = Path(${JSON.stringify(f.root)})
+def put(name, doc):
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(json.dumps(doc).encode())
+
+fx = {'index': {'path': '/assets/local/fx/index.json', 'prefabs': 0},
+      'textures': {'path': '/assets/local/fx/textures.json', 'count': 0}}
+docs = {
+    'data/assets.json': {},
+    m['LOCAL']: {'version': 1, 'count': 1, 'groups': {'ui/outer': {'old': {'path': '/assets/old.webp'}}}},
+    m['FX']: {'version': 1, 'count': 2, 'groups': {'fx': fx}},
+    m['INDEX']: {'version': 3, 'units': {'old': 'local'}, 'skills': {}, 'skins': {}, 'projectiles': {}, 'prefabs': {}},
+    m['TEXTURES']: {'version': 1, 'textures': {}},
+}
+for name, doc in docs.items():
+    put(name, doc)
+put('public/assets/old.webp', 'keep')
+docs[m['LOCAL']]['groups']['ui/outer']['new'] = {'path': '/assets/new.webp'}
+docs[m['INDEX']]['units'] = {'old': 'upstream', 'new': 'added'}
+with zipfile.ZipFile(io.BytesIO(), 'w') as z:
+    for name, doc in docs.items():
+        z.writestr(m['PREFIX'] + name, json.dumps(doc))
+    z.writestr(m['PREFIX'] + 'public/assets/new.webp', b'new')
+    z.writestr(m['PREFIX'] + 'public/assets/old.webp', b'old')
+    assert m['sync'](root, z, False) == 1
+    assert not (root / 'public/assets/new.webp').exists()
+    assert json.loads((root / m['LOCAL']).read_bytes())['count'] == 1
+    assert m['sync'](root, z, True) == 0
+    assert m['sync'](root, z, False) == 0
+    assert json.loads((root / m['INDEX']).read_bytes())['units'] == {'old': 'local', 'new': 'added'}
+    assert json.loads((root / m['LOCAL']).read_bytes())['count'] == 2
+    assert (root / 'public/assets/new.webp').read_bytes() == b'new'
+    assert json.loads((root / 'public/assets/old.webp').read_bytes()) == 'keep'
+`;
+  const r = spawnSync(python, ['-B', '-c', script], { cwd: root, encoding: 'utf8' });
+  if (r.error?.code === 'ENOENT') return t.skip('Python not installed');
+  assert.equal(r.status, 0, r.stderr);
 });
 
 test('fx discovery includes each season even when their chess ids collide', (t) => {

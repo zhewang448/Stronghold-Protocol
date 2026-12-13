@@ -23,6 +23,7 @@ import { zipStored } from '../../tools/theme-template.mjs';
 const ENABLED = process.env.SP_E2E === '1' && hasChrome();
 const PACKS = ['ac_n_initial', 'ac_n_iron'].every((id) => existsSync(new URL(`../../public/assets/local/themes/${id}/prefabs.json`, import.meta.url)));
 const CLOSUR = PACKS && existsSync(new URL('../../public/assets/local/themes/ac_s_closur/sprites/special_desc_trap.webp', import.meta.url));
+const EFFECT_ICONS = existsSync(new URL('../../public/assets/local/ui/outer/common_1.png', import.meta.url));
 const REG = 'act3autochess@V3_1';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
@@ -96,6 +97,12 @@ describe('更换主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 and
       await c.click('[data-testid="theme-effects"]');
       await c.page.waitForFunction(() => document.querySelectorAll('.tscr-fx__btn').length === 9, { timeout: 15000 });
       assert.deepEqual(await c.page.evaluate(() => [...document.querySelectorAll('.tscr-fx__btn')].map((b) => Number(b.dataset.effect))), [9, 4, 5, 1, 2, 3, 7, 6, 8]);
+      if (EFFECT_ICONS) {
+        await c.page.waitForFunction(() => [...document.querySelectorAll('.tscr-fx__btn')].filter((b) => {
+          const img = b.querySelector('img.tscr-fx__ico');
+          return img?.naturalWidth && new URL(img.src).pathname.endsWith(`/common_${b.dataset.effect}.png`);
+        }).length === 9, { timeout: 10000 });
+      }
       assert.deepEqual(await c.page.evaluate(() => [...document.querySelectorAll('.tscr-fx__btn')].map((b) => b.textContent.trim())),
         ['模拟开始', '休整阶段', '完美作战', '联防阶段', '机变阶段', '作战结束', '完美连胜', '最终攻势', '领袖伤害']);
       assert.equal(await c.page.evaluate(() => document.activeElement?.dataset?.effect), '9', 'the first effect takes the focus');
@@ -203,6 +210,8 @@ describe('更换主题 (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 and
         const s = JSON.parse(localStorage.getItem('sp.pref.settings') || '{}');
         localStorage.setItem('sp.pref.settings', JSON.stringify({ ...s, themeMotion: false }));
       });
+      // Let the first lobby finish loading the version data before reloading with the new preference.
+      await c.page.waitForNetworkIdle({ idleTime: 300 });
       await c.page.reload({ waitUntil: 'domcontentloaded' });
       await c.page.waitForSelector('.lobby-screen, .title-login', { timeout: 30000 });
       if (await c.exists('.title-login')) await c.enter('凯尔希');

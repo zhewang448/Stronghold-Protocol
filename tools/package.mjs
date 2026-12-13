@@ -105,6 +105,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findSpecifiers } from './check-imports.mjs';
 import { rewriteManifest } from '../server/http/assetViews.js';
 import { mergeLocalManifests, planFromManifests } from '../public/js/assetPack.js';
+import { localSpineEntry } from '../public/js/assets.js';
 import { writePackIndex } from './packs.mjs';
 import { compareReleaseTags, releaseArtifactNames, RELEASE_TAG_PATTERN } from '../server/release-artifacts.js';
 import { RELEASE_TAG } from '../server/release-version.js';
@@ -782,6 +783,14 @@ export function plan(root, opts = {}) {
     if (lite) problems.push('--require-local-art cannot be used with --lite');
     else if (!art.local || ![...localFiles].some((f) => f.startsWith('public/assets/local/'))) {
       problems.push('local-client art required: import public/assets/local/ and data/local-assets.json from the same upstream version full zip, or run node tools/setup.mjs --local');
+    } else {
+      // artPlan checks files named by the installed manifest. An older manifest can omit an entire summon (#32).
+      const assets = readJson(path.join(root, 'data', 'assets.json'));
+      for (const { spineLocal } of Object.values(assets?.tokens ?? {})) {
+        if (spineLocal && !localSpineEntry(spineLocal, localManifest, null)) {
+          problems.push(`missing local summon model: ${spineLocal.group} (refresh local art with --only spine/token)`);
+        }
+      }
     }
   }
   for (const f of files) if (isRefused(f) || isJunk(f)) problems.push(`refused: ${f}`);
