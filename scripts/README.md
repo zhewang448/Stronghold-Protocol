@@ -2,11 +2,11 @@
 
 带 ★ 的是本地新增的脚本（不属于上游仓库），其余来自原项目，详见 [docs/DEPLOY.md](../docs/DEPLOY.md)。
 
-当前版本为 `v0.4.2-extended.5`，基础游戏 0.4.2，配套启动器 1.4.3。程序包包含运行依赖，源码运行请按根目录 README 准备环境。默认开放六个玩法版本，新玩家大厅预选「第三期下半」，已保存的选择优先。多人扩容使用普通启动入口。[本版说明](../docs/RELEASE-V0.4.2-EXTENDED.5.md)
+当前版本为 `v0.4.2-extended.6`，基础游戏 0.4.2，配套启动器 1.4.3。程序包包含运行依赖，源码运行请按根目录 README 准备环境。默认开放六个玩法版本，新玩家大厅预选「第三期下半」，已保存的选择优先。多人扩容使用普通启动入口。[本版说明](../docs/RELEASE-V0.4.2-EXTENDED.6.md)
 
 ## 日常使用（双击即可）
 
-Windows 服主可下载[启动器 1.4.3](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.5/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，解压后按[启动器说明](../launcher/README.md)新建或导入实例。游戏分包和更新文件见[正式发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)。
+Windows 服主可下载[启动器 1.4.3](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.6/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，解压后按[启动器说明](../launcher/README.md)新建或导入实例。游戏分包和更新文件见[正式发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)。
 启动器配合同版目录使用，提供环境检查、本机 / 局域网 / 公网隧道、地址复制、日志和安全服务控制；
 关闭窗口保留后台服务，停止服务请点击「停止服务器」。
 

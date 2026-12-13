@@ -16,7 +16,7 @@ python -m http.server 8080 --directory .cache/site-dist
 ## 更新内容
 
 - `catalogue.json`：七章和每项的标题、收益、上游流程、入口、默认值、限制、来源与图片标注；条目 ID 同时是稳定深链接。
-- `content-audit.json`：第 110 轮上游源码对照、工作区文件摘要与图片来源。`localBaseCommit` 是图文整理时的本地基线，文本摘要统一按 LF 计算。两库功能对照以锁定版本为准，不能把上游后续进展视为缺失。
+- `content-audit.json`：第 111 轮上游源码对照、工作区文件摘要与图片来源。`localBaseCommit` 是图文整理时的本地基线，文本摘要统一按 LF 计算。两库功能对照以锁定版本为准，不能把上游后续进展视为缺失。
 - `assets/sources.json`：真实截图来源、原图与发布图 SHA-256；配对截图的种子、地图与视口见 `comparison-capture.json`。
 - `DESIGN.md`：已确认的 A 构图和项目视觉；首屏直接复用图鉴实拍，社交分享另附 PNG。
 

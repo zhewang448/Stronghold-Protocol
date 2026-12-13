@@ -28,7 +28,7 @@
 
 安装目录建议使用固定、简短的路径，例如 `C:\Stronghold-Protocol`，并避开 OneDrive 同步目录。以下方式任选一种。
 
-1. **Windows 启动器（推荐）**。下载并解压 [StrongholdProtocolLauncher-v1.4.3-win-x64.zip](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.5/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，双击 EXE，在「新建实例」选择空目录并点击「下载并安装」。启动器会下载和验证所需分包，缺少 Node.js 时也会准备便携版本。选择开服方式后点击「启动服务器」。关闭启动器窗口会保留后台服务。 [Windows 启动器说明](../launcher/README.md)
+1. **Windows 启动器（推荐）**。下载并解压 [StrongholdProtocolLauncher-v1.4.3-win-x64.zip](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.6/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，双击 EXE，在「新建实例」选择空目录并点击「下载并安装」。启动器会下载和验证所需分包，缺少 Node.js 时也会准备便携版本。选择开服方式后点击「启动服务器」。关闭启动器窗口会保留后台服务。 [Windows 启动器说明](../launcher/README.md)
 2. **手动组装分包**。安装 Node.js 22 或更高版本，从[游戏正式发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)下载同版 `*-lite.zip`、`*-common-art.zip`、`*-local-art.zip` 和 `*-fx-art.zip`。将四个 ZIP 中的 `Stronghold-Protocol` 文件夹合并到同一安装目录。需要动态立绘时，再合并同版 `*-dynamic-art.zip`。双击实例内的 `scripts\start-windows.bat` 开服。
 3. **从源码运行**。安装 Node.js 22 或更高版本和 Git，再执行下面的命令。启动脚本会检查依赖和素材，缺失时会准备所需文件。下载中断后可再次运行以续传。
 
@@ -139,7 +139,7 @@ nssm start StrongholdProtocol
 
 从 1.3.0 起，Windows 启动器新建实例时会比较完整包和 Lite 加素材分包的下载量，核验发布签名和各文件。现有实例通过游戏控制台升级。启动器与游戏分别编号，游戏更新不一定附带新启动器。
 
-升级到 `v0.4.2-extended.5` 前请结束对局，备份现有安装和存档。控制台只提供已公开的正式版本。以目标版本签名增量索引中的 `fromTags` 判断当前安装能否直接升级，不能仅凭版本号相邻推定可用。服务重启后请所有玩家刷新页面，载入与主机匹配的回放和联机功能。旧版休整期快照可能因战斗规则变化而失效。
+升级到 `v0.4.2-extended.6` 前请结束对局，备份现有安装和存档。本次增量包仅直接支持 `v0.4.2-extended.5`，已包含新增素材与清单。控制台只提供已公开的正式版本。以目标版本签名增量索引中的 `fromTags` 判断当前安装能否直接升级，不能仅凭版本号相邻推定可用。服务重启后请所有玩家刷新页面，载入与主机匹配的回放和联机功能。旧版休整期快照可能因战斗规则变化而失效。
 
 从源码启动时，第三期下半的莫菲丝中日语音及战斗音效可用同版素材分包补齐，或用官方 Windows 客户端按[提取记录](history/0.4.0.md)准备。
 
@@ -406,14 +406,14 @@ volumes:
 | 各战场的官方场景（沙地等 11 个战场；完整包在提取后带上，精简包和源码可在本机下载并提取，见下） | 3D 棋盘用程序生成的金属地块 |
 | 部分官方界面图标与底板：交流按钮和表情面板的边框、暂停面板、装备替换窗口、干员调配界面、队友状态与漏怪标记、模组类型图标等 | 样式相近的替代图形、图标或文字 |
 | 灼热 / 炽焰源石虫的官方模型 | 染成橙色 / 红橙色的普通源石虫 |
-| 39 个召唤物的官方模型（多数自选召唤物，以及凯瑟琳的爬行号·防护单元、凛御银灰的风雪之眼；公开镜像没有） | 召唤物头像（菱形底板） |
+| 43 个召唤物的官方模型（含第三期下半莫菲丝的卡尔顿） | 召唤物头像（菱形底板） |
 | 官方战斗特效（0.3.0「官方特效」：普攻、弹道、命中、状态、阵亡、部署和技能；`extract.py --only fx --fx-set used` 单独提取，约 8800 个文件、磁盘约 190 MB，清单是 `data/local-fx.json`；完整包附带一份，精简包和源码需要本机提取） | 本作自己绘制的特效，设置里不显示「官方特效」 |
 
 表情（6 套 × 6 个）和「玩法说明」的 19 页教程图公开镜像也有：`node tools/setup.mjs` 会和其他素材一起下载（约 21 MB），不需要客户端；有本地素材时优先显示本地的。
 
 **没有客户端的服务器**可从[本库发布页](https://github.com/zhewang448/Stronghold-Protocol/releases)取与服务器代码同版的 `*-local-art.zip` 和 `*-fx-art.zip`，将其中的素材和清单按原路径合并到实例目录。前者包含 `data/local-assets.json`，后者包含 `data/local-fx.json`。停服合并后重新开服并刷新页面。运行 `node tools/doctor.mjs` 可检查本地素材分组、条目数和 3D 棋盘可用性。
 
-**分组对不上这一版提取器的**：`node tools/setup.mjs` 对照当前提取器会写出的分组（`tools/local-extract/extract.py --print-jobs` 里的 `expectedGroups`，不需要客户端）。少了分组，或清单写的条目数和分组里列出的不一致，会提示已有多少个分组、多少项，这一版期望多少个分组（`expectedGroups` 在本库是 85 个，包含独立的 `ui/ep` 分组；字体 `fonts` 和商店图标 `item` 是可选分组，和 `ui/cursor` 一样全量提取会尝试，缺客户端字体或没有匹配到图标时不写这一组，不算提取不完整，`--print-jobs` 也把 `fonts` 标为 `optional`）。缺的不是战场场景时，请用 `node tools/setup.mjs --local` 重新提取。缺的分组如果全是 `scene/`（某个战场，或共用贴图 `scene/tex`），有客户端时改为 `node tools/setup.mjs --scenes`，没有客户端时改为从同一版本的完整包复制 `public/assets/local` 和 `data/local-assets.json`：`--local` 不会下载战场场景。召唤物模型是 0.2.0 新增的提取项（`spine/token/<id>`）；只想补这一项也可以在提取用的 Python 环境里运行 `tools/local-extract/extract.py --only spine/token`（新文件写入 `public/assets/local/spine/token/`，清单里其他条目保持不变）。官方特效清单 `data/local-fx.json` 是另一步，用项目里的 `.venv-extract/bin/python`（Windows 是 `.venv-extract\Scripts\python.exe`）运行 `tools/local-extract/extract.py --only fx --fx-set used`：没有它只记一行「未提取」，不把本地美术算成失败；有了但分组、条目数或版本不对会单独警告。
+**分组对不上这一版提取器的**：`node tools/setup.mjs` 对照当前提取器会写出的分组（`tools/local-extract/extract.py --print-jobs` 里的 `expectedGroups`，不需要客户端）。少了分组，或清单写的条目数和分组里列出的不一致，会提示已有多少个分组、多少项，这一版期望多少个分组（`expectedGroups` 在本库是 88 个，包含独立的 `ui/ep` 分组；字体 `fonts` 和商店图标 `item` 是可选分组，和 `ui/cursor` 一样全量提取会尝试，缺客户端字体或没有匹配到图标时不写这一组，不算提取不完整，`--print-jobs` 也把 `fonts` 标为 `optional`）。缺的不是战场场景时，请用 `node tools/setup.mjs --local` 重新提取。缺的分组如果全是 `scene/`（某个战场，或共用贴图 `scene/tex`），有客户端时改为 `node tools/setup.mjs --scenes`，没有客户端时改为从同一版本的完整包复制 `public/assets/local` 和 `data/local-assets.json`：`--local` 不会下载战场场景。召唤物模型是 0.2.0 新增的提取项（`spine/token/<id>`）；只想补这一项也可以在提取用的 Python 环境里运行 `tools/local-extract/extract.py --only spine/token`（新文件写入 `public/assets/local/spine/token/`，清单里其他条目保持不变）。官方特效清单 `data/local-fx.json` 是另一步，用项目里的 `.venv-extract/bin/python`（Windows 是 `.venv-extract\Scripts\python.exe`）运行 `tools/local-extract/extract.py --only fx --fx-set used`：没有它只记一行「未提取」，不把本地美术算成失败；有了但分组、条目数或版本不对会单独警告。
 
 **各战场的官方场景**（维护者 2026-10-12 起随完整包提供；精简包和源码安装可以在本机下载）：官方棋盘是每个战场一个做好的场景（11 个战场，其中 9 个是沙地）。提取不全（少了某个战场，或少了共用贴图 `scene/tex`）时，setup 不会把它报成已完成，而是提示已有多少个战场、这一版期望多少。分组都在、但每个战场清单里的 `scene` 记录（kind 为 Scene）不是这一版 `--print-jobs` 的 `scenes.version` 时，同样不算完成：有客户端请重新运行 `node tools/setup.mjs --scenes` 一次，没有客户端则从同一版本的完整包复制。`scene.json` 的网格版本不变，旧场景在重新提取前仍能显示。有客户端时请用 `--scenes` 补；没有客户端时改为从完整包复制，不提示 `--scenes`。已经有一部分战场时，直接回车或等待不会从客户端提取，回答「是」也不会；只有 `--scenes` 或 `--yes` 会。分组都在、只是清单里的场景版本旧了时，仍是这一句提问（默认否，回车和等待不提取）。回答「是」会像第一次一样下载并运行 `extract.py --only scene`；回答「否」会记住，之后不再问。场景包只在赛季开放期间随客户端分发，赛季外的客户端里没有。仓库不存放这些官方文件。有客户端的电脑可以 `node tools/setup.mjs --scenes`（询问或强制下载并提取；`--no-scenes` 跳过）。也可以分两步：`python3 tools/local-extract/fetch_scenes.py`（从官方 CDN 下载赛季版本 `26-04-13-12-31-42_e9b560` 的 33 个场景包，共 22,801,308 字节，放进 `.cache/official-scenes/`；`--list` 只看清单不下载），再用提取环境的 Python 运行 `tools/local-extract/extract.py --only scene`（材质和贴图仍取自本机客户端；`--game` 可指定客户端目录）。没有 Python 3.8+，或 UnityPy / lz4 / Pillow 没装好时，setup 只提示并继续，3D 棋盘用金属地块。没有客户端时贴图取不出来，从同一版本的完整包复制 `public/assets/local/` 和 `data/local-assets.json`。作者估计每个场景在进对局时另下载约 2–7 MB，各场景共用贴图约 3 MB；本机没有跑过提取，完整包因此增加的解压体积没有实测。
 
@@ -429,11 +429,15 @@ volumes:
 
 完整包用于生成独立素材分包和比对更新。扩展版完整包、Lite、增量包与更新索引均直接按完整发行标签命名，无需手动改名。将要发布的附件集中到独立目录，按[分包流程](#本库控制台的增量链与素材分包)生成素材分包，签名后在同一目录复核。检查会拒绝空清单、重复名称、缺件、未签名的目标附件和内容不符的文件。标题页导入示例单独存放。
 
+发布完整包和增量包时加上 `--require-local-art`，核对 `data/assets.json` 声明的召唤物模型能否从 `data/local-assets.json` 解析。旧版 `v0.4.2-extended.1` 至 `.5` 的本地素材分包缺少卡尔顿（#32）。制作修复包时需重新生成 `local` 分包和素材索引，并确认增量包也包含更新后的清单和 `spine/token/token_10073_morphs_ghost/` 下的三个文件。
+
+从 `v0.4.2-extended.5` 的素材目录准备发布时，请先按[上游完整包核对步骤](ASSETS.md#checking-an-extended-installation-against-upstream-v042)补齐界面图、音频和特效。重新生成 `common`、`local`、`fx` 分包和素材索引，检查更新包包含相应清单、特效索引和新增文件。仅更新程序无法补齐旧安装的素材。
+
 ```bash
 npm run package -- --dry-run --list   # 只检查：列出每个文件和大小，不写任何文件（精简包加 --lite）
-npm run package -- --out <目录>        # 完整包 Stronghold-Protocol-<发行标签>-assets.zip
+npm run package -- --require-local-art --out <目录>        # 完整包 Stronghold-Protocol-<发行标签>-assets.zip
 npm run package:lite -- --out <目录>   # 精简包 Stronghold-Protocol-<发行标签>-lite.zip
-npm run package -- --update --from <旧版本的完整包>[,<…>] --out <目录>   # 更新包 Stronghold-Protocol-<发行标签>-update.zip
+npm run package -- --require-local-art --update --from <旧版本的完整包>[,<…>] --out <目录>   # 更新包 Stronghold-Protocol-<发行标签>-update.zip
 node tools/package.mjs --assets --out <目录>   # 素材包 Stronghold-Protocol-v<版本>-import.zip（给「导入素材包」用，不放进 Releases）
 node tools/package.mjs --theme-packs --out <目录>   # 主题包 Stronghold-Protocol-v<版本>-theme-ac_s_closur.zip（给「界面主题 → 导入主题包」用，不放进 Releases）
 ```
@@ -688,7 +692,7 @@ EXE 占用或暂不可写时保留已验签载荷和受保护备份，控制台�
 
 ## 14. 客户端偏好与同盟房规
 
-控制台的客户端设置可下发默认值并锁定玩家修改权限。锁定解除后恢复玩家保存的值。除左下角工具、表情与标点栏、商店余量位置等已有设置外，`v0.4.2-extended.5` 还支持以下选项。
+控制台的客户端设置可下发默认值并锁定玩家修改权限。锁定解除后恢复玩家保存的值。除左下角工具、表情与标点栏、商店余量位置等已有设置外，从 `v0.4.2-extended.5` 起还支持以下选项。
 
 | 客户端偏好 | 初始默认值 |
 | --- | --- |
@@ -700,4 +704,4 @@ EXE 占用或暂不可写时保留已验签载荷和受保护备份，控制台�
 
 玩家的战斗回放按浏览器和站点保存在本机，默认最多 50 局、合计 64 MiB。更换域名或端口前，可在「统计数据 → 对局记录」打开要保留的回放并导出。主机备份不包含玩家的浏览器数据。详细范围见[数据与隐私](PRIVACY.md)。
 
-房主可在「同盟设置 → 便利设置」中调整手动卡池分组和联机投票加速，默认都关闭。手动分组沿用独立卡池的房主修改权限，两种分池方式互斥。联机投票加速有独立的服主默认值和修改权限。开启任意一项后，房间不能公开搜寻队友。详细操作见[本版说明](RELEASE-V0.4.2-EXTENDED.5.md)。
+房主可在「同盟设置 → 便利设置」中调整手动卡池分组和联机投票加速，默认都关闭。手动分组沿用独立卡池的房主修改权限，两种分池方式互斥。联机投票加速有独立的服主默认值和修改权限。开启任意一项后，房间不能公开搜寻队友。详细操作见[同盟协作说明](RELEASE-V0.4.2-EXTENDED.5.md)。
