@@ -3,6 +3,7 @@
 
 import { describe, test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import http from 'node:http';
 import zlib from 'node:zlib';
 import fs from 'node:fs';
@@ -1950,18 +1951,32 @@ describe('per-network limits', () => {
 
 describe('heartbeat and shutdown', () => {
   test('dead sockets are terminated by the heartbeat; silent sockets hit the hello timeout', async () => {
-    const srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, heartbeatMs: 80, helloTimeoutMs: 150 });
+    const srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true });
     try {
+      // Drive real ping/pong rounds explicitly. A busy runner can delay a loopback pong past an 80 ms timer.
+      const { network } = srv;
+      clearInterval(network.heartbeatTimer);
       const url = `ws://127.0.0.1:${srv.port}/ws`;
-      const deaf = await TestClient.connect(url, { wsOptions: { autoPong: false } });
-      await deaf.hello('Deaf');
       const healthy = await TestClient.connect(url);
       await healthy.hello('Healthy');
+      const [peer] = network.conns.keys();
+      assert.ok(peer);
+      const heartbeat = async () => {
+        const pong = once(peer, 'pong', { signal: AbortSignal.timeout(3000) });
+        network.heartbeat();
+        await pong;
+      };
+      const deaf = await TestClient.connect(url, { wsOptions: { autoPong: false } });
+      await deaf.hello('Deaf');
+      await heartbeat();
+      const silent = await TestClient.connect(url);
+      const expired = network.now() + network.opts.helloTimeoutMs + 1;
+      network.now = () => expired;
+      await heartbeat();
       const info = await Promise.race([deaf.closed, delay(2000).then(() => null)]);
       assert.ok(info, 'deaf socket closed');
       assert.equal(info.code, 1006, 'terminated without a close frame');
 
-      const silent = await TestClient.connect(url);
       const silentInfo = await Promise.race([silent.closed, delay(2000).then(() => null)]);
       assert.equal(silentInfo?.code, 4002);
 
