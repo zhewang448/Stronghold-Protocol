@@ -16,19 +16,54 @@ import assert from 'node:assert/strict';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { SnapshotBuffer } from '../../public/js/render/interp.js';
+import { ELEMENT_RING, EP_SPRITES, epSpriteNames, officialRings, resetOfficialRings } from '../../public/js/render/textures.js';
 import { makeBattle } from '../helpers/battleHarness.js';
 import { ELEMENT_ORDER, TICK } from '../../server/sim/constants.js';
 
-let fake, UnitView, EL_BAR, ELEMENT_RING;
+let fake, UnitView, EL_BAR;
 before(async () => {
   fake = installFakePixi();
   ({ UnitView, EL_BAR } = await import('../../public/js/render/units.js'));
-  ({ ELEMENT_RING } = await import('../../public/js/render/textures.js'));
 });
 after(() => fake.restore());
 
 const cam = () => presetCamera('normal', { width: 1280, height: 720 });
 const OP = 'chess_char_1_10_a'; // 古米
+
+test('the official gauge atlas covers every element, including 狂躁', () => {
+  assert.equal(EP_SPRITES.icon.anger, 'sprite_ep_anger_icon');
+  for (const el of ELEMENT_ORDER) {
+    assert.ok(ELEMENT_RING[el], el);
+    assert.ok(EP_SPRITES.icon[el] && epSpriteNames().includes(EP_SPRITES.icon[el]), el);
+  }
+});
+
+test('one unavailable element icon keeps the other official gauges and the enemy discs', async (t) => {
+  t.after(resetOfficialRings);
+  for (const failure of ['none', 'unlisted', 'null', 'reject', 'shared']) {
+    resetOfficialRings();
+    const missing = failure === 'shared' ? EP_SPRITES.back : EP_SPRITES.icon.anger;
+    const assets = {
+      localUrl: (group, name) => name === missing && failure === 'unlisted' ? null : name,
+      async image(name) {
+        if (name === missing && failure === 'reject') throw new Error('missing icon');
+        if (name === missing && failure !== 'none') return null;
+        return { width: 28, height: 28 };
+      },
+    };
+    assert.equal(officialRings(assets), null);
+    await new Promise((resolve) => setImmediate(resolve));
+    const atlas = officialRings(assets);
+    if (failure === 'shared') {
+      assert.equal(atlas, null, 'missing shared artwork uses the procedural rings');
+      continue;
+    }
+    assert.ok(atlas?.official, failure);
+    for (const el of ELEMENT_ORDER) {
+      assert.ok(atlas.op.disc[el] && atlas.enemy.disc[el], el);
+    }
+  }
+});
 
 /** Remaining 元素值 share of the element with the least left (the sim's truth), null without a gauge. */
 function simLeft(u) {

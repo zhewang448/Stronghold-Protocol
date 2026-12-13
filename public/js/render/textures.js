@@ -1328,8 +1328,7 @@ export function itemIconTexture(url, img, color) {
 // plain sprite, render/units.js; since user playtest #6 the gauge is no ring any more, and the discs have a light rim),
 // and the redeploy countdown ring above a knocked-out operator. One 512×576 atlas: RING_STEPS + 1 arc frames (white,
 // clockwise from 12 o'clock) and the discs.
-// Official element colours / glyphs after the client icons (图标 元素 sanity / water / fire / dark), drawn procedurally
-// (the local-client extraction has no general battle HUD sprites).
+// Procedural glyphs for the classic bars and for missing local battle HUD art.
 
 /** Arc frames: `arcs[k]` covers k / RING_STEPS of the circle. */
 export const RING_STEPS = 48;
@@ -1478,7 +1477,10 @@ export const EP_GROUP = 'ui/ep';
 /** The sprites the atlas reads (EP_GROUP names). */
 export const EP_SPRITES = Object.freeze({
   back: 'slider_ep_back', color: 'sprite_ep_color', fill: 'slider_ep_fill',
-  icon: Object.freeze({ neural: 'sprite_ep_icon', erosion: 'sprite_ep_water_icon', burn: 'sprite_ep_fire_icon', apoptosis: 'sprite_ep_dark_icon', necrosis: 'sprite_ep_dark_icon' }),
+  icon: Object.freeze({
+    neural: 'sprite_ep_icon', erosion: 'sprite_ep_water_icon', burn: 'sprite_ep_fire_icon',
+    apoptosis: 'sprite_ep_dark_icon', anger: 'sprite_ep_anger_icon', necrosis: 'sprite_ep_dark_icon',
+  }),
   backEnemy: 'slider_ep_back_enemy', colorEnemy: 'slider_ep_color_enemy', fillBackEnemy: 'slider_ep_fill_back_enemy', fillEnemy: 'slider_ep_fill_enemy',
 });
 /**
@@ -1492,10 +1494,12 @@ export const EP_PREFAB = Object.freeze({
 const EPC = 64;   // atlas cell px (one cell = the back's size)
 let _official = null;
 
-/** The names of every sprite the atlas needs. */
+const EP_SHARED = [EP_SPRITES.back, EP_SPRITES.color, EP_SPRITES.fill, EP_SPRITES.backEnemy,
+  EP_SPRITES.colorEnemy, EP_SPRITES.fillBackEnemy, EP_SPRITES.fillEnemy];
+
+/** Shared artwork followed by the optional operator glyphs. */
 export function epSpriteNames() {
-  const S = EP_SPRITES;
-  return [...new Set([S.back, S.color, S.fill, ...Object.values(S.icon), S.backEnemy, S.colorEnemy, S.fillBackEnemy, S.fillEnemy])];
+  return [...EP_SHARED, ...new Set(Object.values(EP_SPRITES.icon))];
 }
 
 /** Draw `img` centred in a cell at (x, y), `units` = its size in prefab units of a cell `cellUnits` wide. */
@@ -1536,7 +1540,16 @@ export function buildOfficialRings(imgs) {
       const col = imgs[enemy ? S.colorEnemy : S.color];
       drawCentred(c, tinted(col, ELEMENT_RING[el].disc), ...at, g.cell, col.width, col.height);
       if (enemy) drawCentred(c, imgs[S.fillBackEnemy], ...at, g.cell);
-      else drawCentred(c, imgs[S.icon[el]], ...at, g.cell);
+      else if (imgs[S.icon[el]]) drawCentred(c, imgs[S.icon[el]], ...at, g.cell);
+      else {
+        // Centre the procedural glyph (26 px across) in the same 14-unit slot as the local icon.
+        c.save();
+        c.translate(at[0] + EPC / 2, at[1] + EPC / 2);
+        const scale = (14 / 26) * (EPC / g.cell);
+        c.scale(scale, scale);
+        drawElementGlyph(c, el, 0, 0, ELEMENT_RING[el].glyph);
+        c.restore();
+      }
     }
     const fill = imgs[enemy ? S.fillEnemy : S.fill];
     for (let k = 0; k <= RING_STEPS; k++) {
@@ -1564,8 +1577,8 @@ export function buildOfficialRings(imgs) {
 
 /**
  * The official ring atlas once its sprites are listed by the local-art manifest (`assets.localUrl(EP_GROUP, name)`) and
- * loaded (`assets.image`), else null — the caller draws the procedural hudRings meanwhile. The first call with every
- * sprite listed starts the one load; a sprite that fails leaves the procedural rings for the page's life.
+ * loaded (`assets.image`), else null — the caller draws the procedural hudRings meanwhile. Only missing shared
+ * artwork requires the whole fallback. An older manifest may lack an individual icon such as 狂躁.
  * @param {any} assets store of public/js/assets.js (localUrl, image)
  */
 export function officialRings(assets) {
@@ -1573,12 +1586,13 @@ export function officialRings(assets) {
   if (!assets || typeof assets.localUrl !== 'function' || typeof assets.image !== 'function' || typeof document === 'undefined') return null;
   const names = epSpriteNames();
   const urls = names.map((n) => assets.localUrl(EP_GROUP, n));
-  if (urls.some((u) => typeof u !== 'string' || !u)) return null;   // not listed (yet): the manifest may still arrive
+  if (EP_SHARED.some((_, i) => !urls[i])) return null;   // the manifest may still arrive
   const state = _official = { atlas: null };
-  Promise.all(urls.map((u) => assets.image(u))).then((list) => {
-    if (list.some((img) => !img)) return;
-    try { state.atlas = buildOfficialRings(Object.fromEntries(names.map((n, i) => [n, list[i]]))); } catch { /* procedural */ }
-  }, () => {});
+  Promise.allSettled(urls.map((u) => u ? assets.image(u) : null)).then((results) => {
+    const imgs = Object.fromEntries(results.map((r, i) => [names[i], r.status === 'fulfilled' ? r.value : null]));
+    if (EP_SHARED.some((n) => !imgs[n])) return;
+    try { state.atlas = buildOfficialRings(imgs); } catch { /* procedural */ }
+  });
   return null;
 }
 
