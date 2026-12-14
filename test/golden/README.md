@@ -261,3 +261,18 @@ The six corpora live under `<versionSlug>/`; root JSON files remain the default.
 - `diy-079`（6 名莫菲丝和 6 名职业棋子）击杀从 17 增至 44，结束时间从 214.83 秒变为 224.87 秒。
 
 用相同输入重跑 `diy-077` 至 `diy-080`。只把 `op-morphs.js` 换回 `296bcc21e` 即可复现两场旧摘要。换用 `2d5f166aa` 本轮涉及的模拟模块并保留本库 `overdriveView` 导出，四场均与当前摘要一致。相邻的 `diy-077`、`diy-080` 未变。
+
+## 本库第 112 轮 golden 变化
+
+对照[上游第 112 轮](../../docs/history/0.4.0.md#本库跟进上游第-112-轮)，用本库生成器重算第三期上半 `act3autochess-v3_1` 和下半 `act3autochess-v3_1_1`。与本库 `2ad8255b2` 相比，上半 15 场、下半 27 场发生变化。两版的场景编号分别与上游 `2d5f166aa…8772b8fc7` 的变化集合一致。前两期的四个版本没有变化。
+
+| 规则与原因 | 第三期上半 | 第三期下半 |
+| --- | --- | --- |
+| §37.513 同盟终极第 7 回合起，器物所需击打次数乘以 1.2 | 无 | `roster-010`、`roster-016`、`roster-022`、`roster-034`、`roster-052`、`roster-058`、`coop3-ABYSS-5`、`coop4-ABYSS-7`、`coop2-ABYSS-10-boosted`、`diy-034`、`diy-046` |
+| §37.514 畸变恶性瘤在被阻挡期间将阻挡者攻速乘以 0.2 | `roster-002`、`roster-004`、`roster-006`、`roster-008`、`roster-034`、`roster-048`、`roster-058`、`standin-10`、`standin-11`、`diy-045` | `roster-001`、`roster-005`、`roster-007`、`roster-027`、`roster-051`、`roster-055`、`solo-FUNNY-1`、`coop2-NORMAL-14-standins`、`standin-10`、`standin-11`、`diy-022`、`diy-039` |
+| §37.515 三人档精准覆盖可部署在远程位的近战干员 | `bond-preciShip-high`、`coop2-NORMAL-5-coverage-diy` | `bond-preciShip-high` |
+| §37.516 茧的闪避只在首次越过各档血线时刷新 | `boss-boss_12-solo`、`boss-boss_12-pair`、`solo-FUNNY-2` | `boss-boss_12-solo`、`boss-boss_12-pair`、`solo-FUNNY-2` |
+
+42 场中，28 场的新旧摘要均与上游对应结果相同。其余 14 场在同步前已与上游不同，沿用本库实算值。例如两版 `boss-boss_12-pair` 均在 200 秒结束，上半剩余生命从 1,673,706 降至 164,493，下半从 1,718,667 降至 171,399。两版 `solo-FUNNY-2` 仍然通关。
+
+保持本轮其他改动不变，仅在测试进程中加载 `2ad8255b2` 的 `server/sim/content/regulation-bosses.js`，上述两个场景的上下半共四份旧摘要均可完整复现。

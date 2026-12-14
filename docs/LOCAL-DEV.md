@@ -11,9 +11,9 @@
 用户设置仍沿用原 key、稀疏保存和别名迁移；锁定只覆盖生效层。测试入口为 `test/client-preferences.test.js` 和
 启用 `SP_E2E=1` 的 `test/ui/client-preferences.e2e.test.js`。
 
-当前版本为 `v0.4.2-extended.6`，基础游戏 0.4.2，启动器 1.4.3。 [本版说明](RELEASE-V0.4.2-EXTENDED.6.md)
+当前版本为 `v0.4.2-extended.7`，基础游戏 0.4.2，启动器 1.4.3。 [本版说明](RELEASE-V0.4.2-EXTENDED.7.md)
 
-本版跟进[上游第 111 轮](history/0.4.0.md#本库跟进上游第-111-轮)。战斗基准的两处变化见[逐场记录](../test/golden/README.md#本库第-111-轮-golden-变化)。准备素材时按[上游完整包核对步骤](ASSETS.md#checking-an-extended-installation-against-upstream-v042)检查现有扩展版素材树。完整包和更新包都要加 `--require-local-art`，避免遗漏召唤物模型。
+本版跟进[上游第 112 轮](history/0.4.0.md#本库跟进上游第-112-轮)。第三期上下半共 42 个战斗基准变化，见[逐场记录](../test/golden/README.md#本库第-112-轮-golden-变化)。[队友速查与头像提示](design/client.md#队友速查等级与头像动作)记录了上游替换入口和音效回退规则。完整包和更新包都要加 `--require-local-art`，同时核对三条头像原音与素材索引。
 
 下表列出上版引入、仍需维护的扩展功能。
 

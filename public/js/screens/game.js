@@ -2321,7 +2321,7 @@ function MatchScreen() {
         spMarks=${sp ? spMarks(sp, { solo }) : null}
         self=${Number.isFinite(priv?.lp) ? { lp: priv.lp, pending: liveLpNow.pending, unite: liveLpNow.unite, left: liveLpNow.left } : null}
         observe=${cc ? { canObserve: (p) => observeTarget(p, pub, myId, { observing: watchingOther, ownDone: localDone, liveWatch: playerSettings.watchDuringBattle === true }), observing: watchingOther, onBack: backHome } : null}
-        badges=${teamBadges} />
+        compact=${playerSettings.compactTeamAvatars} badges=${teamBadges} />
 
       <div class=${cx('gm__effects', prepLoadoutOpen && 'has-prep-loadout')}>
         <${SpeedVote} pub=${pub} myId=${myId} onVote=${actions.speedVote} />

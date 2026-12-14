@@ -11,6 +11,86 @@ const pool = (id = 'bank', overrides = {}) => ({
   sounds: { [PATH]: { minPitch: 0.8, maxPitch: 1.2, delay: 0 } }, ...overrides,
 });
 
+test('#33 team chimes share the mute bus, drop the oldest of three and ignore stale decodes', async t => {
+  const { a, sources } = fixture(t);
+  a.ctx.state = 'running';
+  a.ctx.createBuffer = (_, size) => {
+    const channel = new Float32Array(size);
+    return { getChannelData: () => channel };
+  };
+  for (const kind of ['elite', 'upgrade', 'elite', 'upgrade', 'perfect', 'out']) await a.teamCue(kind);
+  assert.equal(sources.length, 6);
+  assert.equal(sources[0].stopped, 1);
+  assert.equal(sources[0].buffer, sources[1].buffer);
+  assert.notEqual(sources[0].buffer, sources[4].buffer);
+  assert.ok(sources[4].buffer.getChannelData(0).some(v => Math.abs(v) > .1));
+  a.volumes.muted = true;
+  await a.teamCue('elite');
+  a.volumes.muted = false;
+  a.ctx.state = 'suspended';
+  await a.teamCue('perfect');
+  a.ctx.state = 'running';
+  a.getManifest = () => ({ audio: { sfx: { ui: { teamOut: '/assets/test.ogg' } } } });
+  let active = true;
+  const late = a.teamCue('out', () => active);
+  active = false;
+  await late;
+  assert.equal(sources.length, 6);
+  await a.teamCue('out');
+  assert.equal(sources.at(-1).buffer.duration, 2);
+});
+
+test('#33 recorded avatar clips share the UI mix, independent three-voice limits and live mute checks', async t => {
+  const { a, sources } = fixture(t);
+  a.ctx.state = 'running';
+  const ui = { teamUpgrade: '/up', teamPerfect: '/perfect', teamOut: '/out', levelup: '/shop' };
+  a.getManifest = () => ({ audio: { sfx: { ui } } });
+  const loaded = [];
+  a._buffer = async url => { loaded.push(url); return { url, duration: 1 }; };
+  a.warmTeamCues();
+  assert.deepEqual(loaded, ['/up', '/perfect', '/out']);
+  assert.equal(sources.length, 0);
+  a.sfx('levelup');
+  await a.teamCue('upgrade');
+  assert.deepEqual(sources.map(s => s.buffer.url), ['/shop', '/up']);
+  for (const kind of ['perfect', 'out', 'elite', 'upgrade', 'elite', 'perfect', 'perfect', 'perfect', 'out', 'out', 'out']) {
+    await a.teamCue(kind);
+  }
+  assert.deepEqual(sources.filter(s => s.stopped).map(s => s.buffer.url), ['/up', '/perfect', '/out']);
+  for (const s of sources) {
+    assert.equal(s.output.output, a.sfxGain);
+    assert.equal(s.output.gain.value, .9);
+    assert.equal(s.playbackRate.value, 1);
+    assert.equal(s.at, undefined);
+  }
+  const pending = a.teamCue('perfect');
+  a.setVolumes({ muted: true });
+  await pending;
+  a.setVolumes({ muted: false, sfx: 0 });
+  await a.teamCue('out');
+  assert.equal(sources.length, 13);
+  assert.equal(a.teamChimes.size, 0);
+});
+
+test('#33 a broken cosmetic clip retries the base sound, then uses a chime if unavailable', async t => {
+  const { a, sources } = fixture(t);
+  a.ctx.state = 'running';
+  a.ctx.createBuffer = (_, size) => ({ getChannelData: () => new Float32Array(size) });
+  const ui = { teamOut: '/overlay' };
+  a.getManifest = () => ({ audio: { sfx: { ui } } });
+  a.onFailed = () => { ui.teamOut = '/base'; return true; };
+  a._buffer = async url => {
+    if (url === '/overlay') { a._failed(url); return null; }
+    return { url };
+  };
+  await a.teamCue('out');
+  assert.equal(sources[0].buffer.url, '/base');
+  a._buffer = async () => null;
+  await a.teamCue('out');
+  assert.equal(sources[1].buffer, a.teamChimes.get('teamOut'));
+  assert.equal(sources[1].output.gain.value, .46);
+});
+
 function fixture(t) {
   const sources = [];
   let now = 0;
@@ -19,11 +99,11 @@ function fixture(t) {
   const a = new AudioManager({ win: null, random: () => 0.5 });
   a.ctx = {
     currentTime: 10,
-    createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }),
+    createGain: () => ({ gain: { value: 1 }, connect(to) { this.output = to; }, disconnect() {} }),
     createBufferSource() {
       const src = {
         playbackRate: { value: 1 }, stopped: 0, disconnected: 0,
-        connect() {}, disconnect() { this.disconnected++; },
+        connect(to) { this.output = to; }, disconnect() { this.disconnected++; },
         start(at) { this.at = at; }, stop() { this.stopped++; this.onended?.(); },
       };
       sources.push(src);

@@ -543,6 +543,10 @@ export const UI_SFX = Object.freeze({
   refresh: { path: 'general/g_ui/g_ui_rtargetrefresh.mp3' },
   freeze: { bank: 'ui.ON_ACT1AUTOCHESS_SHOP_LOCK' },
   levelup: { bank: 'ui.ON_ACT1AUTOCHESS_SHOP_UPGRADE' },
+  // #33 Avatar popups also play for the local player, alongside levelup / merge.
+  teamUpgrade: { bank: 'ui.ON_AUTOCHESS_POPUPGRADE' },
+  teamPerfect: { bank: 'ui.ON_AUTOCHESS_POPNOREDUCE' },
+  teamOut: { bank: 'ui.ON_AUTOCHESS_POPGOFIRST' },
   merge: { bank: 'battle.ON_ACT1AUTOCHESS_CHAR_BONUS' },
   equip: { bank: 'battle.ON_ACT1AUTOCHESS_EQUIP_DONE' },
   itemMerge: { bank: 'battle.ON_ACT1AUTOCHESS_EQUIP_BONUS' },

@@ -1,13 +1,13 @@
 # 卫戍协议：盟约 · Stronghold Protocol: Alliance
 
-![扩展源码版本](https://img.shields.io/badge/version-0.4.2--extended.6-blue)
+![扩展源码版本](https://img.shields.io/badge/version-0.4.2--extended.7-blue)
 ![基础游戏版本](https://img.shields.io/badge/version-0.4.2-2ea44f)
 ![许可](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
 > **[打开项目展示页 · 本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/)**
 > 用真实界面图解，快速了解本库相对上游的小优化与扩展功能。
 
-本库基于上游 v0.4.2，已跟进[第 111 轮](CHANGELOG.md#上游第-111-轮)。本版修复卡尔顿只显示菱形头像的问题，调整莫菲丝技能、干员攻击动作与第三期下半单人规程等级 20 的敌人强化。
+本库基于上游 v0.4.2，已跟进[第 112 轮](CHANGELOG.md#上游第-112-轮)。本版默认在头像下方显示生命值，展开队友速查可查看昵称和调度中心等级。同步修正精准羁绊、假想敌「茧」的闪避、畸变恶性瘤的减速和同盟终极的器物击打次数。
 
 在浏览器里招募干员、布置阵容，与朋友合作迎敌。本库是《明日方舟》「卫戍协议：盟约」的非商业同人扩展分支，支持独立模拟与默认 **1–4 人同盟模拟**，当前源码可选最多二十人，空位可由 AI 队友补齐。
 
@@ -17,13 +17,13 @@ A non-commercial fan remake of the Arknights mode *Stronghold Protocol: Alliance
 
 [本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/) · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [特色图鉴](docs/FORK-FEATURES.md) · [本库特色详解](#本库特色详解) · [和朋友一起玩](#和朋友一起玩) · [更新记录](docs/LOCAL-CHANGELOG.md) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
 
-> 当前源码对应扩展版 **`v0.4.2-extended.6`**。六个赛季的自选编队均支持 7 名联动干员。[本次改动与升级说明](docs/RELEASE-V0.4.2-EXTENDED.6.md) · [下载最新正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)
+> 当前源码对应扩展版 **`v0.4.2-extended.7`**。六个赛季的自选编队均支持 7 名联动干员。[本次改动与升级说明](docs/RELEASE-V0.4.2-EXTENDED.7.md) · [下载最新正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)
 >
 > 非官方、非商业同人项目，与《明日方舟》官方无隶属或授权关系。游戏素材与数据的权利归原权利人；代码、素材及截图的许可边界见 [NOTICE.md](NOTICE.md)。
 
 ## Windows 启动器 1.4.3
 
-[下载 Windows 启动器 1.4.3（x64 ZIP）](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.6/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)。新版会在安装和复用便携 Node.js 时检查运行环境。已安装 1.4.2 的服主可以沿用现有实例。
+[下载 Windows 启动器 1.4.3（x64 ZIP）](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.7/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)。新版会在安装和复用便携 Node.js 时检查运行环境。已安装 1.4.2 的服主可以沿用现有实例。
 
 宽窗口从左侧切换实例，窄窗口使用顶部下拉框。实例页显示开服进度、素材报告和可用端口建议，准备阶段可以取消启动。「设置」内可选下载代理。1.2.0 及以上可使用「启动器更新」，更早的版本可从 Release 下载 ZIP，关闭窗口后替换 EXE。已有实例通过游戏控制台更新或补装动态素材。详见 [启动器说明](launcher/README.md)。
 
@@ -75,7 +75,7 @@ Windows 服主按上方[启动器说明](#windows-启动器-143)下载 `Strongho
 | 附件 | 适合的情况 |
 | --- | --- |
 | `*-lite.zip` | 游戏代码与运行依赖。搭配三组基础素材分包组装新实例 |
-| `*-update.zip`、`*-update-index.json` | 本次仅支持从 `v0.4.2-extended.5` 直接增量升级。更早的版本请在控制台检查可用的升级路径 |
+| `*-update.zip`、`*-update-index.json` | 本次仅支持从 `v0.4.2-extended.6` 直接增量升级。更早的版本请在控制台检查可用的升级路径 |
 | `*-common-art.zip`、`*-local-art.zip`、`*-fx-art.zip` | 签名素材分包，由支持分包的更新器和启动器按需下载 |
 | `*-dynamic-art.zip` | 可选动态动画包，默认不下载；可随时补装，取消选择不会删除已有素材 |
 | `*-art-index.json` | 启动器和更新器据此校验素材并匹配分包 |
@@ -89,7 +89,7 @@ Windows 服主按上方[启动器说明](#windows-启动器-143)下载 `Strongho
 
 ### 升级
 
-**本次只有 `v0.4.2-extended.5` 可直接增量升级至 `v0.4.2-extended.6`。** 增量包含本次补齐的模型、特效、界面图与音频。只替换 Lite 程序包无法更新素材。先结束活动对局并备份，再在游戏控制台检查更新。旧版的休整期快照可能无法跨版本恢复。更新完成后请重启服务，再让所有玩家刷新页面。
+**本次只有 `v0.4.2-extended.6` 可直接增量升级至 `v0.4.2-extended.7`。** 增量包包含三条头像原音和素材清单。单独替换 Lite 会缺少新增原音。请结束对局并备份，再在服主控制台检查更新。旧版休整期快照可能无法跨版本恢复。更新后请重启服务，让所有玩家刷新页面。
 
 更早版本可按控制台提示分步更新。若旧版控制台不支持更新，可用启动器在新目录安装本版，或停服后手动解压到新目录，再迁移旧目录 `logs/` 中需要的记录和设置。跨赛季升级见[部署说明](docs/DEPLOY.md#本库控制台的增量链与素材分包)。
 

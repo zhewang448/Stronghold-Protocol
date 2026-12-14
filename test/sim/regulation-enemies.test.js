@@ -127,7 +127,7 @@ test('械 below half health spawns an untargetable armor pair; hidden 械 does n
   assert.equal(living(h2, ARMOR).length, 2);
 });
 
-test('茧 volley hits the highest-HP operators and evade stacks from missing health', () => {
+test('茧 volley hits the highest-HP operators', () => {
   const h = fight({
     units: [3, 4, 5, 6].map((col, i) => ({ chessId: 't_gun', row: 10, col, uid: i + 1 })),
   });
@@ -143,20 +143,44 @@ test('茧 volley hits the highest-HP operators and evade stacks from missing hea
   assert.ok(ops[1].hp < 4000);
   assert.ok(ops[2].hp < 3000);
   assert.equal(ops[0].hp, 4500);
+});
 
-  const base = fight();
-  const s = put(base, SPIDER, [9, 8]);
-  s.hp = s.s.maxHp * 0.75;
-  base.step(1);
-  assert.equal(s.s.dodgePhys, 0.5);
-  assert.equal(s.s.dodgeArts, 0.5);
+for (const [key, chance] of [[SPIDER, 0.5], [SPIDER_2, 0.8]]) {
+  test(`${key}: 茧 dodge expires and only a new HP threshold can refresh it`, () => {
+    const h = fight({ timeLimit: 60 });
+    const e = put(h, key, [9, 8]);
+    for (const ratio of [0.75, 0.5, 0.25]) {
+      e.hp = e.s.maxHp * ratio;
+      h.step(1);
+      assert.ok(!e.findBuff('reg:evade'), 'exactly on the threshold');
+      h.b.dealDamage(null, e, { amount: 1, type: 'true' });
+      h.step(1);
+      assert.equal(e.s.dodgePhys, chance);
+      assert.equal(e.s.dodgeArts, chance);
+      h.run(14);
+      assert.ok(e.findBuff('reg:evade'));
+      h.b.dealDamage(null, e, { amount: 1, type: 'true' });
+      h.run(1.1);
+      assert.ok(!e.findBuff('reg:evade'), 'neither ticks nor hits in the same band renew dodge');
+    }
+  });
+}
 
-  const hid = fight();
-  const s2 = put(hid, SPIDER_2, [9, 8]);
-  s2.hp = s2.s.maxHp * 0.75;
-  hid.step(1);
-  assert.equal(s2.s.dodgePhys, 0.8);
-  assert.equal(s2.s.dodgeArts, 0.8);
+test('茧 consumes skipped thresholds together and never re-arms them after healing', () => {
+  const h = fight();
+  const e = put(h, SPIDER, [9, 8]);
+  e.hp = e.s.maxHp * 0.49;
+  h.step(1);
+  assert.equal(e.s.dodgePhys, 0.5);
+  h.run(15.1);
+  e.hp = e.s.maxHp;
+  h.step(1);
+  e.hp = e.s.maxHp * 0.74;
+  h.step(1);
+  assert.ok(!e.findBuff('reg:evade'));
+  e.hp = e.s.maxHp * 0.24;
+  h.step(1);
+  assert.equal(e.s.dodgePhys, 0.5);
 });
 
 test('鳍 holds a damage cut while it is not blocked', () => {
@@ -717,7 +741,10 @@ test('第三期下半 co-op 终极 follows the 2.8.01 live match: no 急行军, 
     assert.ok(near(r.atk, atk), `R${i + 1} ATK: ${r.atk} vs ${atk}`);
     assert.equal(r.aspdAdd, 0, `R${i + 1} ASPD`);
     assert.equal(r.speed, 1, `R${i + 1} 移速`);
+    assert.equal(r.excludeEffect, 'aceffect_enemy_7', `R${i + 1} excludeEffect`);
   }
+  assert.ok(near(scales[7].supplyHp, 1.08 * 1.2), `R7 supplyHp ${scales[7].supplyHp}: R7 is aceffect_enemy_11, whose list is the common one, so its ×1.2 stays out of the 补给线 share (器物 units take it)`);
+  assert.ok(near(scales[15].supplyHp, 1.08 * 1.2 * 1.08 * 1.25 * 1.25 * 1.2 * 1.08), `R15 supplyHp ${scales[15].supplyHp}`);
   assert.ok(Math.abs(scales[15].hp - 11.19) < 0.005, `R15 HP ${scales[15].hp}: ×11.19 as published`);
   assert.ok(Math.abs(scales[15].atk - 2.14) < 0.005, `R15 ATK ${scales[15].atk}: ×2.14 as published`);
   // the published 2.8.01 / 2.7.91 HP ratios
@@ -1364,5 +1391,74 @@ test('萨卡兹子裔责罚者: a silence over the first two strikes does not de
   assert.ok(!w1.s.flags.stun, 'no stun before the charged turn');
   assert.ok(h.runUntil(() => w1.s.flags.stun, 6), 'the 4th attack turn casts and stuns');
   assert.equal(e.stats.attacks, 3);
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('畸变恶性瘤 (enemy_1138_tumor): blocking reduces blocker ASPD by ×0.2 directly, non-stacking across tumors, cleared when last tumor dies', () => {
+  const h = fight({
+    defs: { enemies: V11.enemies, chess: CHESS },
+    units: [{ chessId: 't_wall', row: 9, col: 8, uid: 1 }],
+  });
+  h.step(1);
+  const wall = h.allies().find((u) => u.uid === 1);
+  // Give blocker +68 flat ASPD (168 total, mirroring 海沫 with 灵巧) to prove direct multiplication rather than -80 flat.
+  h.b.addBuff(wall, { key: 'test:aspd', duration: Infinity, mods: { aspd: 68 } });
+  assert.ok(near(wall.s.aspd, 168));
+
+  const t1 = put(h, 'enemy_1138_tumor', [9, 8]);
+  h.step(2);
+  assert.equal(t1.blockedBy, wall);
+  assert.ok(near(wall.s.aspd, 168 * 0.2), `1 tumor: expected 33.6, got ${wall.s.aspd}`);
+
+  // Second tumor blocked by the same unit does not stack (stays ×0.2, not ×0.04 → floor 20).
+  const t2 = put(h, 'enemy_1138_tumor', [9, 8]);
+  h.step(2);
+  assert.equal(t2.blockedBy, wall);
+  assert.ok(near(wall.s.aspd, 168 * 0.2), `2 tumors non-stacking: expected 33.6, got ${wall.s.aspd}`);
+
+  // Killing only one tumor keeps the debuff active while the second is still blocked.
+  h.b.kill(t1, null);
+  h.step(1);
+  assert.ok(near(wall.s.aspd, 168 * 0.2), `1 tumor left: expected 33.6, got ${wall.s.aspd}`);
+
+  // Killing the last tumor clears the debuff immediately.
+  h.b.kill(t2, null);
+  h.step(1);
+  assert.ok(near(wall.s.aspd, 168), `all tumors dead: expected 168, got ${wall.s.aspd}`);
+  assert.equal(h.b.errors.length, 0);
+});
+
+test('畸变恶性瘤: a block that ends without a kill (block count drop, push) lifts the ×0.2 before the blocker swings (§37.514)', () => {
+  const h = fight({
+    defs: { enemies: V11.enemies, chess: CHESS },
+    units: [{ chessId: 't_wall', row: 9, col: 8, uid: 1 }],
+  });
+  h.step(1);
+  const wall = h.allies().find((u) => u.uid === 1);
+  h.b.addBuff(wall, { key: 'test:aspd', duration: Infinity, mods: { aspd: 68 } });
+  const fast = wall.s.interval;
+  const t1 = put(h, 'enemy_1138_tumor', [9, 8]);
+  h.step(2);
+  assert.equal(t1.blockedBy, wall);
+  assert.ok(near(wall.s.interval, fast * 5), `slowed interval ${wall.s.interval}`);
+
+  // The wall's block count drops to 0 on a tick where its attack is ready: ai.js enforceBlockCapacity releases the
+  // tumor at the top of updateAlly ('unblocked'), so the swing that follows stores the normal interval, not ×5.
+  h.b.addBuff(wall, { key: 'test:noblock', duration: Infinity, mods: { blockCnt: -3 } });
+  wall.atkCd = 0;
+  h.step(1);
+  assert.equal(t1.blockedBy, null);
+  assert.ok(!wall.findBuff('reg:tumorSlow'));
+  assert.ok(near(wall.s.aspd, 168), `released: ${wall.s.aspd}`);
+  assert.ok(wall.atkCd > 0 && wall.atkCd <= fast + 1e-9, `the swing after the release: atkCd ${wall.atkCd} vs ${fast}`);
+
+  // Any release path (displacement and hiding call Battle._unblock) ends it at once, not at the end of the tick.
+  h.b.removeBuff(wall, 'test:noblock');
+  h.step(2);
+  assert.equal(t1.blockedBy, wall);
+  assert.ok(wall.findBuff('reg:tumorSlow'));
+  h.b._unblock(t1);
+  assert.ok(!wall.findBuff('reg:tumorSlow'), 'cleared inside _unblock');
+  assert.ok(near(wall.s.aspd, 168));
   assert.equal(h.b.errors.length, 0);
 });

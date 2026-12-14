@@ -1132,6 +1132,8 @@ UNITE sets `all`. The host's `emoteBarrage` switch and `emoteBarrageRate` apply 
 matches, at creation and after a settings save. The default budget is 20 pictures per player per one-second window;
 0 means unlimited, excess pictures are truncated or dropped. Ordinary emotes keep the cooldown above. [ASSUMED] Cosmetic extension.
 
+本库 #33 的头像提示复用 SHOP_LEVEL 和 GOLDEN_CHAR 的实时广播。合成播报的可选 `charId` 取自 `fieldRecord`。场上直接晋升、完美作战、实际扣血和淘汰通过 `m.teamAction` 发出。普通作战在各场最终结果确定时提示，联防、悬赏与结算仍沿用原有流程。见[消息字段](design/network.md#扩展版同盟的可选消息)和[上游替换清单](design/client.md#队友速查等级与头像动作)。
+
 Tickers (`m.ticker { text, id, type, priority, playerId }`) from `config.broadcasts`: SHOP_LEVEL, GOLDEN_CHAR,
 CHAR_DAMAGE (per board unit per battle, highest threshold; summons created in battle once per unit type — a client
 result may only name the unit types its lineup can field, fields.js validateClientResult), BOSS_HIT (20/50/80 % of the

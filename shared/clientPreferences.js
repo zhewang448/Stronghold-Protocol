@@ -54,6 +54,7 @@ export const CLIENT_PREFERENCE_FIELDS = Object.freeze([
   bool('settings.wishSound', '心愿单提示音', false, settings),
   bool('settings.autoSaveReplay', '自动保存战斗回放', true, settings),
   bool('settings.watchDuringBattle', '作战中查看队友', true, settings),
+  bool('settings.compactTeamAvatars', '紧凑队友头像', true, settings),
   bool('settings.teamFlyoutHover', '悬停展开队友速查', false, settings),
   { key: 'settings.preloadVoiceLang', label: '预载语音语言', default: ['cn', 'jp'], type: 'voiceLanguages', group: settings },
   { key: 'settings.keys', label: '快捷键', type: 'keys', default: { buy: 'KeyW', refresh: 'KeyR', freeze: 'KeyF', levelUp: 'KeyD', retreat: 'KeyQ', sell: 'KeyX', ready: 'Space' }, group: '界面、语言与操作' },

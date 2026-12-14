@@ -20,6 +20,7 @@
 import { getData } from '../../../data.js';
 import { grantedBondsByMorph } from '../../../../shared/plugins/rules.js';
 import { RECORD_MAPS } from '../../../../shared/plugins/dataUtils.js';
+import { meleeOnHighGround } from '../../../../shared/highGround.js';
 import { COLS, DIRECT_BONUS_STACKING } from '../../constants.js';
 import { frontOf, offsetTile } from '../../dir.js';
 import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRange, bodyInRangeTile } from '../../body.js';
@@ -248,6 +249,16 @@ export function tierOf(u) {
  * enemies' 地面单位 targeting reads.
  */
 export const isGroundOp = (u) => isOp(u) && u.def?.position === 'MELEE';
+/**
+ * "远程干员" (第二期 / 第三期 精准 tier 2): a ranged-position (deploy class RANGED) operator, or a MELEE operator whose
+ * branch trait lets it stand on a ranged tile (`placeOnRanged` / `meleeOnHighGround`: 推击手 / 钩索师 — 温蒂, 崖心,
+ * 歌蕾蒂娅, 见行者), wherever it stands: a live V3_1_1 panel showed 温蒂 on a road tile of act3autochess_m10 with the
+ * tier-2 buff (PR #1093, DESIGN §37.515). Not 第一期's 「高台干员」, which stays position RANGED (§23.28), and not
+ * `isGroundOp`'s 「地面干员」 (such an operator is both). Operators only (tokens and devices are not 干员).
+ */
+export const isRangedOp = (u) => isOp(u) && (
+  u.def?.position === 'RANGED' || u.def?.placeOnRanged === true || meleeOnHighGround(u.def?.raw)
+);
 /** Base (normal) chess id of an operator (normal and elite share it). */
 export const baseChessId = (u) => u?.def?.baseId ?? String(u?.defId ?? '').replace(/_b$/, '_a');
 

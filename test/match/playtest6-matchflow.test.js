@@ -471,6 +471,37 @@ test('#7 the live ×N is clamped to what the escaped wave sent, not sent + offsp
 });
 
 // =====================================================================================================================
+for (const clientCombat of [false, true]) {
+  test(`#33 perfect cue precedes the last normal result (clientCombat=${clientCombat})`, t => {
+    const h = makeMatch({ mode: 'coop', difficulty: 'NORMAL', humans: 2, fake: true, instant: false, clientCombat,
+      seed: 6060, script: b => ({ duration: b.players[0] === 'p_0' ? 2 : 8 }) }).start();
+    t.after(() => h.m.dispose());
+    h.autoHumans();
+    const cues = () => h.bc.filter(msg => msg.t === 'm.teamAction' && msg.type === 'perfect');
+    h.run(() => cues().length > 0 || h.m.phase === PHASE.SETTLE);
+    assert.deepEqual(cues().map(c => c.players), [['p_0']]);
+    assert.ok(h.m.fields.some(f => f.live && f.players.includes('p_1')));
+    h.run(() => h.m.phase === PHASE.SETTLE);
+    assert.deepEqual(cues().map(c => c.players), [['p_0'], ['p_1']]);
+  });
+}
+
+test('#33 actual LP charges and elimination have separate cues, synthetic results never celebrate', t => {
+  const h = makeMatch({ mode: 'coop', difficulty: 'NORMAL', humans: 2, fake: true, seed: 6060,
+    script: () => ({ duration: 2, leaks: { p_0: 2, p_1: 3 } }) }).start();
+  t.after(() => h.m.dispose());
+  h.autoHumans();
+  h.run(() => h.m.phase === PHASE.COMBAT);
+  h.m.players.get('p_1').lp = 1;
+  h.m._announceFieldPerfect(h.m.fields[0], { synthetic: true, perPlayer: { p_0: { perfect: true } } });
+  h.run(() => h.m.phase === PHASE.SETTLE);
+  const cues = h.bc.filter(msg => msg.t === 'm.teamAction' && msg.type !== 'elite');
+  assert.deepEqual(cues, [
+    { t: 'm.teamAction', type: 'loss', playerId: 'p_0', loss: 2 },
+    { t: 'm.teamAction', type: 'out', playerId: 'p_1' },
+  ]);
+});
+
 // GitHub #235 (PR #112 by @Convey123): the official result box at settlement. The 联防's outcome rides the SETTLE
 // m.public as data (`uniteResult`), each player's own LP charge in `losses` — the number the client's 「生命值减少 −N」
 // shows (ui/gameLogic/phases.js uniteResultBox) — and that box is the only announcement: no 联防 result ticker line.
@@ -493,6 +524,8 @@ test('#235 联防 outcome: the SETTLE view carries every player\'s own charge (=
     const view = m.publicView();
     assert.equal(view.phase, PHASE.SETTLE);
     assert.ok(lpBefore, 'a 联防 ran this round');
+    const perfect = h.bc.slice(before).filter(x => x.t === 'm.teamAction' && x.type === 'perfect');
+    assert.deepEqual(perfect.flatMap(x => x.players).sort(), ['p_1', 'p_2'], '#33: one cue per own field, never the rescued leaker');
     const through = Object.values(survivors).reduce((a, b) => a + b, 0);
     const losses = { p_0: Math.min(m.gd.lpCapPerRound, through) };
     for (const id of view.uniteResult.helpers) losses[id] = 0;

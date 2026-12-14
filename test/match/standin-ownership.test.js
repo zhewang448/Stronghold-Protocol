@@ -62,6 +62,26 @@ function clearBoard(ps) {
   ps.recompute();
 }
 
+test('#33: upgrade and public direct promotion carry the seat, level and field portrait', REAL, t => {
+  const h = ownershipMatch().start();
+  t.after(() => h.m.dispose());
+  h.toPrep(1);
+  const ps = h.ps('p_0');
+  clearBoard(ps);
+  ps.funds = 100;
+  assert.equal(ps.levelUp().ok, true);
+  const ticker = h.bc.findLast(x => x.t === 'm.ticker' && x.type === 'SHOP_LEVEL' && x.playerId === ps.playerId);
+  assert.equal(ticker.args[1], String(ps.shop.level));
+  const start = h.bc.length;
+  assert.equal(ps.promote(give(h.m, ps, INSIDE)), true);
+  const piece = give(h.m, ps, SILVER, 'board', legalTileFor(h.m, ps, SILVER));
+  assert.equal(ps.promote(piece), true);
+  assert.equal(ps.promote(piece), false);
+  assert.deepEqual(h.bc.slice(start).filter(x => x.t === 'm.teamAction'), [
+    { t: 'm.teamAction', type: 'elite', playerId: ps.playerId, charId: chess(SILVER).backup.charId },
+  ], 'no private hand or duplicate promotion');
+});
+
 test('seats[].notOwned → PlayerState.standIns (re-checked, frozen; bots own everything); m.private.standIns', REAL, () => {
   const h = ownershipMatch().start();
   const p0 = h.ps('p_0');
@@ -268,6 +288,7 @@ test('what shows the piece shows the stand-in: the m.result lineup carries stand
     ps.acquireChess(SILVER);
     const line = h.bc.slice(before).find((x) => x.t === 'm.ticker' && x.type === 'GOLDEN_CHAR');
     assert.ok(line, `${ps.playerId}: a GOLDEN_CHAR line`);
+    assert.equal(line.charId, ps.fieldRecord(chess(chess(SILVER).goldenId)).charId, '#33: portrait matches the public name');
     assert.ok([...ps.hand, ...ps.temp].some((x) => x && x.id === chess(SILVER).goldenId), 'merged by the chess\'s rule');
     return line.args[1];
   };

@@ -3,7 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants, flatStage } from '../helpers/battleHarness.js';
-import { gainLayers, inRange } from '../../server/sim/content/support/index.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gainLayers, inRange, setGameData } from '../../server/sim/content/support/index.js';
+import { loadData } from '../../server/data.js';
+import { DataSource } from '../../server/sim/simdata.js';
 import { bondBb, procChance } from '../../server/sim/content/bonds/addon/battle.js';
 import { registerMeta } from '../../server/sim/content/bonds/addon.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
@@ -21,12 +25,28 @@ const hasBondBuff = (u) => u.buffs.some((b) => String(b.key).startsWith('bond:')
 
 test('精准: members ATK ×(1+0.10+0.012·L), live layers; tier 2 widens to ranged operators with 30% DEF/RES ignore', () => {
   const bb = bondBb('preciShip');
-  const defs = { chess: { p_m: op('p_m', ['preciShip']), p_r: ranged('p_r', []), p_x: op('p_x', []) } };
-  const units = [{ chessId: 'p_m', row: 10, col: 3 }, { chessId: 'p_r', row: 11, col: 3 }, { chessId: 'p_x', row: 12, col: 3 }];
+  const defs = {
+    chess: {
+      p_m: op('p_m', ['preciShip']),
+      p_r: ranged('p_r', []),
+      p_dual: op('p_dual', [], { placeOnRanged: true }),
+      p_trait: op('p_trait', [], { trait: '同时攻击阻挡的所有敌人\n可以放置于远程位' }),
+      p_x: op('p_x', []),
+    },
+  };
+  const units = [
+    { chessId: 'p_m', row: 10, col: 3 },
+    { chessId: 'p_r', row: 11, col: 3 },
+    { chessId: 'p_dual', row: 10, col: 5 },
+    { chessId: 'p_trait', row: 11, col: 5 },
+    { chessId: 'p_x', row: 12, col: 3 },
+  ];
   const h = makeBattle({ defs, units, bonds: { preciShip: bond(1, 10) } });
   h.step();
   close(h.unit('p_m').s.atk, 500 * (1 + bb.base_atk + bb.atk_per_stack * 10), 'member');
   close(h.unit('p_r').s.atk, 500, 'ranged non-member (tier 1)');
+  close(h.unit('p_dual').s.atk, 500, 'placeOnRanged melee non-member (tier 1)');
+  close(h.unit('p_trait').s.atk, 500, 'trait-only dual-tile melee non-member (tier 1)');
   close(h.unit('p_m').s.defIgnorePct, 0);
   gainLayers(h.b, { playerId: 'p1', bonds: 'preciShip', n: 15 });
   h.step(2);
@@ -39,6 +59,12 @@ test('精准: members ATK ×(1+0.10+0.012·L), live layers; tier 2 widens to ran
   close(r.s.atk, 500 * (1 + bb.base_atk), 'ranged op in scope');
   close(r.s.defIgnorePct, bb.power_def_penetrate);
   close(r.s.resIgnorePct, bb.power_magic_resist_penetrate);
+  for (const id of ['p_dual', 'p_trait']) {
+    const dual = h2.unit(id);
+    close(dual.s.atk, 500 * (1 + bb.base_atk), `${id} (e.g. 温蒂) in tier-2 scope even on ground tile`);
+    close(dual.s.defIgnorePct, bb.power_def_penetrate);
+    close(dual.s.resIgnorePct, bb.power_magic_resist_penetrate);
+  }
   close(h2.unit('p_x').s.atk, 500, 'melee non-member');
   checkInvariants(h2.b);
 });
@@ -1002,4 +1028,40 @@ test('调和 (match side): +1 to core bonds that already have a real member', ()
   assert.equal(ps.bonds.yanShip.count, 3);
   assert.equal(ps.bonds.yanShip.active, true, '1 调和 + 2 炎 activates 炎');
   m.dispose();
+});
+
+// 精准's tier-2 「远程干员」 on real records (PR #1093, DESIGN §37.515): 第三期下半's 温蒂 (MELEE, 可以放置于远程位, not a
+// member) gets it on a road tile, her cannon token does not; 第一期's 「高台干员」 stays the ranged class (§23.28): 见行者 /
+// 歌蕾蒂娅 (MELEE, 可以放置于远程位) get nothing at either tier, a RANGED non-member gets the ATK.
+test('精准 real records: 第三期下半 温蒂 on the ground is a 远程干员 at tier 2; 第一期 高台干员 stays the ranged class', (t) => {
+  const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const quiet = { log: { warn() {}, error() {}, info() {} } };
+  t.after(() => setGameData(null));
+  const V11 = loadData(path.join(ROOT, 'data/versions/act3autochess-v3_1_1'), quiet);
+  setGameData(V11);
+  const bb11 = V11.bonds.preciShip.bb;
+  const h = makeBattle({ data: new DataSource(V11), units: [{ uid: 1, chessId: 'chess_char_4_05_a', row: 10, col: 6 }], bonds: { preciShip: bond(2, 10, 3) } });
+  h.step();
+  const weedy = h.unit(1);
+  assert.equal(weedy.def.position, 'MELEE');
+  assert.ok(weedy.findBuff('bond:preciShip'), 'tier 2: 温蒂 on a ground tile');
+  close(weedy.s.defIgnorePct, bb11.power_def_penetrate);
+  for (const u of h.allies()) if (u.kind === 'token') assert.ok(!u.findBuff('bond:preciShip'), `token ${u.defId} is not a 干员`);
+  const h1 = makeBattle({ data: new DataSource(V11), units: [{ uid: 1, chessId: 'chess_char_4_05_a', row: 10, col: 6 }], bonds: { preciShip: bond(1, 10, 2) } });
+  h1.step();
+  assert.ok(!h1.unit(1).findBuff('bond:preciShip'), 'tier 1: members only');
+
+  const V1 = loadData(path.join(ROOT, 'data/versions/act1autochess'), quiet);
+  setGameData(V1);
+  for (const tier of [1, 2]) {
+    const g = makeBattle({
+      data: new DataSource(V1),
+      units: [{ uid: 1, chessId: 'chess_char_3_07_a', row: 10, col: 4 }, { uid: 2, chessId: 'chess_char_5_06_a', row: 11, col: 4 }, { uid: 3, chessId: 'chess_char_1_11_a', row: 12, col: 4 }],
+      bonds: { preciShip: bond(tier, 10, tier + 1) },
+    });
+    g.step();
+    assert.ok(!g.unit(1).findBuff('bond:preciShip'), `第一期 tier ${tier}: 见行者 is no 高台干员`);
+    assert.ok(!g.unit(2).findBuff('bond:preciShip'), `第一期 tier ${tier}: 歌蕾蒂娅 is no 高台干员`);
+    assert.ok(g.unit(3).findBuff('bond:preciShip'), `第一期 tier ${tier}: a RANGED non-member is`);
+  }
 });

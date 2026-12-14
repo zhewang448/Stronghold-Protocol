@@ -29,6 +29,20 @@ Optional operator outfits are installed by `tools/install-skins.mjs` and stored 
 preserves installed outfits through the same parser. See [SKINS.md](SKINS.md) for installation, fallbacks,
 sources and manual browser-cache preloading.
 
+## 头像提示音效
+
+本库扩展 [#33](design/client.md#上游覆盖清单33) 通过 `public/js/audio.js` 的 `AudioManager.teamCue` 读当前素材清单。可通过[外观插件](PLUGINS.md)的 `assets.audio.sfx.ui` 提供自己的音频文件。不要手改生成的清单或提交游戏文件。
+
+| 音效键 | 触发动作 | 客户端事件 | `persistse/autochess/` 下的文件 |
+| --- | --- | --- | --- |
+| `teamUpgrade` | 上本、晋升精锐共用 | `ui.ON_AUTOCHESS_POPUPGRADE` | `autochess_b_ui_popupgrade.mp3` |
+| `teamPerfect` | 单席完美作战 | `ui.ON_AUTOCHESS_POPNOREDUCE` | `autochess_b_ui_popnoreduce.mp3` |
+| `teamOut` | 确认淘汰 | `ui.ON_AUTOCHESS_POPGOFIRST` | `autochess_b_ui_popgofirst.mp3` |
+
+`tools/assets/audio.mjs` 的 `UI_SFX` 登记事件，`tools/assets/plan.mjs` 从音效表解析路径。源码安装用 `node tools/fetch-assets.mjs --add-only` 补齐。已备好上述文件时放入 `public/assets/audio/sfx/persistse/autochess/`，本机索引齐全时可加 `--offline`。随后运行 `node tools/build-resource-manifest.mjs` 并重启服务。分包更新时同步 `common` 和素材索引。相对旧版，素材增量包含三条 MP3 和重新生成的 `data/assets.json`。
+
+队伍栏挂载后在已解锁且音效开启时预解码。三种原音都按 1 倍速播放，不额外延时，采用普通 UI 音效的 0.9 增益，再经过音效音量和全局静音。每个键同时最多三路，第四路停止最早一路。外观插件加载失败且清单恢复基础文件时重试一次。清单缺项、下载或解码失败时使用本地合成音，其音高和增益为 [ASSUMED]。页面不可见、音频未解锁或解码完成时动作已消失则跳过。回归运行 `node --test test/audio-pools-data.test.js test/ui/audio-pools.test.js`。
+
 ## Preload（Hub 本机适配，2026-10-16）
 
 设置与资源入口提供必需画面、可选音频、语音语言筛选、暂停 / 继续、重试、清缓存和 ZIP 导入导出。必需项包含全部已安装的皮肤、场景、指南、社区表情和字体；音频为可选项。缺失的未安装素材不会凭空出现在清单中。

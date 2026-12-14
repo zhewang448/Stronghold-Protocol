@@ -28,7 +28,7 @@
 
 安装目录建议使用固定、简短的路径，例如 `C:\Stronghold-Protocol`，并避开 OneDrive 同步目录。以下方式任选一种。
 
-1. **Windows 启动器（推荐）**。下载并解压 [StrongholdProtocolLauncher-v1.4.3-win-x64.zip](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.6/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，双击 EXE，在「新建实例」选择空目录并点击「下载并安装」。启动器会下载和验证所需分包，缺少 Node.js 时也会准备便携版本。选择开服方式后点击「启动服务器」。关闭启动器窗口会保留后台服务。 [Windows 启动器说明](../launcher/README.md)
+1. **Windows 启动器（推荐）**。下载并解压 [StrongholdProtocolLauncher-v1.4.3-win-x64.zip](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.7/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，双击 EXE，在「新建实例」选择空目录并点击「下载并安装」。启动器会下载和验证所需分包，缺少 Node.js 时也会准备便携版本。选择开服方式后点击「启动服务器」。关闭启动器窗口会保留后台服务。 [Windows 启动器说明](../launcher/README.md)
 2. **手动组装分包**。安装 Node.js 22 或更高版本，从[游戏正式发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)下载同版 `*-lite.zip`、`*-common-art.zip`、`*-local-art.zip` 和 `*-fx-art.zip`。将四个 ZIP 中的 `Stronghold-Protocol` 文件夹合并到同一安装目录。需要动态立绘时，再合并同版 `*-dynamic-art.zip`。双击实例内的 `scripts\start-windows.bat` 开服。
 3. **从源码运行**。安装 Node.js 22 或更高版本和 Git，再执行下面的命令。启动脚本会检查依赖和素材，缺失时会准备所需文件。下载中断后可再次运行以续传。
 
@@ -139,7 +139,7 @@ nssm start StrongholdProtocol
 
 从 1.3.0 起，Windows 启动器新建实例时会比较完整包和 Lite 加素材分包的下载量，核验发布签名和各文件。现有实例通过游戏控制台升级。启动器与游戏分别编号，游戏更新不一定附带新启动器。
 
-升级到 `v0.4.2-extended.6` 前请结束对局，备份现有安装和存档。本次增量包仅直接支持 `v0.4.2-extended.5`，已包含新增素材与清单。控制台只提供已公开的正式版本。以目标版本签名增量索引中的 `fromTags` 判断当前安装能否直接升级，不能仅凭版本号相邻推定可用。服务重启后请所有玩家刷新页面，载入与主机匹配的回放和联机功能。旧版休整期快照可能因战斗规则变化而失效。
+升级到 `v0.4.2-extended.7` 前请结束对局，备份现有安装和存档。本次增量包仅直接支持 `v0.4.2-extended.6`，包含三条头像原音和素材清单。控制台只提供已公开的正式版本。直接升级范围以签名增量索引中的 `fromTags` 为准。更新后重启服务并请所有玩家刷新页面。旧版休整期快照可能因战斗规则变化而失效。
 
 从源码启动时，第三期下半的莫菲丝中日语音及战斗音效可用同版素材分包补齐，或用官方 Windows 客户端按[提取记录](history/0.4.0.md)准备。
 
@@ -428,6 +428,8 @@ volumes:
 在源码仓库中用 `tools/package.mjs` 构建。先核对 `package.json` 中的基础游戏版本和 `server/release-version.js` 中的扩展标签。源码目录与输出目录必须互不包含。工具用 Git 索引选择玩家文件，`--allow-dirty` 只放宽已跟踪文件的检查，无法自动纳入新增的未跟踪模块。
 
 完整包用于生成独立素材分包和比对更新。扩展版完整包、Lite、增量包与更新索引均直接按完整发行标签命名，无需手动改名。将要发布的附件集中到独立目录，按[分包流程](#本库控制台的增量链与素材分包)生成素材分包，签名后在同一目录复核。检查会拒绝空清单、重复名称、缺件、未签名的目标附件和内容不符的文件。标题页导入示例单独存放。
+
+制作 `v0.4.2-extended.7` 时，核对 `data/assets.json` 的 `audio.sfx.ui`。确认 `teamUpgrade`、`teamPerfect`、`teamOut` 对应的三条 MP3 同时出现在 common-art、素材索引和增量包中。用上版安装验证升级后能播放原音。
 
 发布完整包和增量包时加上 `--require-local-art`，核对 `data/assets.json` 声明的召唤物模型能否从 `data/local-assets.json` 解析。旧版 `v0.4.2-extended.1` 至 `.5` 的本地素材分包缺少卡尔顿（#32）。制作修复包时需重新生成 `local` 分包和素材索引，并确认增量包也包含更新后的清单和 `spine/token/token_10073_morphs_ghost/` 下的三个文件。
 

@@ -112,6 +112,30 @@ const PING_TONES = Object.freeze({
   attention: [880, 1174.66], attack: [659.25, 987.77, 1318.51], danger: [987.77, 659.25, 987.77],
   retreat: [880, 659.25, 440], question: [659.25, 1046.5], heart: [523.25, 659.25, 783.99],
 });
+
+// #33. Original short chimes for installs without a local team cue. [ASSUMED] Tuning and mix.
+const TEAM_NOTES = {
+  teamUpgrade: [622.25, 932.33, 1244.51],
+  teamPerfect: [783.99, 987.77, 1174.66, 1567.98],
+  teamOut: [392, 293.66, 196],
+};
+
+function teamChime(ctx, bank) {
+  const rate = 24000;
+  const notes = TEAM_NOTES[bank];
+  const buffer = ctx.createBuffer(1, Math.ceil(rate * (notes.length * .09 + .48)), rate);
+  const samples = buffer.getChannelData(0);
+  notes.forEach((hz, i) => {
+    const start = Math.round(i * rate * (bank === 'teamPerfect' ? .09 : .066));
+    for (let n = start; n < samples.length; n++) {
+      const t = (n - start) / rate;
+      const phase = 2 * Math.PI * hz * t;
+      const envelope = Math.min(1, t / .005) * Math.exp(-t * (i === notes.length - 1 ? 12 : 19));
+      samples[n] += .26 * envelope * (Math.sin(phase) + .16 * Math.sin(phase * 2.01) * Math.exp(-30 * t));
+    }
+  });
+  return buffer;
+}
 // [ASSUMED] Bound decoding/delayed attack requests independently of playing voices (#680 review). Stalled URLs
 // keep one decode subscriber across field changes; only the latest request per bank/unit waits for that decode.
 const POOL_PENDING_MAX = 64;
@@ -806,6 +830,8 @@ export class AudioManager {
     this.startVoiceDone = false; // 行动出发 of this field (the first operator deployed says it)
     this.uiVoices = 0;
     this.lastPingSoundAt = -Infinity;
+    this.teamChimes = new Map();
+    this.teamVoices = new Map();
     this.wantBgm = null;      // desired key (kept while locked)
     this.lastBgmKey = null;   // the key the screen asked for last (refreshBgm); 联防 stays 'unite' so a late manifest remaps
     this.season = null;       // audio.seasons key (installAudio's seasonOf): a season, or a version id that has its own table. null ⇒ the top-level tracks
@@ -1561,6 +1587,51 @@ export class AudioManager {
         else this._play(url, { volume: o.volume ?? 0.9, again: pick, isCurrent: o.isCurrent });
       }
     } catch { /* ignore */ }
+  }
+
+  /** Decode the short UI clips when the team panel mounts, before the first live event. */
+  warmTeamCues() {
+    if (!this.ctx || this.volumes.muted || this.volumes.sfx <= 0) return;
+    const ui = this.getManifest()?.audio?.sfx?.ui;
+    this.preload(Object.keys(TEAM_NOTES).map(key => ui?.[key]).filter(url => typeof url === 'string' && url));
+  }
+
+  /** A live avatar popup. Never replay an old action after decoding, unlocking or reconnecting. */
+  async teamCue(kind, isCurrent = () => true) {
+    const bank = kind === 'upgrade' || kind === 'elite' ? 'teamUpgrade'
+      : kind === 'perfect' ? 'teamPerfect' : kind === 'out' ? 'teamOut' : null;
+    const ctx = this.ctx;
+    const audible = () => ctx && ctx === this.ctx && ctx.state === 'running' && this.sfxGain && !this.win?.document?.hidden
+      && !this.volumes.muted && this.volumes.sfx > 0 && isCurrent();
+    if (!bank || !audible()) return;
+    try {
+      const pick = () => this.getManifest()?.audio?.sfx?.ui?.[bank];
+      const url = pick();
+      let buffer = typeof url === 'string' && url ? await this._buffer(url) : null;
+      // A failed cosmetic overlay can expose the base clip again, as for other UI sounds.
+      if (!buffer && this.fellBack.has(url) && audible()) {
+        const next = pick();
+        if (typeof next === 'string' && next && next !== url) buffer = await this._buffer(next);
+      }
+      if (!audible()) return;
+      const voices = this.teamVoices.get(bank) || new Set();
+      this.teamVoices.set(bank, voices);
+      if (!buffer && !this.teamChimes.has(bank)) this.teamChimes.set(bank, teamChime(ctx, bank));
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      source.buffer = buffer || this.teamChimes.get(bank);
+      // All three banks have unit pitch and gain, zero delay. Match levelup's UI gain (#33).
+      gain.gain.value = buffer ? .9 : .46;
+      source.connect(gain);
+      gain.connect(this.sfxGain);
+      source.onended = () => { voices.delete(source); source.disconnect(); gain.disconnect(); };
+      if (voices.size >= 3) {
+        const oldest = voices.values().next().value;
+        voices.delete(oldest);
+        oldest.stop();
+      }
+      source.start();
+      voices.add(source);
+    } catch (err) { this._warn(bank, err); }
   }
 
   /** Field-ping sound, generated locally through the existing SFX/mute buses. Never queue while locked/hidden. */

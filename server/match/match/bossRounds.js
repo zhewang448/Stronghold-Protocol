@@ -603,6 +603,7 @@ export class MatchBoss {
     // the end condition the server registered first decides (client-side combat: _endFinal — pool 0 → victory, team LP 0
     // → defeat); a boss field's final result may never turn a defeat into a victory (user playtest #6 item 5)
     const victory = this._finalEnding ? this._finalEnding === 'cleared' : this.bossPool.hp <= 0;
+    const perfectPlayers = [];
     for (const f of this.fields) {
       const res = resultOf(f);
       this._collectSimErrors(f, res);
@@ -626,6 +627,7 @@ export class MatchBoss {
           // of the player's own — "下场作战" — so a perfect-payout card pays as after a normal one]
           const perfect = victory && !res.synthetic && pp.perfect === true && !(pp.leaked || []).some((l) => l && l.counted !== false)
             && this._bossLeaksAgree(f, res, pid);
+          if (perfect) perfectPlayers.push(pid);
           this._settleBossBounties(ps, pp, perfect);
         }
         if (pp && ps) {
@@ -635,6 +637,7 @@ export class MatchBoss {
         }
       }
     }
+    if (!this.isSolo && perfectPlayers.length) this.broadcast({ t: 'm.teamAction', type: 'perfect', players: perfectPlayers });
     this._syncTeamLp();
     try { recordRound(this); } catch (e) { this.reportError('recordRound', e); }
     this.deadline = 0;

@@ -734,7 +734,7 @@ export const S2C = [
   'social.state',
   'match.state', 'match.found', 'match.counts',
   'room.state', 'room.likes', 'room.avatars', 'room.closed', 'chat.message', 'chat.history', 'site.announcement', 'site.settings',
-  'm.public', 'm.private', 'm.state', 'm.field', 'm.toast', 'm.ticker', 'm.emote', 'm.ping', 'm.result',
+  'm.public', 'm.private', 'm.state', 'm.field', 'm.toast', 'm.ticker', 'm.emote', 'm.teamAction', 'm.ping', 'm.result',
   // m.layer { playerId, bondId, add } — own live prep layer gain; ephemeral, never replayed on resync.
   'm.layer',
   // m.unitStats { seq, round, units: [unitStatsEntry] } — the answer to g.unitStats (the requester only)

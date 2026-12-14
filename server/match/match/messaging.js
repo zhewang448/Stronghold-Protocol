@@ -29,7 +29,7 @@ export class MatchMessaging {
   }
 
   /** Broadcast ticker from config.broadcasts by type; `param` picks the variant (SHOP_LEVEL level, BOSS_HIT share…). */
-  tickerFor(type, args = [], { playerId = null, to = null, param = null } = {}) {
+  tickerFor(type, args = [], { playerId = null, to = null, param = null, charId = null } = {}) {
     const list = Array.isArray(this.gd.config.broadcasts) ? this.gd.config.broadcasts.filter((b) => b && b.type === type) : [];
     let b = list[0];
     if (param != null) b = list.find((x) => Array.isArray(x.params) && x.params.includes(String(param))) || b;
@@ -37,6 +37,7 @@ export class MatchMessaging {
     if (!tpl) return;
     const text = tpl.replace(/\{(\d)\}/g, (_, i) => (args[Number(i)] != null ? String(args[Number(i)]) : ''));
     const msg = { t: 'm.ticker', text, id: b.id, type, priority: Number(b.priority) || 0, playerId, args: args.map((a) => String(a ?? '')) };
+    if (charId) msg.charId = charId; // #33: same public portrait as the name in GOLDEN_CHAR
     if (to) this.sendTo(to, msg);
     else this.broadcast(msg);
   }

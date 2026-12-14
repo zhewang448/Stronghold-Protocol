@@ -36,6 +36,22 @@ function inspectRoster(fourth) {
   const avatars = rows.map(row => box(row.querySelector('.pavatar')));
   const gapLimit = .14 * parseFloat(getComputedStyle(document.documentElement).fontSize) + 1;
   const issues = [];
+  for (const [i, row] of rows.entries()) {
+    const hp = box(row.querySelector('.lp__val')), avatar = avatars[i];
+    if (!hp.width || hp.top < center(avatar) || hp.bottom > avatar.bottom + 1
+      || hp.left < avatar.left || hp.right > avatar.right) issues.push('misplaced HP in seat ' + (i + 1));
+    const name = box(row.querySelector('.team__name'));
+    if (!name.width || !name.height || name.left < avatar.right || name.right > box(row.querySelector(':scope > .team__shop-level')).left + 1) {
+      issues.push('missing or misplaced nickname in seat ' + (i + 1));
+    }
+  }
+  const levels = rows.map(el => el.querySelector(':scope > .team__shop-level'));
+  if (levels.map(el => el?.dataset.level).join() !== '4,5,3,4') issues.push('missing shop levels');
+  for (const el of levels) {
+    if (!el) continue;
+    const r = box(el);
+    if (!r.width || r.right > box(document.querySelector('.team__list')).right + 1) issues.push('level outside roster');
+  }
   for (const [i, avatar] of avatars.slice(0, 3).entries()) {
     if (box(rows[i]).height > avatar.height + 1) issues.push('extra touch padding in seat ' + (i + 1));
     if (i === 0) continue;
@@ -98,6 +114,103 @@ test('touch roster keeps seat four clear of the prep shop and its canvas control
   t.after(() => server.close());
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--mute-audio'] });
   t.after(() => browser.close());
+  await t.test('#33 themed battle rows leave compact status icons on a transparent background', async sub => {
+    const context = await browser.createBrowserContext();
+    sub.after(() => context.close());
+    const page = await context.newPage();
+    await page.setViewport({ width: 1600, height: 900 });
+    await page.goto(server.url + '/dev/game-mock.html?shot=1&signal=0&phase=COMBAT&render=fallback&version=regulation');
+    for (const phase of ['combat', 'settle']) {
+      if (phase === 'settle') await page.evaluate(() => globalThis.__MOCK__.setPhase('SETTLE'));
+      await page.waitForSelector('.gm--' + phase + ' .team--compact .team__status');
+      // Supply the theme slot without depending on an installed art pack.
+      const backgrounds = await page.evaluate(() => {
+        const root = document.documentElement;
+        root.dataset.spMatch = '';
+        root.dataset.spSlot = 'own_team_row';
+        root.style.setProperty('--sp-img-own_team_row', 'linear-gradient(red, blue)');
+        return [...document.querySelectorAll('.team__info')].map(el => getComputedStyle(el).backgroundImage);
+      });
+      assert.deepEqual(backgrounds, ['none', 'none', 'none', 'none'], phase);
+    }
+    await page.evaluate(async () => (await import('/js/ui/settings.js')).updateSettings({ compactTeamAvatars: false }));
+    await page.waitForSelector('.team:not(.team--compact) .team__name', { visible: true });
+    assert.match(await page.$eval('.team__info', el => getComputedStyle(el).backgroundImage), /linear-gradient/);
+  });
+  await t.test('#33 desktop: live levels, simultaneous and queued actions, reduced motion', async sub => {
+    const page = await browser.newPage();
+    sub.after(() => page.close());
+    await page.setViewport({ width: 1600, height: 900 });
+    await page.goto(server.url + '/dev/game-mock.html?shot=1&signal=0&phase=PREP&render=fallback&version=regulation');
+    await page.waitForSelector(seat + ' .team__btn');
+    const layout = async compactTeamAvatars => page.evaluate(async compactTeamAvatars => {
+      const { updateSettings } = await import('/js/ui/settings.js');
+      updateSettings({ compactTeamAvatars });
+    }, compactTeamAvatars);
+    await page.waitForSelector('.team--compact .team__btn .lp', { visible: true });
+    await page.waitForSelector(seat + ' .team__name', { hidden: true });
+    await layout(false);
+    await page.waitForSelector(seat + ' .team__name', { visible: true });
+    await page.reload();
+    await page.waitForSelector(seat + ' .team__line .lp', { visible: true });
+    await layout(true);
+    await page.waitForSelector('.team--compact .team__btn .lp', { visible: true });
+    await page.evaluate(() => globalThis.__MOCK__.mutate(({ pub }) => { pub.combatMode = 'client'; }));
+    const level = seat + ' > .team__shop-level';
+    assert.equal(await page.$eval(level, el => el.offsetWidth), 0);
+    await page.click(seat + ' .team__btn');
+    await page.waitForSelector(level, { visible: true });
+    assert.equal(await page.$$eval('.team__row .team__name', names =>
+      names.filter(n => n.offsetWidth && n.textContent.trim()).length), 4, 'show every nickname during lookup');
+    await page.evaluate(() => globalThis.__MOCK__.mutate(({ pub }) => { pub.players[3].shopLevel = 6; }));
+    await page.waitForSelector(level + '[data-level="6"]', { visible: true });
+    assert.equal(await page.$eval(level, el => el.getAttribute('aria-label')), '调度中心 Lv.6');
+    await page.focus('.team__fly-cell');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(level, { hidden: true });
+    await page.waitForSelector('.team__name', { hidden: true });
+    assert.equal(await page.$$eval('.team__action', es => es.length), 0, 'snapshots are silent');
+    await page.evaluate(async () => {
+      const { net } = await import('/js/net.js');
+      const { audio } = await import('/js/audio.js');
+      window.teamSounds = [];
+      audio.teamCue = kind => window.teamSounds.push(kind);
+      net._emit('m.teamAction', { type: 'perfect', players: ['p1', 'ai_2', 'ai_2', 'unknown'] });
+      net._emit('m.ticker', { type: 'SHOP_LEVEL', playerId: 'p3', args: ['name', '5'] });
+      net._emit('m.ticker', { type: 'GOLDEN_CHAR', playerId: 'p4', charId: 'char_498_inside' });
+      net._emit('m.teamAction', { type: 'elite', playerId: 'p3', charId: 'char_498_inside' });
+    });
+    await page.waitForSelector('.team__action.is-perfect svg');
+    assert.equal(await page.$$eval('.team__action', es => es.length), 4);
+    assert.ok(await page.$('.team__row.is-self .team__action.is-perfect'));
+    await page.waitForFunction(() => window.teamSounds.length === 4);
+    assert.deepEqual(await page.evaluate(() => [...window.teamSounds].sort()), ['elite', 'perfect', 'perfect', 'upgrade']);
+    assert.equal(await page.$eval('.team__action.is-upgrade .team__shop-level', el => el.dataset.level), '5');
+    assert.ok(await page.$(seat + ' .team__action.is-elite .uthumb.is-golden'));
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    const queued = '.team__row[data-player-id="p3"] .team__action.is-elite';
+    await page.waitForSelector(queued);
+    assert.equal(await page.$eval(queued, el => getComputedStyle(el).animationName), 'none');
+    await page.waitForFunction(() => window.teamSounds.length === 5);
+    await page.evaluate(async () => {
+      const { net } = await import('/js/net.js');
+      const { pub } = globalThis.__MOCK__.S();
+      pub.players[0].status = 'done';
+      Object.assign(pub.players[2], { status: 'dead', alive: false, lp: 0 });
+      Object.assign(pub.players[3], { connected: false, isBot: false });
+      globalThis.__MOCK__.pushPublic();
+      net._emit('m.teamAction', { type: 'loss', playerId: 'ai_2', loss: 3 });
+      net._emit('m.teamAction', { type: 'out', playerId: 'p3' });
+    });
+    await page.waitForSelector('.team__row.is-self [data-status=done]');
+    await page.waitForSelector('.team__row.is-dead .team__action.is-out');
+    await page.waitForSelector(seat + ' [data-status=offline][aria-label="连接已断开"]');
+    assert.equal(await page.$eval('.team__action.is-loss', el => el.textContent.trim()), '−3');
+    await page.waitForFunction(() => window.teamSounds.includes('out'));
+    await page.evaluate(async () => (await import('/js/net.js')).net._emit('welcome', {}));
+    await page.waitForSelector('.team__action', { hidden: true });
+    assert.equal(await page.evaluate(() => window.teamSounds.length), 6, 'no loss or snapshot audio');
+  });
   for (const [width, height] of [[844, 384], [640, 360], [667, 308]]) {
     await t.test(width + '×' + height, async sub => {
       const page = await browser.newPage();

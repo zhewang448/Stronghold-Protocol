@@ -35,6 +35,7 @@ import { WinStreakBadge, BossDamageBadge, avatarBadgeTips } from './avatarBadges
 import { t } from '../../../shared/i18n.js';
 import { BondPlanBadge } from './bondPlan.js';
 import { TeamFlyout } from './teamFlyout.js';
+import { ShopLevel, TeamAction, useTeamActions } from './teamActions.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
@@ -127,7 +128,7 @@ export function rowLpTip(lp, cap = 10) {
  *   badges: how the 完美连胜 / 领袖伤害 badges are drawn (ui/avatarBadges.js); null draws the CSS stand-ins
  */
 export function TeamPanel({ pub, myId, watching, bubbles, emotes = [], emoteNow = Date.now(), emoteTtl = 3000,
-  onWatch, compact = false, observe = null, self: selfLive = null, cap = 10, uniteLocal = null, spMarks = null, onBond = null, onOp = null, hoverExpand = false, layersDisabled = false, bondsForPlayer = null, viewKey = null, badges = null }) {
+  onWatch, compact = true, observe = null, self: selfLive = null, cap = 10, uniteLocal = null, spMarks = null, onBond = null, onOp = null, hoverExpand = false, layersDisabled = false, bondsForPlayer = null, viewKey = null, badges = null }) {
   const [openPid, setOpenPid] = useState(null);
   const [flyoutRequest, setFlyoutRequest] = useState(null);
   const panelRef = useRef(null);
@@ -141,6 +142,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, emotes = [], emoteNow 
     ? t('{group}组', { group: group.label }) + ' · ' + t('个人独立卡池')
     : t('{group}组 · 同组共享卡池', { group: group.label });
   const players = sections.flatMap((section) => section.players);
+  const actions = useTeamActions(players);
   const grouped = sections.some((section) => section.group);
   const many = players.length > 6;
   const playersById = new Map(players.map((p) => [p.playerId, p]));
@@ -155,6 +157,9 @@ export function TeamPanel({ pub, myId, watching, bubbles, emotes = [], emoteNow 
   // tinted like the official green; a plain green ring without the local art)
   const team = teamFrameIds(pub, myId);
   const frameArt = team.size ? localAsset('ui/battle', 'bg_team_border') : null;
+  const hpArt = compact && localAsset('ui/battle', 'bg_hp');
+  const borderArt = compact && localAsset('ui/battle', 'avatar_border');
+  const rowArt = compact && localAsset('ui/battle', 'player_bg');
   const askedRecently = (p) => askedAt.current.id === p?.playerId && Date.now() - askedAt.current.at < AVATAR_CLICK_GAP_MS;
   const noteAsked = (p) => { askedAt.current = { id: p.playerId, at: Date.now() }; };
   const click = (p, self) => {
@@ -183,33 +188,44 @@ export function TeamPanel({ pub, myId, watching, bubbles, emotes = [], emoteNow 
     noteAsked(p);
     onWatch(p);
   };
-  return html`<aside ref=${panelRef} class=${cx('team', compact && 'team--compact', many && 'team--many', grouped && 'team--grouped')} aria-label=${t('同盟成员')}>
+  return html`<aside ref=${panelRef} class=${cx('team', compact && 'team--compact', many && 'team--many', grouped && 'team--grouped')} aria-label=${t('同盟成员')}
+    style=${{ '--team-hp': hpArt ? `url("${hpArt}")` : null, '--team-border': borderArt ? `url("${borderArt}")` : null,
+      '--team-plate': rowArt ? `url("${rowArt}")` : null }}>
     <div class="team__list">
     ${sections.map(({ group, players: members }) => html`<div key=${members[0].playerId}
       class=${cx('team__section', group && 'team__pool-group')} style=${group ? `--pool-group-color:${group.color}` : undefined}
       role=${group ? 'group' : undefined} aria-label=${group ? groupHint(group) : undefined}>
     ${members.map((p) => {
       const self = p.playerId === myId;
+      const action = !p.hidden && actions.get(p.playerId);
       const status = p.alive === false ? 'dead' : p.status;
       const meta = STATUS_META[status] || STATUS_META.acting;
       const watched = teammateFieldShown(watching, p);
-      const offline = p.connected === false && !p.isBot;
+      const offline = p.connected === false && !p.isBot && status !== 'left' && status !== 'dead';
+      const statusLabel = offline ? t('连接已断开') : t(meta.text);
       const open = !!observe && openPid === p.playerId && !self;
       const back = !!observe && self && observe.observing;
       const title = observe ? (self ? (observe.observing ? t('返回战场') : t('你自己')) : t('查看 {name} 的战场', { name: p.name })) : (self ? t('查看自己的阵地') : t('查看 {name} 的阵地', { name: p.name }));
       const lp = rowLp(p, pub, self ? selfLive : null, { uniteLocal, cap });
+      const tower = html`<${LpTower} value=${lp.lp} size="sm" tone=${Number.isFinite(lp.lp) && lp.lp - lp.pending <= 5 ? 'danger' : null}
+        pending=${lp.pending} tip=${rowLpTip(lp, cap)} />`;
       const inTeam = team.has(p.playerId);
       const groupTip = group ? groupHint(group) : null;
-      const avatarTitle = [title, inTeam && !self && t('与你在同一战场'), groupTip, ...avatarBadgeTips(p)].filter(Boolean).join(' · ');
+      const avatarTitle = [title, compact && lp.lp != null && (rowLpTip(lp, cap) || `${t('目标生命值')} ${lp.lp}`),
+        inTeam && !self && t('与你在同一战场'), groupTip, ...avatarBadgeTips(p)].filter(Boolean).join(' · ');
       const strategy = p.bandId ? data.lookup('bands', p.bandId) : null;
       const strategyText = strategy ? html`<b>${t('策略：{name}', { name: strategy.name })}</b>` : null;
       const streakLevel = p.alive === false ? 0 : Math.trunc(Number(p.winStreakLevel) || 0);
       const damageLevel = p.alive === false ? 0 : Math.trunc(Number(p.bossDamageLevel) || 0);
-      return html`<div key=${p.playerId} data-player-id=${p.playerId} class=${cx('team__row', self && 'is-self', inTeam && 'is-team', watched && 'is-watched', p.alive === false && 'is-dead', open && 'is-open')}>
+      // Reserve space beside the action when another badge or a watch control occupies the row.
+      const inlineAction = open || back || (watched && !self) || lp.left != null || !!p.bondPlan;
+      return html`<div key=${p.playerId} data-player-id=${p.playerId} class=${cx('team__row', self && 'is-self', inTeam && 'is-team', watched && 'is-watched', p.alive === false && 'is-dead',
+        open && 'is-open', back && 'has-back', inlineAction && 'has-inline-action')}>
         <${Tooltip} text=${strategyText} placement="right" class="team__avatarwrap" tipClass="team-strategy-tip"><button type="button" class="team__btn" onClick=${() => click(p, self)} onDblClick=${(e) => dblClick(e, p, self)} title=${avatarTitle} aria-label=${avatarTitle} aria-expanded=${observe && !self ? String(open) : undefined}>
           <${PlayerAvatar} player=${p} self=${self} strategyTip=${false} />
           ${damageLevel > 0 ? html`<${BossDamageBadge} pack=${badges?.pack || null} level=${damageLevel} still=${!!badges?.still} />` : null}
           ${inTeam ? html`<span class=${cx('team__frame', !frameArt && 'team__frame--plain')} style=${frameArt ? `--frame:url("${frameArt}")` : undefined} aria-hidden="true"></span>` : null}
+          ${compact ? tower : null}
           <span class="team__seat num">P${(p.seat ?? 0) + 1}</span>
           ${group ? html`<${Tooltip} text=${groupTip} placement="right" class="team__group-badge">${group.label}<//>` : null}
           ${p.isBot ? html`<span class="team__ai">AI</span>` : null}
@@ -220,17 +236,17 @@ export function TeamPanel({ pub, myId, watching, bubbles, emotes = [], emoteNow 
         </button><//>
         <div class="team__info">
           <${Tooltip} text=${strategyText} placement="right" class="team__namewrap" tipClass="team-strategy-tip"><span class="team__name">${p.name || t('博士')}</span><//>
-          <${BondPlanBadge} bondId=${p.bondPlan} />
+          <${BondPlanBadge} bondId=${p.bondPlan} showName=${!compact} />
           ${strategy && !self && (open || watched) ? html`<span class="team__strategy-touch" data-testid="team-touch-strategy">${t('策略：{name}', { name: strategy.name })}</span>` : null}
           <div class="team__line">
-            <${LpTower} value=${lp.lp} size="sm" tone=${Number.isFinite(lp.lp) && lp.lp - lp.pending <= 5 ? 'danger' : null} pending=${lp.pending}
-              tip=${rowLpTip(lp, cap)} />
+            ${compact ? null : tower}
             ${lp.left != null ? html`<${MissTag} n=${lp.left} name=${self ? null : p.name || t('博士')} />` : null}
-            <${Tooltip} text=${offline ? t('连接已断开') : t(meta.text)} placement="right">
-              <span class=${cx('team__status', `is-${meta.tone}`, offline && 'is-offline', (offline || STATUS_SPRITE[status]) && localAsset('ui/battle', offline ? 'icon_lost_connect' : STATUS_SPRITE[status]) && 'has-sprite')} aria-label=${t(meta.text)}>
+            <${Tooltip} text=${statusLabel} placement="right">
+              <span class=${cx('team__status', `is-${meta.tone}`, offline && 'is-offline', (offline || STATUS_SPRITE[status]) && localAsset('ui/battle', offline ? 'icon_lost_connect' : STATUS_SPRITE[status]) && 'has-sprite')}
+                data-status=${offline ? 'offline' : status} aria-label=${statusLabel}>
                 ${offline ? html`<${LocalSprite} name="icon_lost_connect" fallback=${html`<${Icon} name="wifiOff" />`} />`
                   : STATUS_SPRITE[status] ? html`<${LocalSprite} name=${STATUS_SPRITE[status]} fallback=${html`<${GIcon} name=${meta.glyph} />`} />`
-                  : html`<${GIcon} name=${meta.glyph} />`}
+                  : html`<${GIcon} name=${compact && status === 'combat' ? 'dots' : meta.glyph} />`}
               </span>
             <//>
             ${watched && !self ? html`<span class="team__eye" title=${t('正在查看')}><${GIcon} name="eye" /></span>` : null}
@@ -240,6 +256,8 @@ export function TeamPanel({ pub, myId, watching, bubbles, emotes = [], emoteNow 
           ${back ? html`<button type="button" class="btn btn--secondary btn--sm team__back"
             onClick=${() => observe.onBack()}><span class="btn__label">${t('返回战场')}</span></button>` : null}
         </div>
+        ${!p.hidden && p.alive !== false ? html`<${ShopLevel} level=${p.shopLevel} />` : null}
+        ${action && (p.alive !== false || action.kind === 'out') ? html`<${TeamAction} key=${action.seq} action=${action} playerId=${p.playerId} compact=${compact} still=${badges?.still} />` : null}
       </div>`;
     })}
     </div>`)}

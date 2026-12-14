@@ -1692,6 +1692,53 @@ Covenant rooms with the independent equipment-row choice off retain the mixed ha
 
 速查展开时，右侧留出效果栏、卡池入口和商店操作按钮，下沿避开库存条、卡牌和左下角工具。WebGL 商店按可见按钮和卡槽的实际位置计算。高度不足时名单上移，仍放不下则可上下滚动。展开的队友行自动进入可视范围，之后可自由滚动查看其他席位。超过六席的名单沿用小头像和独立滚动，触屏保留 44 px 最小行高。
 
+### 队友速查等级与头像动作
+
+本库扩展 [#33](https://github.com/zhewang448/Stronghold-Protocol/issues/33)（2026-12-14）。上游对照为 `sganggs/Stronghold-Protocol` 的 `master@8c3c66960` 和 `dev@8772b8fc7`。
+设置 → 战斗显示 →「紧凑队友头像」默认开启，旧设置没有此项时同样开启。参考[规程实机](https://www.bilibili.com/video/BV13LWM6BEvY/?p=2&t=300)，头像下沿显示目标生命值，自己用左侧白色三角标出。按 [#33 的客户端截图](https://github.com/zhewang448/Stronghold-Protocol/issues/33)，仅在收起时隐藏昵称。点击或悬停展开速查后，每个席位的昵称显示在头像右侧、状态上方。保留头像的查看提示、策略提示和速查。关闭后，昵称和生命值回到头像右侧。两套布局共用 `rowLp`，红色预扣额与联防剩余数沿用原有规则。
+
+紧凑样式从本地 `ui/battle` 读取 `avatar_border` 和 `bg_hp`，无资源时使用 CSS 边框和暗色底。收起时状态图标背后保持透明，展开速查后由整行绘制底板。主题的 `own_team_row` 仅在旧版布局中直接绘制到 `.team__info`，避免战斗和结算时在图标后面留下黑条。上本显示等级和上箭头，精锐先显示三条橙色标记再展示干员头像，完美作战显示像素图和 PERFECT!。这些提示按录像用现有组件和 CSS 近似绘制 [ASSUMED]，减少动态效果时直接展示最终状态。
+
+展开速查时，名单右侧显示每个可见存活席位的调度中心等级（本家等级），包括自己。主题提供 `shop_level_1` 至 `shop_level_6` 时使用该主题的玩家详情图标，否则显示罗马数字。无等级数据时留空。
+
+本人和其他可见席位共用实时提示。观战席可看公开席位。每席保留最多两条待播动作 [ASSUMED]，结算扣血或淘汰会替换该席的过时提示。隐藏席位不播，淘汰后只允许本次淘汰提示。重连清空队列，快照不触发音效。关闭主题动效或系统启用减少动态效果时，保留静态提示。聊天、表情、完美连胜徽章与单次完美作战分别处理。
+
+紧凑栏在战斗中显示省略号，先打完的席位立即换成对勾，参见 [PRTS 头像说明](https://prts.wiki/w/卫戍协议/帮助v2)。断连显示掉线图标，主动离开和淘汰沿用各自标志。预扣数字随战况变化，实际扣血按联防后结算显示 1.25 秒 [ASSUMED]。没有为率先完成、掉线、普通扣血另配声音。录像未能证明这些事件有独立头像音效。`POPDAMAGE_20/40/80` 也未证实与生命值扣减有关。
+
+三套主题沿用各自的头像外框、速查等级图和行背景。默认终端、乌萨斯齐心团和可露希尔分别用深绿、棕金、靛蓝衬底 [ASSUMED]。速查展开时等级靠右下，姓名、状态和短暂动作分行。右界避开准备按钮、策略旁的效果栏及商店热区。
+
+#### 上游覆盖清单（#33）
+
+**头像音效与实机对照**。将[音效表](https://github.com/Kengxxiao/ArknightsGameData/blob/9aeb1e8b025ba6719a299dd915161b92a989af3e/zh_CN/gamedata/excel/audio_data.json#L19905-L19967)中的[音频样本](https://github.com/ArknightsAssets/ArknightsAssets2/tree/ae171877606eaae14aca2f918e5f60b95333a593/assets/dyn/audio/sound_beta_2/persistse/autochess)与实机录音做波形互相关，按 30 帧每秒的画面复核。下表记录客户端事件名。默认从素材清单播放原音，文件不可用时才合成。
+
+| 头像动作 | 匹配的音效事件 | 丶明久《规程》P2 | 血狼实机 |
+| --- | --- | --- | --- |
+| 上本 | `ui.ON_AUTOCHESS_POPUPGRADE` | [05:00，四号和二号席先后升 II](https://www.bilibili.com/video/BV13LWM6BEvY/?p=2&t=300) | [02:55](https://www.bilibili.com/video/BV1hmWL6fEmQ/?t=174) |
+| 晋升精锐 | `ui.ON_AUTOCHESS_POPUPGRADE` | [09:10，四号席](https://www.bilibili.com/video/BV13LWM6BEvY/?p=2&t=549)、[11:31，二号席](https://www.bilibili.com/video/BV13LWM6BEvY/?p=2&t=690) | [11:50](https://www.bilibili.com/video/BV1hmWL6fEmQ/?t=709) |
+| 完美作战 | `ui.ON_AUTOCHESS_POPNOREDUCE` | [02:48 和 02:51，三号和一号席依次出现 PERFECT](https://www.bilibili.com/video/BV13LWM6BEvY/?p=2&t=168) | [03:23](https://www.bilibili.com/video/BV1hmWL6fEmQ/?t=202) |
+| 淘汰 | `ui.ON_AUTOCHESS_POPGOFIRST` | [19:52，一、四号席淘汰](https://www.bilibili.com/video/BV13LWM6BEvY/?p=2&t=1192) | 未交叉确认 |
+
+上本可见约 63 帧，完美作战约 66 帧。精锐在约 12 帧时由三张卡片转成头像。对应显示 2.10、2.20、2.15 秒，淘汰约 2.05 秒，缓动与光效为近似值 [ASSUMED]。音效表中三条原音的音高和音量倍率均为 1，延时为 0。P2 录音按 12 kHz 单声道、300 Hz 高通后与原音做波形投影，完美作战、上本和精锐的系数约 0.14，商店升级约 0.13，两席同时淘汰约 0.27。由此沿用商店音的 UI 增益，不单独放大淘汰声。录音只能比较相对音量。
+
+核对上游时分别检查头像提示、本人操作和顶部公告。[本人上本约 05:04](https://www.bilibili.com/video/BV13LWM6BEvY/?p=2&t=304) 同时匹配头像提示和商店升级音（约 304.564 秒和 304.606 秒）。两路各随自己的事件触发，未将录像中的间隔写成固定延时。`TeamAction` 挂载时播放头像音，排队期间静音。`ticker.js` 的 `broadcast` 随文字公告出队播放。参见[音效替换入口](../ASSETS.md#头像提示音效)。
+
+同步时先用 `git grep -nE 'shopLevel|GOLDEN_CHAR|SHOP_LEVEL|teamAction|winStreakLevel|team__fly' upstream/dev -- public/js public/css server/match shared` 定位新实现。上游目前将速查写在 `teamPanel.js` 内，本库另有 `teamFlyout.js`。按下表逐项采用等价的上游实现，并移除已被覆盖的本库入口。不要整文件覆盖本库的分组、触屏避让和观战逻辑。
+
+| 功能 | 本库入口 | 上游覆盖时核对 |
+| --- | --- | --- |
+| 头像样式 | 检索 `compactTeamAvatars`、`team--compact`、`TeamPanel` 和 `TeamAction` | 先对照上游血量、自己标识、状态与头像动效。替换紧凑布局后保留旧版开关、个人选择和主机策略。若上游另有设置键，迁移显式关闭的旧值，核对四个语言包及设置搜索。 |
+| 本家等级 | `public/js/ui/teamPanel.js` 的 `ShopLevel`、`teamFlyout.js` 的 `data-flyout-open`、`public/css/screens/game.css` 的 `.team__shop-level` | 点击与悬停展开、等级实时刷新、收起隐藏、主题和无素材回退。升级提示也使用等级组件。 |
+| 上本 | `server/match/player/economy.js` 的 `SHOP_LEVEL`、`public/js/ui/teamActions.js` 的 `offTicker` | 保留原有文字播报，避免新旧监听器各播放一次。 |
+| 精锐 | `server/match/player/acquire.js` 的 `_mergeChess` 和 `promote`、`server/match/match/messaging.js` 的 `tickerFor` | 合成与场上直接晋升都要核对。按公开替补身份取头像，不能把未公开的手牌直接晋升发给其他人。 |
+| 完美作战 | `combat.js` 的 `_announceFieldPerfect`、`clientCombat.js` 的 `_fieldDone` 和 `bossRounds.js` 的 `_finishFinal` | 普通作战逐场触发，客户端回报和服务端演算都要检查。领袖战等全队胜负确定后按完美悬赏判定。 |
+| 扣血与淘汰 | `server/match/match/settle.js` 中的 `loss` 和 `out` | 联防救回不扣血，等待救援期间不报淘汰。核对掉线、离开和淘汰标记。 |
+| 头像音效 | `tools/assets/audio.mjs` 的 `UI_SFX`、`public/js/audio.js` 的 `warmTeamCues`、`teamCue`、`teamChime` | 先按[资源映射](../ASSETS.md#头像提示音效)核对上游事件和文件，重建清单，检查 common 分包。用 `test/audio-pools-data.test.js` 和 `test/ui/audio-pools.test.js` 核对共用键、三路上限、静音及回退。确认本人双音、逐席出队、重连和插件覆盖后再移除重复入口。 |
+
+共用代码在 `public/js/ui/teamActions.js`、`teamPanel.js` 的 `useTeamActions` / `TeamAction` 和 `game.css` 的 `.team__action`。等精锐、完美作战、扣血与淘汰都改用上游消息后，再移除 `shared/protocol.js` 中的 `m.teamAction` 及其收发端。最后检查四套语言包、[网络契约](network.md#扩展版同盟的可选消息)和[迁移记录](../history/0.4.0.md#队友速查等级与头像动作)。移除清单前在上游和本库用相同数据、主题和视口对照。
+
+- 服务端回归运行 `node --test test/match/standin-ownership.test.js test/match/playtest6-matchflow.test.js test/match/bosshit-ticker.test.js`。
+- 设置 `CHROME_PATH` 与 `SP_E2E=1`，运行 `node --test --test-concurrency=1 test/ui/team-mobile-layout.e2e.test.js test/ui/regulation-migration.e2e.test.js`。重点检查四席手机横屏、二十席滚动、第四席查看按钮、商店和策略列，确认重连时不会重放旧提示。
+
 ## 界面主题与旧偏好迁移（2026-11-15）
 
 设置 → 外观 → 界面主题统一使用上游 spTheme 1 框架，可选择内置终端、已安装的三种官方主题或导入的本机主题包。`settings.uiTheme` 保存选择；`themeVoice` 对局语音默认关闭，`themeMotion` 控制主题动画。旧 `terminalTheme/terminalVoice` 只作为一次性迁移输入，显式新值优先。服主首次默认与锁定仍通过客户端偏好策略生效，解锁恢复原个人选择。

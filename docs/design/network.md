@@ -670,6 +670,16 @@ Preparation UnitInfo carries optional `garrisonTags: {garrisonId: number[]}` and
 
 ## 扩展版同盟的可选消息
 
+[#33 队友速查等级与头像动作](client.md#队友速查等级与头像动作)读取 `m.public.players[].shopLevel`。动作是服务器发出的即时通知，不进快照。旧客户端可忽略新增字段和消息。
+
+| 消息 | 触发与公开信息 |
+| --- | --- |
+| `m.ticker` | `SHOP_LEVEL` 沿用 `playerId` 和 `args[1]` 的等级。`GOLDEN_CHAR` 附带与公开名称一致的 `charId`。缺失头像 ID 时只播文字。 |
+| `m.teamAction { type: 'elite', playerId, charId }` | 仅用于已部署干员的直接晋升。合成走原有播报，手牌直接晋升不广播。 |
+| `m.teamAction { type: 'perfect', players }` | 普通作战每个战场取得最终结果时立即发出，`players` 为该场完美作战的席位 ID 数组。最终攻势和隐秘核心各在全队胜负确定时结算。排除合成的代用战果。 |
+| `m.teamAction { type: 'loss', playerId, loss }` | 普通回合结算实际扣血且仍有生命值时发出，`loss` 为正整数。联防救回不发。 |
+| `m.teamAction { type: 'out', playerId }` | 生命值耗尽并确认淘汰时发出。等待救援、成功救援和暂时掉线不发。 |
+
 同盟的 `room.state` 带 `poolOrder` 和 `speedVoteEnabled`，客户端按字段是否存在显示入口。服务器未提供相关状态时隐藏对应控件。
 
 | 消息 | 契约 |

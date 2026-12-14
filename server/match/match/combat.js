@@ -104,11 +104,22 @@ export class MatchCombat {
     // Live pending LP is min(cap, counted leaks), the same number _pendingLpView publishes. A client-combat
     // field (f.cc) has no server battle to read; the client's b.progress is the authority there.
     const pending = new Map();
+    // #33: keep the result we announced. Forced endings may skip onTick entirely.
+    const finished = new Map();
+    const resultFor = (runner, f) => {
+      if (!finished.has(f)) {
+        const res = runner.resultOf(f);
+        finished.set(f, res);
+        this._announceFieldPerfect(f, res);
+      }
+      return finished.get(f);
+    };
     this.runner = new FieldRunner(this, this.fields, {
       onTick: (runner) => {
         let changed = false;
         for (const f of runner.fields) {
-          if (!f.live || f.cc) continue;
+          if (!f.live) { resultFor(runner, f); continue; }
+          if (f.cc) continue;
           const loss = Math.min(this.gd.lpCapPerRound, battleProgress(f.battle).leaks);
           if (loss === (pending.get(f.fieldId) ?? 0)) continue;
           pending.set(f.fieldId, loss);
@@ -116,7 +127,7 @@ export class MatchCombat {
         }
         if (changed) this.markPublic();
       },
-      onDone: (runner) => this.combatDone(runner),
+      onDone: runner => this._finishCombat(f => resultFor(runner, f)),
     });
     this.runner.start();
   }
@@ -171,7 +182,15 @@ export class MatchCombat {
     }
   }
 
-  combatDone(runner) { this._finishCombat((f) => runner.resultOf(f)); }
+  // Normal combat only. A rescue during 联防 does not change the original field result.
+  _announceFieldPerfect(f, res) {
+    if (this.isSolo || this.phase !== PHASE.COMBAT || f.kind !== 'normal' || !res || res.synthetic) return;
+    const players = f.players.filter(pid => {
+      const pp = res.perPlayer?.[pid];
+      return pp && pp.perfect !== false && !(pp.leaked || []).some(l => l && l.counted !== false);
+    });
+    if (players.length) this.broadcast({ t: 'm.teamAction', type: 'perfect', players });
+  }
 
   /** Every normal field has its result: record them, then 联防 or SETTLE. */
   _finishCombat(resultOf) {

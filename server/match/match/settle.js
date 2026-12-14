@@ -46,6 +46,9 @@ export class MatchSettle {
       if (this.uniteResultView) this.uniteResultView.losses[ps.playerId] = loss;
       ps.leakHistory = normalLeakHistory(this, ps, r, { plan, uniteResult, uniteRan, loss });
       ps.lp -= loss;
+      if (!this.isSolo && loss > 0 && ps.lp > 0) {
+        this.broadcast({ t: 'm.teamAction', type: 'loss', playerId: ps.playerId, loss });
+      }
       ps.stats.lpLost += loss;
       ps.stats.leaks += counted;
       ps.stats.kills += Number(r.killed) || 0;
@@ -152,6 +155,7 @@ export class MatchSettle {
       if (ps.lp <= 0) {
         ps.lp = 0;
         ps.eliminate(this.round);
+        if (!this.isSolo) this.broadcast({ t: 'm.teamAction', type: 'out', playerId: ps.playerId });
         this.toast(ps, 'error', '你的目标生命值耗尽，已被淘汰');
         this.tickerText(msg('{name}博士的目标生命值已耗尽', { name: ps.name }), FLOW_TICKER_PRIORITY);
       }
@@ -188,6 +192,7 @@ export class MatchSettle {
       if (!player?.pendingRescue) continue;
       player.pendingRescue = false;
       player.eliminate(this.round);
+      if (!this.isSolo) this.broadcast({ t: 'm.teamAction', type: 'out', playerId: id });
       this.toast(player, 'error', '你的目标生命值耗尽，已被淘汰');
       this.tickerText(msg('{name}博士的目标生命值已耗尽', { name: player.name }), FLOW_TICKER_PRIORITY);
     }

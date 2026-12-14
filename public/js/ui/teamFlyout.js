@@ -72,7 +72,7 @@ function BandPopup({ band, onClose }) {
 // The DOM stock strip sits above its card. The canvas spans the whole HUD, so only its visible
 // hotspots describe occupied space. Keep cards below the roster and tools to the right of it.
 const SHOP_CARDS = '.shopbar__row, .scard__stock, .shop-webgl--game .shop-webgl__slot:not([hidden]), [data-shop-webgl-action="levelUp"]:not([hidden])';
-const SHOP_TOOLS = '.shopbar__tools .toolbtn, .shopbar__remain, .shopbar-tab, .pool-overview__entry, .shop-webgl--game .shop-webgl__hit:not([hidden])';
+const FLYOUT_BLOCKERS = '.readywrap, .shopbar__tools .toolbtn, .shopbar__remain, .shopbar-tab, .pool-overview__entry, .shop-webgl--game .shop-webgl__hit:not([hidden])';
 
 function fitRoster(panel, list, hud, open) {
   const frame = hud.getBoundingClientRect();
@@ -175,7 +175,7 @@ export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, vi
     const edge = effects?.getBoundingClientRect();
     let right = Math.min(innerWidth, hud?.getBoundingClientRect().right ?? innerWidth) - 8;
     if (edge?.width && edge.left > base.right) right = Math.min(right, edge.left - 8);
-    for (const tool of hud?.querySelectorAll(SHOP_TOOLS) || []) {
+    for (const tool of hud?.querySelectorAll(FLYOUT_BLOCKERS) || []) {
       const r = tool.getBoundingClientRect();
       if (r.width && r.height && r.top < box.bottom && r.bottom > box.top && r.right > base.right) right = Math.min(right, r.left - 8);
     }
@@ -191,7 +191,7 @@ export function TeamFlyout({ panelRef, players, myId = null, phaseKey = null, vi
     const next = { rows, bottom: Math.max(0, list.scrollHeight - end), top: box.top - base.top, height: list.clientHeight,
       backdropLeft: -base.left, backdropWidth: right, width: Math.max(0, right - base.right) };
     setLayout((old) => JSON.stringify(old) === JSON.stringify(next) ? old : next);
-  }, [open, ids, panelRef], open ? '.gm__effects, .pool-overview__entry, .shopbar__tools, .scard__stock' : '');
+  }, [open, ids, panelRef], open ? '.gm__effects, .readywrap, .pool-overview__entry, .shopbar__tools, .scard__stock' : '');
   useEffect(() => {
     const list = panelRef.current?.querySelector('.team__list');
     if (!open || !list) return;

@@ -1,4 +1,5 @@
 {
+  "调度中心 Lv.{level}": "Dispatch Center Lv.{level}",
   "漏怪后回看两秒，换个站位再试。": "Rewind two seconds before a leak and try a new position.",
   "实拍图片注明日期与演示场景。策略轮选使用同一地图与种子对照。演示数值仅用于说明操作。": "Each screenshot identifies its date and scenario. The draft comparison uses the same map and seed. All values are illustrative.",
   "图形战报 · {date}": "Battle report · {date}",
@@ -4540,6 +4541,9 @@
   "作战中查看队友": "Watch teammates during battle",
   "作战时查看队友": "Spectate teammates in combat",
   "战斗中看队友": "Watch allies in battle",
+  "PERFECT!": "PERFECT!",
+  "紧凑队友头像": "Compact team avatars",
+  "生命值显示在头像下沿，仅展开队友速查时显示昵称。关闭后，昵称和生命值常驻头像右侧。": "Show HP along the bottom of each avatar and nicknames only when the team preview is open. Turn off to always show nicknames and HP on the right.",
   "悬停展开队友速查": "Expand teammate preview on hover",
   "打开后，自己的作战还没结束时也能点队友前往查看，最终攻势和隐秘核心里也能看另一组。查看时本机要多演算一场战斗，较慢的设备可能卡顿。": "When on, you can open a teammate’s battle while your own is still running, and the other group’s field in the Final Assault and the Hidden Core. Watching runs a second battle on this device, so slower devices may stutter.",
   "作战结束后可前往查看；作战中查看需在设置中打开「作战中查看队友」": "You can watch once your battle is over. To watch during battle, turn on “Watch teammates during battle” in Settings.",

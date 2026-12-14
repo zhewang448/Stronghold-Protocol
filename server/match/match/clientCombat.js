@@ -247,6 +247,7 @@ export class MatchClientCombat {
     if (!f.result) f.result = syntheticResult(f.players, { bossBy: f.bossBy });
     finishReplayField(this, f);
     f.progress.done = true;
+    this._announceFieldPerfect(f, f.result);
     this.markPublic();
     this._maybeFieldsDone();
   }

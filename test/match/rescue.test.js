@@ -41,6 +41,7 @@ test('rescue deducts exactly 10 LP once and preserves the target stock', (contex
   assert.equal(target.lp, 1);
   assert.equal(target.alive, true);
   assert.equal(target.rescued, true);
+  assert.equal(harness.bc.some(x => x.t === 'm.teamAction' && x.type === 'out'), false);
   assert.equal(target.privateView().pendingRescue, undefined);
   assert.equal(target.pool.left(piece.id), before);
   assert.equal(match.handle(donor.playerId, request).error, 'BAD_TARGET');
@@ -52,8 +53,11 @@ test('rescue deducts exactly 10 LP once and preserves the target stock', (contex
 test('unrescued targets are eliminated at the deadline and default mode eliminates immediately', (context) => {
   const { harness, match, target } = scenario(context);
   assert.equal(target.pendingRescue, true);
+  const outs = () => harness.bc.filter(x => x.t === 'm.teamAction' && x.type === 'out');
+  assert.deepEqual(outs(), []);
   const request = rescueRequest(match, target);
   harness.sched.advance(16000);
+  assert.deepEqual(outs().map(x => x.playerId), [target.playerId]);
   assert.equal(target.pendingRescue, false);
   assert.equal(target.privateView().pendingRescue, undefined);
   assert.equal(target.alive, false);

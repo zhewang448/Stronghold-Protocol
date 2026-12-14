@@ -200,7 +200,7 @@ test('PR24 strategy tooltips show the actual strategy and touch text follows onl
     ]);
     const { store } = globalThis.__MOCK__, state = store.get(), pub = state.match.public;
     store.set({ room: { ...state.room, seatAvatars: true } });
-    render(h('div', {}, h(TeamPanel, { pub, myId: state.me.playerId, watching: null, bubbles: new Map(),
+    render(h('div', {}, h(TeamPanel, { pub, compact: false, myId: state.me.playerId, watching: null, bubbles: new Map(),
       onWatch() {}, observe: { observing: false, canObserve: player => ({ fieldId: 'n:' + player.playerId }), onBack() {} } }), h(UiHosts)), document.getElementById('app'));
     return data.lookup('bands', pub.players.find(player => player.playerId === 'p3').bandId).name;
   });

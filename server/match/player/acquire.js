@@ -154,7 +154,7 @@ export class PlayerAcquire {
     // the owner's recall of the official mode, 2026-10-06 [ASSUMED for the ticker])
     const rec = this.gd.chess(goldenId);
     const shown = rec ? this.fieldRecord(rec) || rec : null;
-    this.m.tickerFor('GOLDEN_CHAR', [this.name, shown ? shown.name : goldenId], { playerId: this.playerId });
+    this.m.tickerFor('GOLDEN_CHAR', [this.name, shown ? shown.name : goldenId], { playerId: this.playerId, charId: shown?.charId });
     this.m.dispatch(this, 'onMerge', { kind: 'chess', piece: elite, baseId, consumed: consumed.map((l) => l.piece.uid), area: where });
     onMerge(this.m, this, { kind: 'chess' }); // AI bot says "害怕" on its 3rd chess merge of a round (enabled by default; SP_BOT_EMOTES=0 silences it)
     return elite;
@@ -172,7 +172,12 @@ export class PlayerAcquire {
     this.recompute();
     // an elite on the board tops its summon stacks up to the elite's deploy limit, like an elite merged onto a tile
     // (_mergeChess → grantTokensFor): 麦哲伦 / 令 3 → 4, 望 6 → 7 with their modules (0.2.0 review round 17)
-    if ([...this.board.values()].includes(piece)) this.grantTokensFor(piece);
+    if ([...this.board.values()].includes(piece)) {
+      this.grantTokensFor(piece);
+      // #33: direct promotion has no ticker. Only a deployed piece is public.
+      const charId = this.fieldRecord(this.gd.chess(goldenId))?.charId;
+      if (charId && !this.m.isSolo) this.m.broadcast({ t: 'm.teamAction', type: 'elite', playerId: this.playerId, charId });
+    }
     return true;
   }
 

@@ -679,13 +679,13 @@ html[data-sp-match][data-sp-slice~="own_panel"] .vswitch::before {
   border-image-width: var(--sp-slice-rem-own_panel);
 }
 
-html[data-sp-match][data-sp-slot~="own_team_row"] .team__info,
-html[data-sp-match][data-sp-slot~="own_team_row"] .team__row.is-open .team__info {
+/* Compact rows paint their own plate only while the flyout is open. */
+html[data-sp-match][data-sp-slot~="own_team_row"] .team:not(.team--compact) .team__info {
   background-image: var(--sp-img-own_team_row);
   background-size: 100% 100%; background-repeat: no-repeat;
 }
 /* in a battle the theme's plate (soft-edged: the official player_bg strips) lies over the opaque battle plate of game.css */
-html[data-sp-match][data-sp-slot~="own_team_row"] :is(.gm--combat, .gm--settle) .team__info {
+html[data-sp-match][data-sp-slot~="own_team_row"] :is(.gm--combat, .gm--settle) .team:not(.team--compact) .team__info {
   background-image: var(--sp-img-own_team_row), linear-gradient(90deg, rgba(8, 11, 10, .9), rgba(8, 11, 10, .8));
   background-image: var(--sp-img-own_team_row),
     linear-gradient(90deg, color-mix(in srgb, var(--bg-ink) 90%, transparent), color-mix(in srgb, var(--bg-ink) 80%, transparent));

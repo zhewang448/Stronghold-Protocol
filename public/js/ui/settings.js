@@ -591,6 +591,9 @@ export function SettingsModal({ open, onClose, inMatch = false }) {
       render: () => html`<${Toggle} setting="settings.watchDuringBattle" label=${t('作战中查看队友')} micro="WATCH IN BATTLE" value=${s.watchDuringBattle}
         onChange=${v => updateSettings({ watchDuringBattle: v })} />
       <p class="set-hint">${t('打开后，自己的作战还没结束时也能点队友前往查看，最终攻势和隐秘核心里也能看另一组。查看时本机要多演算一场战斗，较慢的设备可能卡顿。')}</p>` },
+    { id: 'compactTeamAvatars', category: 'battle', render: () => html`<${Toggle} setting="settings.compactTeamAvatars" label=${t('紧凑队友头像')} micro="COMPACT TEAM AVATARS"
+        value=${s.compactTeamAvatars} onChange=${v => updateSettings({ compactTeamAvatars: v })} />
+      <p class="set-hint">${t('生命值显示在头像下沿，仅展开队友速查时显示昵称。关闭后，昵称和生命值常驻头像右侧。')}</p>` },
     { id: 'teamFlyoutHover', category: 'battle', render: () => html`<${Toggle} setting="settings.teamFlyoutHover" label=${t('悬停展开队友速查')} micro="TEAM PREVIEW ON HOVER"
         value=${s.teamFlyoutHover} onChange=${v => updateSettings({ teamFlyoutHover: v })} />` },
     { id: 'deploymentZoom', category: 'battle', visible: inMatch, render: () => html`<${Toggle} setting="settings.deploymentZoom" label=${t('部署时镜头缩放')} micro="DEPLOYMENT ZOOM" value=${s.deploymentZoom} onChange=${(v) => updateSettings({ deploymentZoom: v })} />

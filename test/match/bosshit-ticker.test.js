@@ -27,7 +27,9 @@ function toHiddenCore({ mode = 'coop', difficulty = 'NORMAL', humans = 1, client
   m.bossId = bossId;
   m.hiddenBossId = hiddenBossId;
   const hits = [];
+  const perfect = [];
   h.onBroadcast.push((msg) => {
+    if (msg.t === 'm.teamAction' && msg.type === 'perfect') perfect.push({ phase: m.phase, players: [...msg.players].sort() });
     if (msg.t !== 'm.ticker' || msg.type !== 'BOSS_HIT') return;
     const pool = m.bossPool;
     hits.push({ phase: m.phase, playerId: msg.playerId, text: msg.text, id: msg.id,
@@ -42,8 +44,17 @@ function toHiddenCore({ mode = 'coop', difficulty = 'NORMAL', humans = 1, client
   assert.equal(m.phase, PHASE.HIDDEN_CORE, 'reached the Hidden Core');
   if (onHidden) onHidden(h);
   const end = h.runToEnd({ maxSteps: 6e6 });
-  return { h, m, end, hits };
+  return { h, m, end, hits, perfect };
 }
+
+test('#33: perfect announcements distinguish the Final Assault and Hidden Core', t => {
+  const { m, perfect } = toHiddenCore({ difficulty: 'HARD', humans: 2, seed: 66, bossId: 'boss_4', hiddenBossId: 'boss_8', hiddenDps: 1 });
+  t.after(() => m.dispose());
+  assert.deepEqual(perfect.filter(x => x.phase !== PHASE.COMBAT), [
+    { phase: PHASE.FINAL_ASSAULT, players: ['p_0', 'p_1'] },
+    { phase: PHASE.HIDDEN_CORE, players: ['p_0', 'p_1'] },
+  ]);
+});
 
 /** The threshold a BOSS_HIT ticker announces (its config param, from the text: "超过N%"). */
 const stepOf = (hit) => Number(/超过(\d+)%/.exec(hit.text)[1]) / 100;

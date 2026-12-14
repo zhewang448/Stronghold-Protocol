@@ -1846,6 +1846,189 @@ button.speed-vote:hover, .speed-vote[aria-pressed="true"] { color: var(--mint-40
 .team .team__row { min-height: 28px; }
 /* Keep the backdrop above the movable signal palette while looking up teammates. */
 .team[data-flyout-open] { z-index: 6; }
+/* #33 · 队友速查与头像动作. Keep levels outside the three measured flyout tracks.
+   The player_detail_shop_level_hub sprites include their own frame and numeral. */
+.team__shop-level {
+  --level-size: .48rem;
+  flex: none; width: var(--level-size); height: var(--level-size); display: grid; place-items: center;
+  background: var(--level-art, none) center / 130% no-repeat;
+}
+.team__row > .team__shop-level { display: none; margin-left: auto; margin-right: .06rem; }
+.team[data-flyout-open] .team__row > .team__shop-level { display: grid; }
+.team--many .team__row > .team__shop-level { --level-size: .38rem; }
+.team__shop-level b {
+  display: var(--level-text, grid); place-items: center; box-sizing: border-box; width: 86%; height: 86%;
+  border: 1px solid currentColor; border-radius: .04rem; color: var(--mint-400); background: #0c2122;
+  font: 800 calc(var(--level-size) * .43)/1 var(--font-num); box-shadow: inset 0 0 .07rem #5ff4d638;
+}
+html[data-sp-slot~="shop_level_1"] .team__shop-level[data-level="1"] { --level-art: var(--sp-img-shop_level_1); --level-text: none; }
+html[data-sp-slot~="shop_level_2"] .team__shop-level[data-level="2"] { --level-art: var(--sp-img-shop_level_2); --level-text: none; }
+html[data-sp-slot~="shop_level_3"] .team__shop-level[data-level="3"] { --level-art: var(--sp-img-shop_level_3); --level-text: none; }
+html[data-sp-slot~="shop_level_4"] .team__shop-level[data-level="4"] { --level-art: var(--sp-img-shop_level_4); --level-text: none; }
+html[data-sp-slot~="shop_level_5"] .team__shop-level[data-level="5"] { --level-art: var(--sp-img-shop_level_5); --level-text: none; }
+html[data-sp-slot~="shop_level_6"] .team__shop-level[data-level="6"] { --level-art: var(--sp-img-shop_level_6); --level-text: none; }
+.team__action {
+  position: absolute; z-index: 3; left: .88rem; top: 50%; translate: 0 -50%;
+  width: 1.14rem; height: min(100%, .76rem); pointer-events: none;
+  display: flex; align-items: center; justify-content: center; color: #54ffdb;
+  background: linear-gradient(90deg, #071617 82%, transparent);
+  text-shadow: 0 1px 3px #000; animation: team-action var(--action-ms) ease-out both;
+}
+.team--many .team__action { left: .61rem; max-height: .54rem; }
+.team__action.is-perfect { flex-direction: column; }
+.team__action.is-perfect svg { width: .46rem; height: 56%; filter: drop-shadow(0 0 .055rem #21efcd80); }
+.team__action.is-perfect b { font-size: .155rem; line-height: 1.1; white-space: nowrap; }
+.team__action.is-upgrade .team__shop-level { --level-size: .54rem; filter: drop-shadow(0 0 .055rem #21efcd90); }
+.team__action.is-upgrade i { display: grid; gap: .015rem; animation: team-rise 480ms ease-out 2; }
+.team__action.is-upgrade i::before, .team__action.is-upgrade i::after {
+  content: ''; width: .2rem; height: .12rem; background: currentColor;
+  clip-path: polygon(0 60%, 50% 0, 100% 60%, 100% 100%, 50% 45%, 0 100%);
+}
+.team__action.is-elite .uthumb { border: 2px solid #ffaf47; box-shadow: 0 0 .11rem #ff9615, inset 0 0 .06rem #ffba45; }
+/* #33 · Compact roster. The LP plate travels with the portrait, independent of the
+   height of the strategy / observe controls. Keep the whole portrait tappable. */
+.team--compact:not([data-flyout-open]) .team__namewrap, .team--compact .team__seat { display: none; }
+.team--compact { --team-accent: #68ffce; --team-tint: #20453d; --team-ink: #0b1212; }
+html[data-sp-theme="ac_n_iron"] .team--compact { --team-accent: #ffe09a; --team-tint: #614630; --team-ink: #1d1815; }
+html[data-sp-theme="ac_s_closur"] .team--compact { --team-accent: #65faff; --team-tint: #37468b; --team-ink: #101329; }
+.team--compact[data-flyout-open] .team__fly-bg {
+  background: var(--team-ink);
+  background: color-mix(in srgb, var(--team-ink) 90%, transparent);
+}
+.team--compact[data-flyout-open] .team__row {
+  background: var(--sp-img-own_team_row, var(--team-plate, none)) center / 100% 100% no-repeat,
+    linear-gradient(105deg, #030507bd, var(--team-ink) 135%);
+  background: var(--sp-img-own_team_row, var(--team-plate, none)) center / 100% 100% no-repeat,
+    linear-gradient(105deg, #030507bd, color-mix(in srgb, var(--team-tint) 39%, #030505) 135%);
+  border-radius: 0 .07rem .07rem 0;
+}
+.team--compact[data-flyout-open] .team__row:is(.is-open,.is-watched) {
+  box-shadow: inset .035rem 0 var(--team-accent);
+  box-shadow: inset .035rem 0 var(--team-accent), inset -.1rem 0 .26rem color-mix(in srgb, var(--team-accent) 16%, transparent);
+}
+.team--compact[data-flyout-open] .team__row > .team__shop-level {
+  align-self: flex-end; margin: 0 .07rem .025rem auto; --level-size: .45rem;
+}
+.team--compact.team--many[data-flyout-open] .team__row > .team__shop-level { --level-size: .36rem; }
+.team--compact .team__fly-cell { background: linear-gradient(90deg, #ffffff14, #ffffff09); }
+.team--compact .team__fly-band { background: var(--team-ink); box-shadow: inset 0 0 0 1px #ffffff24; }
+.team--compact[data-flyout-open] .team__name {
+  color: #fff; font-size: max(.15rem, 10px); line-height: 1.15;
+}
+.team--compact[data-flyout-open]:not(.team--many) .team__info {
+  min-height: .7rem; justify-content: space-between;
+}
+.team--compact .team__btn .pavatar {
+  border-color: #ffffff96; box-shadow: 0 0 .04rem #000c;
+}
+.team--compact .team__btn .pavatar::before {
+  content: ''; position: absolute; inset: -1px; z-index: 1; pointer-events: none;
+  background: var(--team-border, none) center / 100% 100% no-repeat;
+}
+.team--compact .is-self .team__btn .pavatar {
+  box-shadow: 0 0 0 1px white, -.035rem 0 0 .025rem #d8fff2a6, 0 0 .06rem #000;
+}
+.team--compact .team__row.is-open .pavatar { box-shadow: 0 0 0 2px var(--mint-400), 0 0 .12rem #42ffcf70; }
+.team--compact .team__row.is-watched .pavatar { box-shadow: 0 0 0 2px var(--amber), 0 0 .12rem #ffb04b70; }
+.team--compact .team__btn .team__you {
+  top: 50%; left: -.15rem; translate: 0 -50%; width: .08rem; height: .13rem;
+  clip-path: polygon(0 0, 100% 50%, 0 100%); background: white;
+}
+.team--compact .team__you .icon { display: none; }
+.team--compact .team__ai { top: 0; left: 0; bottom: auto; right: auto; background: #0b141bda; color: #e1f3ff; }
+.team--compact .team__group-badge { top: 0; left: 0; bottom: auto; z-index: 3; }
+.team--compact.team--grouped .team__ai { top: max(.18rem, calc(14px * var(--sp-ui, 1))); }
+.team--compact .team__spmark { right: -.16rem; bottom: .24rem; }
+.team--compact .team__btn .lp {
+  position: absolute; left: 50%; bottom: -.01rem; translate: -50% 0; z-index: 3;
+  justify-content: center; gap: .035rem; min-width: 82%; padding: .025rem .045rem;
+  font-size: max(.185rem, 10px); line-height: 1; text-shadow: 0 1px 2px #000, 0 0 .035rem #000;
+  background: var(--team-hp, none) center / 118% 160% no-repeat,
+    radial-gradient(ellipse closest-side, #080b0de6 30%, #080b0d99 80%, transparent);
+}
+.team--compact .lp:not(.lp--danger) { color: #fff; }
+.team--compact .lp:not(.lp--danger) .lp__icon { filter: grayscale(.85) brightness(1.45); }
+.team--compact .lp__icon { width: .72em; height: .92em; }
+.team--compact .lp__pend { position: absolute; bottom: 100%; right: 0; font-size: .85em; }
+.team--compact.team--many .team__btn .lp { font-size: max(.14rem, 9px); }
+.team--compact.team--many .abadge--streak { left: .36rem; }
+.team--compact.team--many .abadge--boss { width: 100%; height: 100%; }
+.team--compact .team__info { padding: 0; gap: .025rem; background: none; }
+.team--compact .team__row:not(.is-open,.is-watched,.has-back) .team__info {
+  align-self: flex-end; margin-bottom: .035rem;
+}
+.team--compact .team__line { gap: .05rem; }
+.team--compact .team__status { border: none; background: none; filter: drop-shadow(0 1px 2px #000); }
+.team--compact .team__status.is-lo { color: #fff; }
+.team--compact .team__status[data-status="combat"] { color: #fff; }
+.team--compact .team__status[data-status="done"] { color: var(--team-accent); }
+.team--compact .team__status.is-offline { color: #ff737d; background: #26070ed4; border-radius: .04rem; }
+.team--compact .team__btn .lp.is-pending { background: radial-gradient(ellipse, #660912 25%, transparent 76%); }
+.team--compact .team__status .icon, .team--compact .team__status.has-sprite .lsprite { width: .19rem; height: .19rem; }
+.team--compact .team__row { min-width: 1.84rem; }
+.team--compact.team--many .team__row { min-width: 1.5rem; }
+/* BV13LWM6BEvY P2 05:00 / 09:10. The HUD prompt floats clear of the status glyph.
+   The three amber bars converge into one promoted portrait [ASSUMED] timing. */
+.team--compact .team__action {
+  left: 1.08rem; width: .77rem; height: .68rem; color: #68ffce;
+  background: radial-gradient(ellipse, #24ffb930, transparent 72%);
+  filter: drop-shadow(0 0 .07rem #1bf6b5a6) drop-shadow(0 .01rem .05rem #0009);
+}
+.team--compact.team--many .team__action { left: .72rem; }
+.team--compact .team__row > .team__shop-level { order: 1; }
+.team--compact[data-flyout-open] .team__row { min-width: 2.56rem; }
+/* Leave the upper line for the nickname while the roster is open. */
+.team--compact[data-flyout-open] .team__action {
+  top: auto; bottom: 0; translate: none; height: .5rem; scale: .8; transform-origin: bottom center;
+}
+.team--compact.team--many[data-flyout-open] .team__action,
+.team--compact .team__row.has-inline-action .team__action {
+  position: relative; flex: none; left: auto; top: auto; translate: none; height: .54rem;
+}
+.team--compact .team__action.is-perfect svg { width: .59rem; }
+.team--compact .team__action.is-perfect b { font: 800 max(.14rem, calc(7px * var(--sp-ui, 1)))/1 var(--font-num); text-shadow: 0 0 .05rem #0a493a; }
+.team--compact .team__action.is-upgrade .team__shop-level { --level-size: .39rem; background: none; }
+.team--compact .team__action.is-upgrade .team__shop-level b {
+  display: grid; position: relative; width: 100%; height: .26rem; margin-top: .1rem;
+  border-radius: 0; color: #84ffdf; background: #082823; border: 1px solid #44ffc8a6;
+  font: 500 .17rem/1 var(--font-num);
+}
+.team--compact .team__action.is-upgrade .team__shop-level b::before {
+  content: ''; position: absolute; bottom: 100%; width: 88%; height: .135rem; border: 1px solid #5dffd4;
+  border-bottom: 0; border-radius: .07rem .07rem 0 0; background: linear-gradient(90deg, transparent 34%, #4bffce 34% 66%, transparent 66%);
+}
+.team--compact .team__action.is-upgrade i { margin: .1rem 0 0 -.03rem; scale: .8; }
+.team--compact .team__action.is-elite { background: none; filter: drop-shadow(0 0 .085rem #ff8a16ac); }
+.team__action:is(.is-out,.is-loss) { color: #ff4763; background: radial-gradient(ellipse, #630f25ba, transparent 72%); filter: drop-shadow(0 0 .055rem #ff365c8f); }
+.team__action.is-out svg { height: 72%; width: .46rem; }
+.team__action.is-loss b { font-size: max(.26rem, 12px); color: #ffb1b9; }
+.team--compact .team__action.is-elite .uthumb { --ut: .54rem; border: .02rem solid #ffaa42; box-shadow: inset 0 -.06rem .12rem #ff9024; }
+.team--compact .team__action.is-elite .uthumb__art { clip-path: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .team--compact .team__action.is-elite:not(.is-still)::before {
+    content: ''; position: absolute; width: .13rem; height: .2rem; background: #ffb035;
+    box-shadow: -.17rem 0 #ffb035, .17rem 0 #ffb035; animation: team-merge 410ms ease-in both;
+  }
+  .team--compact .team__action.is-elite:not(.is-still) .uthumb { animation: team-reveal 140ms 375ms ease-out both; }
+  .team--compact .team__action.is-perfect:not(.is-still) b { animation: team-caption 160ms 180ms ease-out both; }
+}
+@keyframes team-caption { from { opacity: 0; transform: translateY(-.05rem); } }
+@keyframes team-merge {
+  65% { transform: translateY(-.04rem); }
+  to { transform: scale(.72); box-shadow: -.055rem 0 .04rem #ffb035, .055rem 0 .04rem #ffb035; opacity: 0; }
+}
+@keyframes team-reveal { from { transform: scale(.5); opacity: 0; } 65% { transform: scale(1.12); opacity: 1; } }
+@keyframes team-action {
+  from { opacity: 0; transform: translateY(.055rem) scale(.84); }
+  5% { opacity: 1; transform: scale(1.045); }
+  10%, 91% { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: translateY(-.03rem); }
+}
+@keyframes team-rise { from { transform: translateY(.08rem); opacity: .3; } to { transform: translateY(-.03rem); } }
+.team__action.is-still, .team__action.is-still i { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .team__action, .team__action.is-upgrade i { animation: none; }
+}
 .team__fly { position: absolute; inset: 0 auto 0 100%; width: 0; z-index: 6; pointer-events: none; }
 .team__fly-bg { position: absolute; z-index: -1; inset: -.07rem auto -.07rem 0; background: rgba(9, 11, 12, .92); box-shadow: 0 .06rem .24rem #0007; pointer-events: none; }
 .team__fly-window { position: absolute; left: 0; box-sizing: border-box; min-width: 0; padding: 0 3px; pointer-events: auto; overflow: hidden; }

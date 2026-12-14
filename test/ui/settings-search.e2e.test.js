@@ -116,6 +116,12 @@ test('settings categories/search: controls, localization, imports, keyboard owne
     await search(' ＢＧＭ '); assert.deepEqual(await ids(),['bgm']);
     await search('作战时查看队友'); assert.deepEqual(await ids(), ['watchDuringBattle']);
     assert.equal(await page.$eval('[data-setting-id=watchDuringBattle] [role=switch]', e => e.getAttribute('aria-checked')), 'true');
+    await search('紧凑队友头像'); assert.deepEqual(await ids(), ['compactTeamAvatars']);
+    const portraits = '[data-setting-id=compactTeamAvatars] [role=switch]';
+    assert.equal(await page.$eval(portraits, e => e.getAttribute('aria-checked')), 'true');
+    await page.click(portraits);
+    await page.waitForSelector(portraits + '[aria-checked="false"]');
+    await page.click(portraits);
     await search('悬停展开队友速查'); assert.deepEqual(await ids(), ['teamFlyoutHover']);
     assert.equal(await page.$eval('[data-setting-id=teamFlyoutHover] [role=switch]', e => e.getAttribute('aria-checked')), 'false');
     await search('.*'); assert.deepEqual(await ids(),[]);

@@ -13,6 +13,20 @@ const manifest = JSON.parse(readFileSync(new URL('../data/assets.json', import.m
 const official = new URL('../.cache/gamedata/excel/audio_data.json', import.meta.url);
 const sound = (asset, extra = {}) => ({ asset: `Audio/Sound_Beta_2/Player/${asset}`, minPitch: 0.8, maxPitch: 1.2, delay: 0, ...extra });
 
+test('#33 the UI plan and the installed manifest agree on all three avatar clips', () => {
+  const clips = { teamUpgrade: 'popupgrade', teamPerfect: 'popnoreduce', teamOut: 'popgofirst' };
+  const soundFXBanks = Object.values(clips).map(name => ({
+    name: 'ui.ON_AUTOCHESS_' + name.toUpperCase(),
+    sounds: [{ asset: 'Audio/Sound_Beta_2/PersistSE/autochess/autochess_b_ui_' + name }],
+  }));
+  const { template } = buildPlan({ assets07: {}, ops03: {}, enemies05: {}, maps05: {}, modelsData: {}, audio: indexAudio({ soundFXBanks }) });
+  for (const [key, name] of Object.entries(clips)) {
+    const rel = 'audio/sfx/persistse/autochess/autochess_b_ui_' + name + '.mp3';
+    assert.equal(template.audio.sfx.ui[key].alts[0].rel, rel);
+    assert.equal(manifest.audio.sfx.ui[key], '/assets/' + rel);
+  }
+});
+
 test('bank indexing preserves per-file parameters and canonical pool identity through aliases', () => {
   const bank = { name: 'first', maxSoundAllowed: 3, popOldest: true, sounds: [sound('a'), sound('b', { minPitch: 1, maxPitch: 1, delay: 0.1 })] };
   const idx = indexAudio({ soundFXBanks: [bank, { ...bank, name: 'second', maxSoundAllowed: 1, popOldest: false }], bankAlias: { alias: 'first' } });
