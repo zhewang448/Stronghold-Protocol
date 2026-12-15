@@ -1,6 +1,6 @@
 # Hub UI 移植验收（v0.2.6-extended.5）
 
-> 历史阶段记录：2026-10-26 的 #12 已另行实现公开房间目录及私密开关；当前约定见 [公开房间大厅](PUBLIC-ROOM-LOBBY.md)。匹配队列仍未实现。
+> 本文记录 `v0.2.6-extended.5` 的界面移植。后续已加入[公开房间大厅](PUBLIC-ROOM-LOBBY.md)和[真人匹配](MATCHMAKING.md)。
 
 本次按维护者交接文档在 `codex/ui-hub` 实施，基于本库 `main` 的 `4f991cb9`。没有 merge / cherry-pick UI 来源分支；本次 UI 作为 v0.2.6-extended.5 独立发布，再另行合并上游 v0.3.0；游戏规则、生成的官方数据、确定性模拟与 golden 文件不变。
 

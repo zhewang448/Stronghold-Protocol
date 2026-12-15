@@ -99,10 +99,8 @@ connections. An unknown ID prevents startup with an error naming `SP_BOT_STRATEG
 IDs, plus a reminder to unset the variable to use the original bot. Match construction also validates its selection.
 One match's selection does not change another match. The same strategy also handles humans under AI takeover.
 Strategy selection does not grant an AI seat priority in the band draft: the existing seat order and the room's
-existing AI-last option still apply. `legacy` is always registered. On a development checkout, operator-enabled
-`external` is registered too; it inherits all legacy hooks for fallback and requires transport configuration before
-startup. A release package does not register it (§35.66).
-The three opt-in local strategies are also registered. External fallback remains legacy; advisor plans apply only while external owns the match.
+existing AI-last option still apply. The registry includes `legacy`, `ioleta`, `adaptive` and `ioleta-adaptive`.
+This fork tracks `server/release-without-llm`. Both source and packaged servers resolve `external` to `legacy`.
 
 Test input journals record the resolved strategy ID as `init.options.botStrategy`, rather than serializing hooks.
 Replay uses that ID, or `legacy` for older journals without it, regardless of the replay host's environment.

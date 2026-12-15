@@ -11,7 +11,7 @@
 本机 `npm run ci`（`node tools/ci.mjs`）依次复跑 setup、全量测试、冒烟、CI 守卫、lint、导入边界和类型检查。
 独立 Python 3.8 提取器语法检查固定 `ubuntu-22.04`：2026-11-04 的 `ubuntu-latest` 已为 Ubuntu 26.04，
 setup-python 无该平台的 3.8 构建；保留原解释器版本与全部编译范围。
-`--only`、`--keep-going`、`--list` 见 [CONTRIBUTING.md](../CONTRIBUTING.md)。本地测试步骤清除继承的 `SHARD` 和 `JUNIT`，保证全量且不意外写报告；全量黄金另跑 `npm run golden`。本地不复制 CI 的系统或 Node 版本矩阵。
+`--only`、`--keep-going`、`--list` 见 [CONTRIBUTING.md](../CONTRIBUTING.md)。本地测试步骤清除继承的 `SHARD` 和 `JUNIT`，保证全量且不意外写报告；跨版本 Golden 见下节。本地不复制 CI 的系统或 Node 版本矩阵。
 
 ## 本机跨版本与原生验证
 
@@ -69,24 +69,7 @@ node 25 在 CI 同款检出（无素材包）跑一次全量 `JUNIT=… npm test
 
 先核对目标仓库的分支与工作流，不把 fork 的分支假设写进上游。分片数、矩阵和守卫需同时更新；保留独立 Golden 与 Python 3.8 语法检查。与改动无关的失败应在报告中说明来源，不能通过缩小测试集合隐藏。
 
+## 扩展版的分片记录
 
-## 2026-11-08 新测试的权重
-
-本次仅为新增的 22 个测试文件补充权重，来自 Node 24 JUnit 的逐文件记录；[采样清单](UPSTREAM-DEV-20261108-TEST-TIMINGS.json)保留来源。既有 CI 采样的每个权重保持原值，未把其他未采样文件的默认值伪记为测量值，也没有调整超时或减少测试集合。
-
-
-## 2026-11-08 发布验证的远端时序修正
-
-原上游 AI 升级后，远端 run 42457169217 的合作全流程单文件在 Ubuntu/Windows 均触及既有 600 秒文件上限。
-将原 NORMAL/HARD 两组分别放入 fullmatch-coop.test.js、fullmatch-coop-hard.test.js，ABYSS 按种子序号模 4 分入 fullmatch-coop-abyss.test.js、fullmatch-coop-abyss2.test.js、fullmatch-coop-abyss3.test.js、fullmatch-coop-abyss4.test.js；
-每个难度仍覆盖 MATCH_SEEDS 默认 20、seed 101–120、真实模拟及零错误断言，ABYSS 四文件对任意 MATCH_SEEDS 都恰好各覆盖一次。首次只按难度拆分时，本机 ABYSS 单文件仍触及 600 秒，因此再按种子拆分；NORMAL/HARD 的完整 20 种子已通过。
-分片自动发现所有文件，不减少种子或场景，也不修改 20 分钟任务或 600 秒文件上限。
-新增文件暂按 defaultMs，原权重作为历史采样保留，不把超时的截断用时伪记为完整测量。
-
-同轮 Windows 测试中，文件锁持有者以 stdout 在真正取得原生锁后握手，由原有 15 秒测试期限统一约束，代替额外的 5 秒轮询期限。
-看门狗故障测试将专用 fixture 的阈值设为 4 秒以容纳冷启动；真实挂起请求仍须在既有 1–10 秒窗口内失败、返回 INTERNAL、关闭 worker 并恢复房间。
-这些改动只影响测试驱动，不改变发布程序或生产看门狗设置。
-
-## 2026-11-09 规程回归计权
-
-新增规程、版本插件、AI 交接与队友速查测试的权重来自本轮 Node 24 的实际逐文件 JUnit；未出现的既有权重保留。分片检查通过，预计负载比 1.00，全部测试文件仍恰好分配一次。完整命令与原始报告保存在迁移事务的 `new-regulation-tests.xml` 和 `VERIFICATION.txt`。未修改全量测试集合、文件时限、CI 超时或性能断言的门槛。
+- 2026-11-08 新增 22 个文件的权重来自 [Node 24 JUnit 采样](UPSTREAM-DEV-20261108-TEST-TIMINGS.json)。次日补录规程、版本插件、AI 交接和队友速查的测量值。
+- 合作全流程在 Ubuntu 和 Windows 均触及单文件 600 秒上限（run 42457169217）。NORMAL 和 HARD 各一份，ABYSS 按种子序号分四份。调整 `MATCH_SEEDS` 时，各难度仍应把每个种子恰好跑一次。

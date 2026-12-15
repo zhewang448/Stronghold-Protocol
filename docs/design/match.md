@@ -268,8 +268,9 @@ public snapshots, reconnects and input replay retain the choice. Covenant draws 
 ### 6.6 AI players (bot.js)
 
 Match selects a trusted server-side implementation through `botStrategies.js`: `opts.botStrategy` (registered ID
-or definition object), then `SP_BOT_STRATEGY`, then `legacy`. The registry contains the unchanged
-`bot.js` adapter, the explicitly configured `external` adapter and the opt-in `ioleta`, `adaptive` and `ioleta-adaptive` strategies. `botStrategyContract.js` defines immutable strategy objects and pure registries; omitted hooks
+or definition object), then `SP_BOT_STRATEGY`, then `legacy`. This fork registers the
+`bot.js` adapter and the opt-in `ioleta`, `adaptive` and `ioleta-adaptive` strategies. The tracked
+`server/release-without-llm` marker makes `external` resolve to `legacy` in source checkouts and packages. `botStrategyContract.js` defines immutable strategy objects and pure registries; omitted hooks
 inherit an existing strategy (legacy by default). Invalid hooks, unknown IDs and duplicate registrations fail early.
 Registry additions do not reweight opening choices or consume RNG.
 An unset or empty `SP_BOT_STRATEGY` uses the original bot without a programmatic override. `startServer()` validates
@@ -289,17 +290,8 @@ The opt-in `ioleta` strategy applies [ASSUMED] staged Russell procurement to Rus
 bands. Its seat-local plan, core-merge/reward ordering and affordable search rules are recorded in
 [§35.83](../history/0.3.2.md#3583-optional-bot-strategies-pr-742-lidong1793). Placement candidates remain independently selectable.
 
-Maintainer decision 2026-10-17, requested 2026-10-19 (§35.8): `external`, a strategy of @HankDUMPLINGZhong's
-#673 framework (§35.7), sends the seat's existing public/private views to operator-configured HTTP(S) or stdio,
-accepts human intents through the same schema and semantic validators, and falls back to legacy on failure.
-Requests run asynchronously within existing phase timers; default selection and golden results stay unchanged.
-[ASSUMED] Engineering policy: version `sp-ai/1`, 1000 ms total decision/request cap, half the remaining phase
-reserved for fallback, 64 intents, 64 KiB response, 3 consecutive failures to match-long legacy for that seat,
-1000 ms child restart backoff; limits configurable. One stdio child per match, no HTTP redirects, no client-set
-endpoint/command, gameplay actions only. Test journals record replies/failures; offline replay performs no IO.
-The complete policy and scope are in [External AI API](../EXTERNAL_AI.md).
-Maintainer decision 2026-10-23 (§35.66): a release package does not include this strategy. The zip, the update
-package and the Docker image omit the host, and a packaged server ignores external-AI settings.
+The [historical external AI interface](../EXTERNAL_AI.md) (§35.8, §35.66) and the advisor notes below
+describe the earlier development integration. See [the fork's strategy settings](../EXTERNAL_AI_ZH.md).
 
 Maintainer request 2026-10-19 (§35.12): the example advisor's static knowledge includes a regenerable playbook
 from the active data and a sourced community overlay. [ASSUMED] Per-seat scoring uses only announced
@@ -496,6 +488,8 @@ The view uses the same clamped pool balance as purchases, merges and sales; pers
 ## 三位自选干员（扩展）
 
 第二期下半的 5/6 阶自选新增塔露拉、国度、冻河，沿用名额、晋升、价格、共享库存及现有阵营映射；不加入常规随机池，不扩展其他三版。具体支持和来源见 [实施说明](../DYNAMIC-ILLUSTRATIONS-IMPLEMENTATION.md)。
+
+塔露拉三技能的炽焰按波判定。每波对同一敌人首次命中造成全额伤害，同波的其他火线再命中该敌人时只造成 15%。下一波、再次施法及联防中其他塔露拉的炽焰分别计算。
 
 ## 每阶四候选、开局最多选二（本库扩展）
 

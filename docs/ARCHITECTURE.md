@@ -117,7 +117,7 @@ so old imports keep working: `public/js/ui/gameLogic.js` (`public/js/ui/gameLogi
 | `server/sim/Battle.js` | one battle field; its methods are in `server/sim/battle/` (`lifecycle.js`, `spawns.js`, `deploy.js`, `blocking.js`, `combat.js`, `status.js`, `summons.js`, `displacement.js`, `events.js` …) |
 | `server/sim/` (the rest) | `skills.js`, `ai.js`, `attack.js` (the explicit settlement API), `attack/` (hit, ordered injury effects, transfers, health, element, heal and helpers), `buffs.js`, `targeting.js`, `grid.js` (pathing), `units.js`, `professions.js`, `snapshot.js`, `spec.js` (the BattleSpec), `rehearsal.js` (tests AI layouts and picks the best, shared with the browser), `simdata.js` (data records → engine defs), `nodeData.js` (the Node-only data loader, never served) |
 | `server/sim/content/` | everything game-specific, installed into a battle by `server/sim/content/index.js` |
-| `server/sim/content/kits/` | the operator kits: `ops/` holds one file per chess (`<chessId>-<codename>.js`, 129), per 补位 stand-in (`standin-<codename>.js`, 9) and per 自选 operator (`op-<codename>.js`, 72); `shared/` the helpers several kits use; `index.js` the registry; `README.md` the guide |
+| `server/sim/content/kits/` | the operator kits: `ops/` holds one file per chess (`<chessId>-<codename>.js`, 129), per 补位 stand-in (`standin-<codename>.js`, 9) and per 自选 operator (`op-<codename>.js`, including the [seven collab operators](LOCAL-DEV.md#8-联动干员进自选池)); `shared/` the helpers several kits use; `index.js` the registry; `README.md` the guide |
 | `server/sim/content/enemies/` | the enemy kits by special type (`invisible.js`, `times.js`, `element.js`, `dot.js`, `reflection.js`, `fly.js`, `special.js`) and `leaders.js`; `server/sim/content/enemies.js` dispatches them, `server/sim/content/bosses.js` scripts the leaders |
 | `server/sim/content/garrisons/`, `items/`, `bands/` | 特质, equipment and strategies: `battle.js` is the battle side, `meta.js` the prep side (`registerMeta`, META §2) |
 | `server/sim/content/bonds/` | the 23 bonds: `core.js` the 8 core bonds (both sides), `server/sim/content/bonds/addon/` the 15 add-on bonds (`battle.js`, `meta.js`) |
@@ -323,29 +323,29 @@ threads; work is submitted as a task (a function name plus its arguments) and co
 The rule of thumb for new work: if it is pure CPU over data the worker can be given (a simulation step, an encode, a
 snapshot), it belongs in a task; if it touches sockets, timers or the lobby, it stays on the main thread.
 
-## 本服真人匹配（扩展）
+## 扩展版入口
 
-`server/matchmaking.js` 为 Lobby 的内存队列服务，复用 `Lobby.create` / `join` 及原准备/开始。
-前端继续用 `screens/lobby.js` / `screens/room.js` 的搜寻组件，`main.js` 把三种 match.* 服务端帧写入 store。
-协议、队列生命周期与限制见 [真人匹配](MATCHMAKING.md)。
+[开发笔记](LOCAL-DEV.md)按功能列出回档、控制台、联动干员和客户端偏好的实现及测试。
 
+### 本服真人匹配
 
-## 2026-11-08 房间取景链路
+`server/matchmaking.js` 维护内存队列，通过 `server/lobby.js` 创建和加入房间。`public/js/main.js` 接收匹配消息，大厅和等待室读取同一份状态。见[真人匹配](MATCHMAKING.md)。
 
-shared/cardArt.js 定义外观来源键、取景归一化与校验；public/js/ui/cardArtModel.js 保存本机取景和当前房间来源。loadoutSync.js 的 installCardArtSync 复用设置同步器，将当前来源发送到 server/lobby.js 的 cardArt。
-会话和席位保存同一经验证的值，room.state 广播给其他成员与观战者；room.js 明确传入拥有者的 frame，CardArtImage 和 LiveArt 共用它。缺失数据使用默认取景，接收者的本机偏好不进入其他人的显示。
+### 房间取景
+
+`shared/cardArt.js` 校验图片来源与取景。`public/js/ui/cardArtModel.js` 保存本机取景，`public/js/ui/loadoutSync.js` 把拥有者当前的选择发给大厅。房间成员和观战者通过 `room.state` 接收同一份取景，缺失时使用默认值。
 
 ### Optional terminal theme
 
 `shared/uiTheme.js` validates interface theme packs; `shared/themePreferences.js` migrates the retired terminal settings. `public/js/uiTheme.js` loads the theme, while `ui/themeSettings.js` and `ui/themeCompanion.js` provide selection, character previews and the lobby companion. `ui/themeCharacter.js` shares the playback lifecycle with the funds card; theme speech uses the existing audio channel. `tools/local-extract/fetch_regulation.py` obtains pinned, checksummed official inputs, and `extract.py --only theme` writes the new theme format. The old installer and `tools/legacy-terminal-theme.mjs` remain for legacy asset conversion and package repair. See [TERMINAL-THEMES.md](TERMINAL-THEMES.md) and [THEMES.md](THEMES.md).
 
-## Manual season opening
+### Manual season opening
 
 The manual season opening uses `public/js/ui/entryFilmButton.js` on the title and lobby. It lazily loads
 `ui/entryFilm.js`, which runs the existing alliance/regulation scenes in a native dialog and returns music/focus
 when playback ends or the route changes. `public/css/entry-film.css` owns its button and overlay; no boot hook plays it.
 
-## Player battle training
+### Player battle training
 
 The lobby opens `/training/` for independent operator and squad exercises. `server/training.js` composes the existing console builder, match bond counting and version service; `server/http/training.js` exposes public read-only options/build endpoints. `shared/training.js` owns the bounded, versioned A/B document and fingerprints. `public/js/training/` owns the editor, browser Worker, effective combat accounting and optional position/HP playback; no room intents or loadout writes. See [training](TRAINING.md).
 
@@ -353,6 +353,6 @@ Training's `public/js/training/session.js` and `playback.js` own persistent Work
 
 `public/js/training/replan.js` transfers an eligible single-field replay to a new training tab via session storage. The original A stays locked. Editing B can either respect the recorded inventory or switch to a recalculated roster. `batch.js` pairs seeds across plans, and `batchPanel.js` exposes controls and sample playback. `training/timeline.js` collects combat events for `public/js/ui/timeline.js`, shared by replay and training. `public/js/ui/coverage.js` computes the placement overlays used during prep. See [browser and host storage](PRIVACY.md).
 
-## Cooperative room extensions
+### Cooperative room extensions
 
 The lobby in `server/lobby.js` validates pre-match stock order and keeps end-of-match likes with the pending result frames. `shared/playerCapacity.js` and the match setup keep stock groups separate from draft groups. The match counts eligible speed votes at the start of ordinary combat and applies the chosen speed to subsequent joint defense for that round. See the [room rules](design/match.md#扩展版同盟的卡池与战斗速度) and [protocol](design/network.md#扩展版同盟的可选消息).

@@ -168,8 +168,9 @@ or a prototype (DATA.md §18, `shared/diy.js`). The prototypes run their stand-i
 an owned 6★ can be picked only once it has a kit of its own: one file per operator, the same rules as every kit above.
 Contributions are welcome — one operator per pull request is easiest to review.
 
-**Who.** The owned-6★ picks are `data/backups.json diy.ownedPool` (72 operators; the collab operators are not included,
-the owner's decision of 2026-10-05). The ones still without a kit:
+**Who.** Each version's `backups.json` lists its owned-6★ picks in `diy.ownedPool`.
+This fork includes [seven collab operators](../../../../docs/LOCAL-DEV.md#8-联动干员进自选池) in every version.
+To list picks without a kit in the default dataset, run
 
 ```sh
 node --input-type=module -e "import { readFileSync } from 'node:fs'; import { KITTED_CHARS } from './server/sim/content/kits/index.js';

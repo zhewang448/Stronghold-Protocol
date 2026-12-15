@@ -78,8 +78,15 @@ export async function buildSite({ outDir = path.join(root, '.cache/site-dist'), 
   const pkg = JSON.parse(await fs.readFile(path.join(sourceRoot, 'package.json'), 'utf8'));
   const launcher = await fs.readFile(path.join(sourceRoot, 'launcher/StrongholdProtocolLauncher.csproj'), 'utf8');
   const launcherVersion = /<Version>([^<]+)<\/Version>/.exec(launcher)?.[1];
-  if (!launcherVersion) throw new Error('Launcher version is missing.');
-  const versions = { game: pkg.version, extension: RELEASE_TAG, launcher: launcherVersion };
+  if (!/^\d+\.\d+\.\d+$/.test(launcherVersion) || catalogue.launcherRelease?.version !== launcherVersion) {
+    throw new Error('Catalogue launcherRelease.version must match the launcher project version (x.y.z).');
+  }
+  const launcherTag = catalogue.launcherRelease.tag;
+  const gameTag = typeof launcherTag === 'string' && /^v\d+\.\d+\.\d+(?:-extended\.\d+)?$/.test(launcherTag);
+  if (!gameTag && launcherTag !== `launcher-v${launcherVersion}`) {
+    throw new Error('Catalogue launcherRelease.tag must be a game release tag or the matching launcher-v tag.');
+  }
+  const versions = { game: pkg.version, extension: RELEASE_TAG, launcher: launcherVersion, launcherTag };
   if (catalogue.forkRelease !== RELEASE_TAG) throw new Error('Re-audit the catalogue for the new extension release before publishing.');
   const records = JSON.parse(await fs.readFile(path.join(source, 'assets/sources.json'), 'utf8'));
   const screenshots = screenshotHashes(catalogue, records);

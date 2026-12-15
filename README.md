@@ -1,70 +1,30 @@
 # 卫戍协议：盟约 · Stronghold Protocol: Alliance
 
-![扩展源码版本](https://img.shields.io/badge/version-0.4.2--extended.7-blue)
+![扩展源码版本](https://img.shields.io/badge/version-0.4.2--extended.8-blue)
 ![基础游戏版本](https://img.shields.io/badge/version-0.4.2-2ea44f)
 ![许可](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
-> **[打开项目展示页 · 本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/)**
-> 用真实界面图解，快速了解本库相对上游的小优化与扩展功能。
+在浏览器里招募干员、布置阵容，与朋友合作迎敌。这是《明日方舟》「卫戍协议：盟约」的非商业同人扩展版，支持独立模拟与 **1–4 人同盟模拟**。房主可将人数上限调至 20 人，空位可由 AI 补齐。
 
-本库基于上游 v0.4.2，已跟进[第 112 轮](CHANGELOG.md#上游第-112-轮)。本版默认在头像下方显示生命值，展开队友速查可查看昵称和调度中心等级。同步修正精准羁绊、假想敌「茧」的闪避、畸变恶性瘤的减速和同盟终极的器物击打次数。
+**[打开项目展示页 · 改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/)** · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [和朋友一起玩](#和朋友一起玩) · [本库特色详解](#本库特色详解) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
 
-在浏览器里招募干员、布置阵容，与朋友合作迎敌。本库是《明日方舟》「卫戍协议：盟约」的非商业同人扩展分支，支持独立模拟与默认 **1–4 人同盟模拟**，当前源码可选最多二十人，空位可由 AI 队友补齐。
-
-在上游玩法和确定性战斗模拟的基础上，本分支重点完善**本库首发的作战试算、多人扩容、开局每阶最多选二、动态立绘与个人名片、战场信息显示、主机管理、统计回放和个人数据迁移**。既可与朋友开房游玩，也可通过本机控制台管理规则、观战和维护服务。
+当前源码对应扩展版 **`v0.4.2-extended.8`**，基于上游 v0.4.2，跟进至[第 112 轮](CHANGELOG.md#上游第-112-轮)。本版修正了塔露拉三技能连续施放时的伤害，改进了房间恢复和干员调配预设。[本版改动与升级说明](docs/RELEASE-V0.4.2-EXTENDED.8.md) · [历次更新](docs/LOCAL-CHANGELOG.md)
 
 A non-commercial fan remake of the Arknights mode *Stronghold Protocol: Alliance*, with online invitations, host tools, round statistics, replays, personal-data backups and optional cosmetics.
 
-[本库改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/) · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [特色图鉴](docs/FORK-FEATURES.md) · [本库特色详解](#本库特色详解) · [和朋友一起玩](#和朋友一起玩) · [更新记录](docs/LOCAL-CHANGELOG.md) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
-
-> 当前源码对应扩展版 **`v0.4.2-extended.7`**。六个赛季的自选编队均支持 7 名联动干员。[本次改动与升级说明](docs/RELEASE-V0.4.2-EXTENDED.7.md) · [下载最新正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)
->
-> 非官方、非商业同人项目，与《明日方舟》官方无隶属或授权关系。游戏素材与数据的权利归原权利人；代码、素材及截图的许可边界见 [NOTICE.md](NOTICE.md)。
+> 本项目与《明日方舟》官方无隶属或授权关系。游戏素材与数据的权利归原权利人，详见 [NOTICE.md](NOTICE.md)。
 
 ## Windows 启动器 1.4.3
 
-[下载 Windows 启动器 1.4.3（x64 ZIP）](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.7/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)。新版会在安装和复用便携 Node.js 时检查运行环境。已安装 1.4.2 的服主可以沿用现有实例。
+[下载 Windows 启动器 1.4.3（x64 ZIP）](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.8/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)。新版会在安装和复用便携 Node.js 时检查运行环境。已安装 1.4.2 的服主可以沿用现有实例。
 
-宽窗口从左侧切换实例，窄窗口使用顶部下拉框。实例页显示开服进度、素材报告和可用端口建议，准备阶段可以取消启动。「设置」内可选下载代理。1.2.0 及以上可使用「启动器更新」，更早的版本可从 Release 下载 ZIP，关闭窗口后替换 EXE。已有实例通过游戏控制台更新或补装动态素材。详见 [启动器说明](launcher/README.md)。
+解压后双击 `StrongholdProtocolLauncher.exe`。选择空目录可自动安装游戏和便携 Node.js，也可导入已有实例。关闭窗口后游戏服务继续运行，停服请点「停止服务器」。下载代理、更新和实例管理见[启动器说明](launcher/README.md)。
 
 如果本项目帮到了你，欢迎点一下仓库右上角的 Star ⭐，也欢迎反馈问题，帮助这个非商业同人项目继续改进。
 
-## 仓库索引
-
-感谢原项目及社区作者的开源贡献。本库采用或参考的实现与对应作者列在下表，具体提交、许可证及署名见 [NOTICE.md](NOTICE.md)。
-
-| 仓库 | 定位、采用内容与致谢 |
-| --- | --- |
-| [本库 · Stronghold-Protocol](https://github.com/zhewang448/Stronghold-Protocol) | 主机管理与联机体验扩展；本 README、整合包与问题反馈对应此仓库 |
-| [原项目 · sganggs/Stronghold-Protocol](https://github.com/sganggs/Stronghold-Protocol) | 本库的玩法、确定性模拟、官方数据适配与插件体系基础；感谢 **sganggs 及上游贡献者**的原始实现与持续维护 |
-| [多人扩容方案 · LongQianChen/Stronghold-Protocol](https://github.com/LongQianChen/Stronghold-Protocol/tree/feat/IncreasePlayerCapacity) | 本库采用解除四人限制、固定分组卡池与并行轮选的核心方案，感谢 **LongQianChen** 的多人扩容实现 |
-| [多人扩容 0.3.1 适配 · SiderLock/Stronghold-Protocol](https://github.com/SiderLock/Stronghold-Protocol) | 本库迁移采用其 0.3.1 适配，感谢 **SiderLock** 的整合工作；具体提交及本库兼容调整见 [扩展联机说明](docs/EXPANDED-COOP.md#来源) |
-| [Stardust-minus/Stronghold-Protocol](https://github.com/Stardust-minus/Stronghold-Protocol) | 感谢 **Stardust-minus 及仓库贡献者**。手动分池的席位编辑、结算互赞与加速生效时机参考了[联机实现](NOTICE.md#同盟分池结算互赞与投票加速)。此前还参考或适配了独立卡池、AI 开局策略、持有预设、扩展观战、队友救援、动态立绘、新增自选干员和[部署吸附、损伤环、脚下血条、过载、商店人像、小地图、名片底图、预计叠层与四候选选二](docs/STARDUST-UI-MIGRATION.md)（UI 参考 `7f39464`，GPL-3.0-or-later） |
-| [Misyra/Stronghold-Protocol](https://github.com/Misyra/Stronghold-Protocol) | 感谢 **Misyra 及仓库贡献者**。本库参考了[手动卡池分组规则](https://github.com/Misyra/Stronghold-Protocol/blob/6431162ef7208b0935bf47b6e819688f19af37ac/shared/poolPlan.js)和[动态立绘性能控制方案](docs/DYNAMIC-ILLUSTRATIONS-IMPLEMENTATION.md) |
-| [YanhaoZhuang/Stronghold-actest](https://github.com/YanhaoZhuang/Stronghold-actest) | 感谢 **YanhaoZhuang 及仓库贡献者**。多人投票加速参考了[普通战斗全票同意的设计](https://github.com/YanhaoZhuang/Stronghold-actest/blob/4440d152db4667d7731488375d101471d25aeac7/docs/BATTLE-SPEED.md#L5-L17) |
-| [NeoPecos/Stronghold-Protocol](https://github.com/NeoPecos/Stronghold-Protocol) | 感谢 **NeoPecos 及仓库贡献者**提供的[公开房间目录、筛选和加入状态设计](docs/PUBLIC-ROOM-LOBBY.md) |
-| [DoingStone/Arknights-Mouse](https://github.com/DoingStone/Arknights-Mouse) | 感谢 **DoingStone 及仓库贡献者**。早期光标适配参考了该项目的资源格式与按压动作，见[第三方声明](THIRD-PARTY-NOTICES.md)。[当前光标](docs/CURSOR.md)沿用上游实现 |
-| [社区贡献 · DoraCat（@DuolaCCCCat）](https://github.com/DuolaCCCCat) | 感谢 **DoraCat（DuolaCCCCat）** 提出库存显示、皮肤特效、玩家头像与自定义立绘方案，提交相关 Issue、PR 及验收反馈；本库按现有房间、卡池与同步流程适配，具体来源见 [NOTICE.md](NOTICE.md) |
-| [原始社区 UI · isomerpoi/Stronghold-Protocol](https://github.com/isomerpoi/Stronghold-Protocol) | 本库大厅、同盟等待室、物资调配、对局 HUD 与结算界面的原始社区实现来源；感谢 **isomerpoi（雨千代chiyo）** 的界面设计与实现 |
-| [UI 后续适配参考 · xinhai-ai/Stronghold-Protocol](https://github.com/xinhai-ai/Stronghold-Protocol) | 本库交流布局、快捷键、资源展示、公告 Markdown 和手机界面的后续适配参考；感谢 **xinhai-ai 及参考站贡献者**的公开实现，移植范围见 [源码对照文档](docs/REFERENCE-UI-REVIEW.md) |
-| [参考站前端归档 · stronghold-ui-site-archive（私有）](https://github.com/zhewang448/stronghold-ui-site-archive) | 保存参考站公开前端快照、来源和哈希，供后续跟进 UI 变化；需仓库访问权限，更新方法见 [源码对照文档](docs/REFERENCE-UI-REVIEW.md#后续跟进与私有归档) |
-| [Stronghold-Protocol-Forge-Mods](https://github.com/XiaMo233M/Stronghold-Protocol-Forge-Mods) | Forge 工坊包与成品索引；配套下方 Forge 宿主使用 |
-| [Stronghold-Protocol-Forge](https://github.com/XiaMo233M/Stronghold-Protocol-Forge) | Forge-Mods 对应的游戏宿主与 MOD API |
-| [RyantArgnisan/Stronghold-Protocol](https://github.com/RyantArgnisan/Stronghold-Protocol) | 本库房间文字聊天的参考与改编来源，感谢 **RyantArgnisan** 的开源聊天实现；具体提交见 [NOTICE.md](NOTICE.md) |
-| [Stronghold-Protocol-Lele-Mods](https://github.com/llleeeqi/Stronghold-Protocol-Lele-Mods) | Lele 系列插件，需要其配套宿主适配 |
-
-不同分支的插件格式和宿主 API 并不通用。**Forge-Mods 与 Lele 插件尚未验证可直接用于本库**；更多来源、安装前核对项和兼容边界见[社区插件索引](docs/COMMUNITY-PLUGINS.md)。本库设置页提供本机插件工作台入口。
-
-历次上游同步与本库扩展见[更新记录](docs/LOCAL-CHANGELOG.md)。
-
-v0.3.3-extended.14 接入原上游 dev 的规程·序列Ⅰ和队友速查，并加入可露希尔终端主题。
-来源、兼容边界和验证见 [规程迁移记录](docs/UPSTREAM-REGULATION-20261109.md) 与 [主题说明](docs/TERMINAL-THEMES.md)。
-
 ## 开始运行
 
-Windows 服主按上方[启动器说明](#windows-启动器-143)下载 `StrongholdProtocolLauncher-*-win-x64.zip`，解压后双击 `StrongholdProtocolLauncher.exe`。可新建空目录自动安装游戏和便携 Node.js，也可导入已有根目录。EXE 可放在实例目录外。
-
-**关闭启动器窗口后服务继续运行；停服请点击「停止服务器」。** 公网隧道另需 cloudflared。使用与构建见 [启动器说明](launcher/README.md)，原脚本继续可用。
+Windows 服主可直接使用上方的[启动器](#windows-启动器-143)。手动安装和源码运行见下文。
 
 需要 **Node.js 22 或 24** 和支持 WebGL 的现代浏览器；Windows、macOS、Linux 均可开服。手机建议横屏游玩，战斗在玩家浏览器中模拟，设备性能会影响流畅度。
 
@@ -75,9 +35,9 @@ Windows 服主按上方[启动器说明](#windows-启动器-143)下载 `Strongho
 | 附件 | 适合的情况 |
 | --- | --- |
 | `*-lite.zip` | 游戏代码与运行依赖。搭配三组基础素材分包组装新实例 |
-| `*-update.zip`、`*-update-index.json` | 本次仅支持从 `v0.4.2-extended.6` 直接增量升级。更早的版本请在控制台检查可用的升级路径 |
+| `*-update.zip`、`*-update-index.json` | 本次仅支持从 `v0.4.2-extended.7` 直接增量升级。更早的版本请在控制台检查可用的升级路径 |
 | `*-common-art.zip`、`*-local-art.zip`、`*-fx-art.zip` | 签名素材分包，由支持分包的更新器和启动器按需下载 |
-| `*-dynamic-art.zip` | 可选动态动画包，默认不下载；可随时补装，取消选择不会删除已有素材 |
+| `*-dynamic-art.zip` | 可选动态立绘包，启动器新建实例时按需勾选，之后可在控制台补装 |
 | `*-art-index.json` | 启动器和更新器据此校验素材并匹配分包 |
 | `SHA256SUMS.txt` | 用于核对安装包的 SHA-256 校验值 |
 | `SHA256SUMS.txt.sig` | 维护者对校验值的 Ed25519 签名，控制台更新据此确认安装包来自本库；更早的版本没有此附件 |
@@ -89,7 +49,7 @@ Windows 服主按上方[启动器说明](#windows-启动器-143)下载 `Strongho
 
 ### 升级
 
-**本次只有 `v0.4.2-extended.6` 可直接增量升级至 `v0.4.2-extended.7`。** 增量包包含三条头像原音和素材清单。单独替换 Lite 会缺少新增原音。请结束对局并备份，再在服主控制台检查更新。旧版休整期快照可能无法跨版本恢复。更新后请重启服务，让所有玩家刷新页面。
+**本次增量包仅支持从 `v0.4.2-extended.7` 直接升级至 `v0.4.2-extended.8`。** 请先结束对局、备份安装目录和存档，再在服主控制台检查更新。旧版休整期快照可能无法恢复，使用塔露拉三技能的旧回放也可能与原局有出入。更新后请重启服务，让所有玩家刷新页面。
 
 更早版本可按控制台提示分步更新。若旧版控制台不支持更新，可用启动器在新目录安装本版，或停服后手动解压到新目录，再迁移旧目录 `logs/` 中需要的记录和设置。跨赛季升级见[部署说明](docs/DEPLOY.md#本库控制台的增量链与素材分包)。
 
@@ -98,7 +58,7 @@ Windows 服主按上方[启动器说明](#windows-启动器-143)下载 `Strongho
 ```powershell
 git clone https://github.com/zhewang448/Stronghold-Protocol.git
 cd Stronghold-Protocol
-npm install
+npm ci
 npm run setup
 npm start
 ```
@@ -119,7 +79,13 @@ node tools/install-skins.mjs --all
 
 ### 官方本地素材
 
-表情和「玩法说明」的教程图随上面的素材一起从公开镜像下载。源码和轻量包的默认下载流程不含官方战场场景、3D 棋盘、召唤物模型等本地素材；缺少场景时 3D 棋盘回退为金属地块。可从**同一基础版本**的上游完整包复制 `public/assets/local/` 和 `data/local-assets.json`，或从本机游戏客户端提取，具体见[部署说明 §6](docs/DEPLOY.md#6-本地客户端素材可选)。
+表情和「玩法说明」的教程图随上面的素材一起从公开镜像下载。源码和轻量包的默认下载流程不含官方战场场景、3D 棋盘、召唤物模型等本地素材；缺少场景时 3D 棋盘回退为金属地块。
+
+优先合并[本库同版](https://github.com/zhewang448/Stronghold-Protocol/releases)的 `*-local-art.zip` 与 `*-fx-art.zip`，或从本机游戏客户端提取。若只能取得**同一基础版本**的上游完整包，可从中复制 `public/assets/local/` 和 `data/local-assets.json`。扩展版新增素材仍需从本库补齐，具体见[部署说明 §6](docs/DEPLOY.md#6-本地客户端素材可选)。
+
+## 六个玩法版本
+
+第一期至第三期各有上半和下半。第三期下半是新玩家默认，已有玩家保存的选择优先生效。已有同盟通过房主提案及真人一致投票切换。七名本地联动干员在全部六个赛季均可加入自选编队。服主可用 `--versions act2autochess` 限制单版，或用 `--versions <id,id> --version-default <id>` 指定列表和默认项。 [部署配置](docs/DEPLOY.md#11-六版本开放与部署配置)
 
 ## 和朋友一起玩
 
@@ -134,55 +100,25 @@ winget install Cloudflare.cloudflared
 .\scripts\start-tunnel.bat
 ```
 
-当前源码的启动器共用环境准备，复用经身份核验的本机服务，未知端口占用者会保留并提示换端口；受启动器管理的服务器重启时保留隧道进程。整机或隧道进程重新启动仍可能更换临时网址，换网址前请先[导出个人数据](#个人数据备份与域名迁移)。按 `Ctrl+C` 停止本窗口创建的进程；附加到已有服务时只关闭本窗口的隧道。这些启动改进自 `v0.3.1-extended.7` 提供，旧包以随包脚本说明为准。可用 `--port 3001` 改游戏端口，或用 `--no-tunnel` 只开局域网。后台常驻与脚本参数见[开服脚本说明](scripts/README.md)，虚拟局域网、端口转发等其他方式见[部署说明](docs/DEPLOY.md)。
+临时网址可能随隧道重启而变化，换址前请[导出个人数据](#个人数据备份与域名迁移)。`Ctrl+C` 停止本窗口创建的进程。连接已有服务时只关闭隧道。端口、后台运行和其他联机方式见[脚本说明](scripts/README.md)与[部署说明](docs/DEPLOY.md)。
 
-自建反向代理需要转发 WebSocket `/ws`，并在域名根路径运行单个常驻 Node.js 实例。玩家资料保存在本机浏览器，不是线上账号登录系统；知道游戏地址的人即可进入。主机控制台留在开服电脑本机使用。
+自建反向代理需要转发 WebSocket `/ws`，并在域名根路径运行单个常驻 Node.js 实例。玩家资料保存在本机浏览器，不是线上账号登录系统；知道游戏地址的人即可进入。主机控制台默认仅限开服电脑访问。
 
 刷新或断线后，同盟模拟可在 **10 分钟**内重连，独立模拟可在 **24 小时**内恢复原座位，前提是服务器和该对局仍在运行。默认每次休整期保存本机恢复文件；同版本重启后恢复进行中的对局，回到最近休整期开始，保留当时机变，作战中重启需重打本回合。玩家仍用原浏览器身份重连。等待室与聊天不恢复；关闭恢复或版本指纹不符时不能自动续局；玩法插件局暂不支持跨服务重启恢复。
 
 ## 本库特色详解
 
-### 当前源码亮点
-
-**先在真实训练场试搭配，再带着方案上场。** 本库首发的作战试算已合入 main，面向所有玩家提供单干员木桩、阵容演练、A/B 对比与图形战报。当前源码默认开放六个赛季，新玩家从第三期下半开始，并保留本库多人、个人配置和服主权限机制。
-
 ![本版界面图览，展示商店心愿单、手动卡池分组、结算互赞与重新推演](docs/img/features/branch-overview.webp)
 
-| 新增或强化 | 怎么用、默认怎样 |
+| 我想做什么 | 入口 |
 | --- | --- |
-| **[回放与重新推演](#局内统计对局记录与回放)** | 在本机对局记录打开战斗回放，点选漏怪事件回看前两秒。支持的普通战斗可保留原局 A、试改 B |
-| **[商店心愿单](#商店心愿单与覆盖热力图)** | 给干员和装备加星。刷新前有可购买的目标时，鼠标与快捷键都要确认 |
-| **[同盟协作](#多人扩容与分组联机)** | 房主可选手动分池和全票加速。战报每页四人，能给其他真人队友各点一次赞 |
-| **[本库首发 · 作战试算](#作战试算)** | 大厅「干员调配」附近进入，无需开房或管理密钥；真实战场摆阵与配装、实时演练、同条件 A/B 快速比较，查看伤害构成、治疗、承伤、贡献排行和时间曲线 |
-| **自选编队，每阶最多带两名** | 第一、二期的 5 阶和 6 阶各有四名候选，在开局简报调整。第三期「规程」每阶有六个预设位，选完策略后在「选择自编」确认。每阶都可以不带 |
-| **动态立绘与皮肤一致显示** | 已安装且有动态资源的外观自动播放，覆盖头像、商店、详情与房间立绘的适用位置；禁用和资金不足时保留动画并置灰 |
-| **等待室名片底图** | 默认跟随预选盟约；可改为无底图，或手选已安装的载入图、阵营徽记和皮肤底图。独立于人物立绘，支持图片取景与同房间同步 |
-| **还原战场状态条** | 默认开启损伤圆环、脚下生命/技力条和真实过载分段；一个开关切回原显示，缺素材仍能显示程序圆环 |
-| **策略小地图与预计叠层** | 策略左栏查看实际地图；休整期盟约盘查看本人确定性预计加层及来源，部署调整后更新 |
-| **可选商店人像突出** | 默认关闭；开启后放大、提亮干员人像并调整文字渐变，卡片尺寸与装备卡保持原样 |
-| **骷髅手指光标** | 在设置中开启官方鼠标手和点击动画，选择自动或 32–128 px 固定尺寸。新用户默认关闭，保留已有选择 |
+| 上场前试阵容 | [作战试算](#作战试算) · [命名调配预设](#命名调配预设) · [自选编队](docs/FORK-FEATURES.md#自选编队每阶最多带两名) |
+| 和队友一起玩 | [分池与投票加速](#多人扩容与分组联机) · [房间设置](#同盟与房间设置) · [邀请玩家](#在线玩家状态与房间邀请) · [聊天与标点](#公告聊天与战场标点) |
+| 找卡、摆阵和复盘 | [心愿单与覆盖热力图](#商店心愿单与覆盖热力图) · [局内统计与回放](#局内统计对局记录与回放) |
+| 换设备或换外观 | [个人数据备份](#个人数据备份与域名迁移) · [联动干员与皮肤](#联动干员皮肤与组队海报) · [手机与个性化](#手机适配与个性化) |
+| 自己开服 | [主机控制台](#主机控制台) · [素材管理](#素材与加载管理) · [插件](#插件与测试工具) · [更新与恢复](#开服更新与恢复) |
 
-[查看完整特色图鉴、操作步骤、默认值及兼容范围 →](docs/FORK-FEATURES.md)
-
-### 已有的联机、复盘与开服能力
-
-| 方向 | 本分支提供的体验 |
-| --- | --- |
-| [多人扩容](#多人扩容与分组联机) | 解除四人房间限制，默认四人、可选最多二十人；固定分组卡池、策略与机变并行轮选，多轮联防及分组统计 |
-| [同盟与房间设置](#同盟与房间设置) | 等待室设置人数、私密房间、AI 和便利规则；支持自定义敌人血量倍率 |
-| [找人组队](#在线玩家状态与房间邀请) | 本服在线名单、姓名搜索与状态展示；在线 / 暂离 / 忙碌 / 隐身；等待室直接邀请，确认后加入 |
-| [主机控制台](#主机控制台) | 房间和玩家管理、阵容与数值编辑、干员道具发放、实时查看与代操作、回档、敌人日程及监控墙 |
-| [公告与交流](#公告聊天与战场标点) | 公告草稿、四类模板、Markdown 预览与跨重启保留；房间聊天、主机消息、屏蔽词和可拖动战场标点 |
-| [复盘与记录](#局内统计对局记录与回放) | 全员每回合曲线与干员伤害排行、本机战绩、主机跨局汇总、最近 50 局回放 |
-| [数据迁移](#个人数据备份与域名迁移) | 恢复码与文件导入 / 导出，覆盖本机配置、战绩、调配、皮肤、背景和音乐；旧域名授权传输 |
-| [干员与外观](#联动干员皮肤与组队海报) | 联动自选干员、可选皮肤与动态立绘、可搜索的组队海报、自定义头像/立绘、各三个本机图片预设及名片底图 |
-| [调配与预设](#命名调配预设) | 最多 20 个命名方案；分版本、字段和持有范围应用，支持随机皮肤与锁定表、候选编队和导入预览 |
-| [手机与个性化](#手机适配与个性化) | 手机横屏 HUD、可拖动聊天与标点、小屏统计和触控适配；骷髅手指光标、自定义背景、音乐、字号及 FPS 显示 |
-| [素材与加载](#素材与加载管理) | 统一入口与唯一下载按钮；按浏览器能力预载或兼容下载，本地素材与缓存 ZIP 导入 / 导出 |
-| [插件与测试工具](#插件与测试工具) | 沿用上游插件工作台与 Forge 导入；本库控制台提供开发者模式、6 个模拟工具和 30 个场景入口 |
-| [开服与维护](#开服更新与恢复) | 一键开服、公网隧道、重启恢复、签名增量更新与完整包回退；提供启动保护、更新验证和备份管理 |
-
-上述功能包含本库新增、上游整合及社区界面适配，并非全部从零原创；来源与兼容边界见[仓库索引](#仓库索引)和[版权说明](NOTICE.md)。插件工作台、Forge 导入及确定性战斗模拟等继承自上游，使用方法见[插件指南](docs/PLUGIN-GUIDE.md)。
+[特色图鉴](docs/FORK-FEATURES.md)按界面介绍操作和默认值。[仓库索引](#仓库索引)列出原项目与社区贡献。
 
 ### 作战试算
 
@@ -255,7 +191,7 @@ winget install Cloudflare.cloudflared
 
 房主可为每个 AI 席位预设开局策略，保留「自动选择」时沿用原 AI 行为；轮到 AI 时若策略已被队友选走则自动改选并提示房主。等待室还可开启默认关闭的「队友救援」：联防结束后，参与联防且本轮无漏怪的在线真人可在 15 秒内支付 10 生命，把本轮待淘汰队友救回 1 生命；救援者至少有 11 生命，每位目标每局最多获救一次，AI 不自动救援。此规则为非官方，不参与公开匹配和默认官方统计。
 
-观战席默认两名；服主可通过环境变量 `SP_MAX_SPECTATORS` 设置 2–20 名，每个房间采用服务器设置。命名调配预设和本库调配文件可选择保存持有状态；仅覆盖勾选范围，空未持有列表表示全部持有，旧预设不会改变现有持有状态。
+观战席默认两名。服主可用 `SP_MAX_SPECTATORS` 设置默认上限。房主有权限时可在开局前将上限调为 2–20，且不能少于已入场的观战人数。
 
 ### 在线玩家、状态与房间邀请
 
@@ -267,12 +203,13 @@ winget install Cloudflare.cloudflared
 
 服主可分别控制在线名单、邀请、状态选择、隐身选择、可见人数和「仅房主邀请」。隐身影响发现与邀请，共同房间中的实际席位仍然可见。
 
-等待室还可预选八个核心盟约之一，让队友提前了解组队方向；该选择只用于沟通，不修改卡池、盟约层数或战斗数值。本服在线邀请不等于跨服务器好友系统，未接入的联邦匹配、好友及云端账号入口不会冒充可用功能。
+等待室还可预选核心盟约，向队友说明组队方向。预选只用于沟通。
 
 ### 主机控制台
 
+控制台默认仅限本机访问，地址为 `http://127.0.0.1:3100`，实际端口见启动日志的 `Console:` 行。需要从其他设备管理时，请先阅读[登录与非本机访问](docs/DEPLOY.md#主机控制台登录与非本机访问)。
 
-控制台只在开服电脑本机开放，默认地址为 `http://127.0.0.1:3100`，以启动日志的 `Console:` 行为准。顶部显示在线人数、房间、对局、CPU 与内存；房间分为「操作 / 数据」，玩家调整收进展开区，对局记录支持搜索与每页 20 条分页。
+顶部显示在线人数、房间、对局、CPU 与内存；房间分为「操作 / 数据」，玩家调整收进展开区，对局记录支持搜索与每页 20 条分页。
 
 ![桌面主机控制台：房间概览与分组玩家操作](docs/img/features/host-console.webp)
 
@@ -285,7 +222,7 @@ winget install Cloudflare.cloudflared
 | 监控与服务 | 四席只读监控墙、资源与 RTT 面板、战场执行和接管状态；房间规则、等待室阻塞原因及按组库存；全站公告、重启与关闭服务集中到「服务器」 |
 | 事件记录 | 按房间查看连接、异常、接管及主机操作，关键数值显示修改前后；本机保留最近 2000 条，可在「数据清理」中删除 |
 
-除代操作外，主机修改直接生效、不扣金币，使用前请与同局玩家约定。共享库存超额发放需要确认，手牌和整备区容量仍受限制。代操作不接管玩家身份或结算；AI、已退出或淘汰玩家只可查看。控制台监听 `127.0.0.1` 并校验 token，不随游戏地址或隧道公开。接口与限制见[扩展开发笔记](docs/LOCAL-DEV.md)。
+除代操作外，主机修改直接生效、不扣金币，使用前请与同局玩家约定。共享库存超额发放需要确认，手牌和整备区容量仍受限制。代操作不接管玩家身份或结算；AI、已退出或淘汰玩家只可查看。接口与权限见[控制台开发说明](docs/LOCAL-DEV.md#5-主机控制台adminjs)。
 
 ### 公告、聊天与战场标点
 
@@ -343,7 +280,7 @@ winget install Cloudflare.cloudflared
 
 ![个人数据面板：恢复码文件、导入确认和旧域名迁移入口](docs/img/features/personal-data.webp)
 
-**换域名不会自动带走浏览器数据。** 临时公网地址失效、浏览器数据被清理且没有事先备份时，无法从旧域名找回；恢复码包含个人数据，请妥善保管。本版增加临时域名与长期未导出的提醒，可延后或关闭，提醒记录不进入迁移包。
+**换域名不会自动带走浏览器数据。** 临时公网地址失效、浏览器数据被清理且没有事先备份时，无法从旧域名找回；恢复码包含个人数据，请妥善保管。临时域名或长时间未导出时会收到提醒，可延后或关闭，提醒记录不进入迁移包。
 
 ### 联动干员、皮肤与组队海报
 
@@ -369,15 +306,15 @@ winget install Cloudflare.cloudflared
 
 ![手机横屏大厅，右侧为个人数据等常用入口](docs/img/features/mobile-hub.webp)
 
-大厅可选择或上传背景、导入本地音乐，并设置画质、字号、帧率上限和实际 FPS 显示。调配、皮肤、背景与音乐等个人选择保存在当前浏览器，可通过个人数据备份迁移。小屏适配不修改战斗坐标或游戏规则，移动端性能仍取决于设备；不承诺所有实体设备或 Safari 均已验证。
+大厅可选择或上传背景、导入本地音乐，并设置画质、字号、帧率上限和实际 FPS 显示。调配、皮肤、背景与音乐等个人选择保存在当前浏览器，可通过个人数据备份迁移。手机横屏时可降低画质或帧率上限来减轻设备负担。
 
 新用户默认使用系统指针。可在「设置 → 操作」开启骷髅手指光标，并选自动大小或 32–128 px。已保存的个人选择继续有效；触屏、高对比度或素材缺失时使用系统指针。服主可统一提供客户端默认值和修改权限，锁定不覆盖个人原始偏好，解锁后恢复。详见[鼠标设置](docs/CURSOR.md)。
 
 ### 素材与加载管理
 
-设置和资源入口可按**必需画面、可选音频与语音语言**预载，支持暂停 / 继续、失败重试、清理缓存及资源 ZIP 导入 / 导出。清单以当前服务器实际安装的素材为准，未安装的皮肤或本地素材不会凭空出现在列表中。
+设置和资源入口可按**必需画面、可选音频与语音语言**预载，支持暂停 / 继续、失败重试、清理缓存及资源 ZIP 导入 / 导出。可选内容取决于服务器已安装的素材。
 
-HTTPS / localhost 使用浏览器资源缓存，普通局域网 HTTP 保留预热能力；清理只影响本功能自己的缓存，不会顺带清除个人配置与战绩。资源缓存不等于游戏可以完全离线运行，代码、API 和 WebSocket 不由该缓存接管。说明与限制见[素材文档](https://github.com/zhewang448/Stronghold-Protocol/blob/main/docs/ASSETS.md)。
+HTTPS / localhost 使用浏览器资源缓存，普通局域网 HTTP 保留预热能力；清理只影响本功能自己的缓存，不会顺带清除个人配置与战绩。游玩仍需连接游戏服务器。说明与限制见[素材文档](https://github.com/zhewang448/Stronghold-Protocol/blob/main/docs/ASSETS.md)。
 
 ### 插件与测试工具
 
@@ -389,7 +326,7 @@ HTTPS / localhost 使用浏览器资源缓存，普通局域网 HTTP 保留预�
 
 | 环节 | 现有能力与边界 |
 | --- | --- |
-| 一键开服 | Windows 普通入口与公网入口；游戏地址可分享，控制台仅在开服电脑本机访问，不能把控制台端口暴露到公网 |
+| 一键开服 | Windows 提供局域网和公网入口。分享游戏地址即可，控制台使用独立端口 |
 | 对局重启恢复 | 原版局默认每个休整期保存快照；同版本与规则指纹一致时回到最近休整期开始，作战中重启需重打本回合 |
 | 签名增量更新 | 控制台比较增量链、精简包与可用素材分包的下载量，校验后一次安装；缺少分包时使用完整包 |
 | 空闲自动更新 | 需主动开启；等待活动对局结束，公告后再安装，新局会取消倒计时，不强制结束对局 |
@@ -474,19 +411,41 @@ npm start
 ```powershell
 npm test             # 单元与集成测试
 npm run ci           # 测试、启动 smoke、lint、导入边界与类型检查
-npm run golden       # 确定性战斗与整局黄金结果
+npm run golden       # 第二期下半的战斗与整局黄金结果
 ```
 
-先运行改动涉及的测试，再执行完整检查。真实浏览器测试需要系统 Chrome / Edge 和对应的环境开关，配置见[贡献指南](https://github.com/zhewang448/Stronghold-Protocol/blob/main/CONTRIBUTING.md)。生成数据通过 `npm run build-data` 更新，不手工编辑 `data/*.json`；不将下载或提取的游戏素材提交到仓库。
+先运行改动涉及的测试，再执行完整检查。涉及战斗或对局时，按 [CI 指南](docs/CI.md#本机跨版本与原生验证)逐版比较黄金结果。真实浏览器测试需要系统 Chrome / Edge 和对应的环境开关，配置见[贡献指南](https://github.com/zhewang448/Stronghold-Protocol/blob/main/CONTRIBUTING.md)。生成数据通过 `npm run build-data` 更新，不手工编辑 `data/*.json`；不将下载或提取的游戏素材提交到仓库。
 
 问题和功能建议请提交到[本库 Issues](https://github.com/zhewang448/Stronghold-Protocol/issues)，说明运行方式、扩展版本、复现步骤与相关日志。
+
+## 仓库索引
+
+感谢原项目及社区作者的开源贡献。本库采用或参考的实现与对应作者列在下表，具体提交、许可证及署名见 [NOTICE.md](NOTICE.md)。
+
+| 仓库 | 定位、采用内容与致谢 |
+| --- | --- |
+| [本库 · Stronghold-Protocol](https://github.com/zhewang448/Stronghold-Protocol) | 主机管理与联机体验扩展；本 README、整合包与问题反馈对应此仓库 |
+| [原项目 · sganggs/Stronghold-Protocol](https://github.com/sganggs/Stronghold-Protocol) | 本库的玩法、确定性模拟、官方数据适配与插件体系基础；感谢 **sganggs 及上游贡献者**的原始实现与持续维护 |
+| [多人扩容方案 · LongQianChen/Stronghold-Protocol](https://github.com/LongQianChen/Stronghold-Protocol/tree/feat/IncreasePlayerCapacity) | 本库采用解除四人限制、固定分组卡池与并行轮选的核心方案，感谢 **LongQianChen** 的多人扩容实现 |
+| [多人扩容 0.3.1 适配 · SiderLock/Stronghold-Protocol](https://github.com/SiderLock/Stronghold-Protocol) | 本库迁移采用其 0.3.1 适配，感谢 **SiderLock** 的整合工作；具体提交及本库兼容调整见 [扩展联机说明](docs/EXPANDED-COOP.md#来源) |
+| [Stardust-minus/Stronghold-Protocol](https://github.com/Stardust-minus/Stronghold-Protocol) | 感谢 **Stardust-minus 及仓库贡献者**。手动分池的席位编辑、结算互赞与加速生效时机参考了[联机实现](NOTICE.md#同盟分池结算互赞与投票加速)。此前还参考或适配了独立卡池、AI 开局策略、持有预设、扩展观战、队友救援、动态立绘、新增自选干员和[部署吸附、损伤环、脚下血条、过载、商店人像、小地图、名片底图、预计叠层与四候选选二](docs/STARDUST-UI-MIGRATION.md)（UI 参考 `7f39464`，GPL-3.0-or-later） |
+| [Misyra/Stronghold-Protocol](https://github.com/Misyra/Stronghold-Protocol) | 感谢 **Misyra 及仓库贡献者**。本库参考了[手动卡池分组规则](https://github.com/Misyra/Stronghold-Protocol/blob/6431162ef7208b0935bf47b6e819688f19af37ac/shared/poolPlan.js)和[动态立绘性能控制方案](docs/DYNAMIC-ILLUSTRATIONS-IMPLEMENTATION.md) |
+| [YanhaoZhuang/Stronghold-actest](https://github.com/YanhaoZhuang/Stronghold-actest) | 感谢 **YanhaoZhuang 及仓库贡献者**。多人投票加速参考了[普通战斗全票同意的设计](https://github.com/YanhaoZhuang/Stronghold-actest/blob/4440d152db4667d7731488375d101471d25aeac7/docs/BATTLE-SPEED.md#L5-L17) |
+| [NeoPecos/Stronghold-Protocol](https://github.com/NeoPecos/Stronghold-Protocol) | 感谢 **NeoPecos 及仓库贡献者**提供的[公开房间目录、筛选和加入状态设计](docs/PUBLIC-ROOM-LOBBY.md) |
+| [DoingStone/Arknights-Mouse](https://github.com/DoingStone/Arknights-Mouse) | 感谢 **DoingStone 及仓库贡献者**。早期光标适配参考了该项目的资源格式与按压动作，见[第三方声明](THIRD-PARTY-NOTICES.md)。[当前光标](docs/CURSOR.md)沿用上游实现 |
+| [社区贡献 · DoraCat（@DuolaCCCCat）](https://github.com/DuolaCCCCat) | 感谢 **DoraCat（DuolaCCCCat）** 提出库存显示、皮肤特效、玩家头像与自定义立绘方案，提交相关 Issue、PR 及验收反馈；本库按现有房间、卡池与同步流程适配，具体来源见 [NOTICE.md](NOTICE.md) |
+| [原始社区 UI · isomerpoi/Stronghold-Protocol](https://github.com/isomerpoi/Stronghold-Protocol) | 本库大厅、同盟等待室、物资调配、对局 HUD 与结算界面的原始社区实现来源；感谢 **isomerpoi（雨千代chiyo）** 的界面设计与实现 |
+| [UI 后续适配参考 · xinhai-ai/Stronghold-Protocol](https://github.com/xinhai-ai/Stronghold-Protocol) | 本库交流布局、快捷键、资源展示、公告 Markdown 和手机界面的后续适配参考；感谢 **xinhai-ai 及参考站贡献者**的公开实现，移植范围见 [源码对照文档](docs/REFERENCE-UI-REVIEW.md) |
+| [参考站前端归档 · stronghold-ui-site-archive（私有）](https://github.com/zhewang448/stronghold-ui-site-archive) | 保存参考站公开前端快照、来源和哈希，供后续跟进 UI 变化；需仓库访问权限，更新方法见 [源码对照文档](docs/REFERENCE-UI-REVIEW.md#后续跟进与私有归档) |
+| [Stronghold-Protocol-Forge-Mods](https://github.com/XiaMo233M/Stronghold-Protocol-Forge-Mods) | Forge 工坊包与成品索引；配套下方 Forge 宿主使用 |
+| [Stronghold-Protocol-Forge](https://github.com/XiaMo233M/Stronghold-Protocol-Forge) | Forge-Mods 对应的游戏宿主与 MOD API |
+| [RyantArgnisan/Stronghold-Protocol](https://github.com/RyantArgnisan/Stronghold-Protocol) | 本库房间文字聊天的参考与改编来源，感谢 **RyantArgnisan** 的开源聊天实现；具体提交见 [NOTICE.md](NOTICE.md) |
+| [Stronghold-Protocol-Lele-Mods](https://github.com/llleeeqi/Stronghold-Protocol-Lele-Mods) | Lele 系列插件，需要其配套宿主适配 |
+
+不同分支的插件格式和宿主 API 并不通用。**Forge-Mods 与 Lele 插件尚未验证可直接用于本库**；更多来源、安装前核对项和兼容边界见[社区插件索引](docs/COMMUNITY-PLUGINS.md)。本库设置页提供本机插件工作台入口。
 
 ## 来源与许可
 
 本库在原项目基础上继续开发；原项目的介绍、版本记录及致谢见[原项目 README](https://github.com/sganggs/Stronghold-Protocol/blob/master/README.md)。文字聊天借鉴 RyantArgnisan/Stronghold-Protocol 的 GPL 实现，署名见 [NOTICE.md](NOTICE.md)；其他扩展的参考来源记录在相应开发文档中。
 
 代码以 **GPL-3.0-or-later** 发布，见 [LICENSE](LICENSE)。游戏素材与数据不适用代码许可证；版权、Spine 组合分发附加许可和第三方组件说明见 [NOTICE.md](NOTICE.md) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。本项目保持非商业使用，不接受广告、付费服务或其他变现功能。
-
-## 六个玩法版本（本地扩展）
-
-第一期至第三期各有上半和下半。第三期下半是新玩家默认，已有玩家保存的选择优先生效。已有同盟通过房主提案及真人一致投票切换。七名本地联动干员在全部六个赛季均可加入自选编队。服主可用 `--versions act2autochess` 限制单版，或用 `--versions <id,id> --version-default <id>` 指定列表和默认项。 [部署配置](docs/DEPLOY.md#11-六版本开放与部署配置)

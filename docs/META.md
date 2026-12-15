@@ -498,33 +498,9 @@ enters cleanup. `tools/matchrun.mjs --bot ID` and `tools/botbench.mjs --bot ID` 
 explicitly; botbench records the ID and calls its bounty estimator. Its solo band override leaves the real band
 metadata intact. No alternative economy, formation, bond or sub-route policy is introduced.
 
-The operator may select `external` (maintainer decision 2026-10-17 / request 2026-10-19, DESIGN §35.8):
-the optional `decide` handoff sends the existing seat wire views to HTTP(S) or a per-match stdio child and applies
-its human intents via `validateC2S` and the shared `Match._handleSeatIntent` path. Band/card turns, prep and
-plugin offers keep their phase timers. Legacy finishes incomplete/failed decisions, including sliced rehearsal.
-[ASSUMED] Defaults: 1000 ms, 64 intents, 64 KiB reply, three consecutive failures to match-long legacy,
-1000 ms restart backoff; at most half the remaining phase time is spent on external decisions. Journals record
-replies and failures, replay without transport IO, and omit endpoint/command/credentials. See
-[External AI API](EXTERNAL_AI.md) and the [Chinese server-owner guide](EXTERNAL_AI_ZH.md).
-A release package omits this host (maintainer 2026-10-23, §35.66): the zip, the update package and the Docker image
-leave the files out, and a packaged server ignores external-AI settings and plays the built-in bot.
-
-The maintainer's 2026-10-19 advisor extension (§35.9) adds `mode: 'plan'`: once per prep round the external
-agent returns bounded preferences and legacy executes its procurement and rehearsal. Band/card/offer replies
-can name a short human-action ID. `aiPlan.js` owns validation/soft weights; `aiDigest.js` names only human-visible
-state, including existing public scouting; `server/ai/knowledge.js` hashes the active static data, language and
-room rules into a cached primer. Default external mode remains direct; knowledge hello is opt-in there and
-on by default for plan. Unknown preferences degrade to ordinary choices, malformed replies to legacy; no new
-economy or placement rule. [ASSUMED] Schema, scores, cache policy, shortcuts and benchmark statistics are in
-[External AI API](EXTERNAL_AI.md). `tools/ai/run-match.mjs` waits for bounded external IO in both benchmark tools;
-`tools/ai/llm-agent.mjs` is an environment-configured, mock-tested compatible chat adapter with no default provider.
-
-Advisor execution (§35.14, maintainer 2026-10-20) applies only when `aiEconomy.economyPlan` is non-null:
-merge completion precedes an affordable level floor, which precedes filling. Exact keep/sell forms, merge-aware
-buy/bond weights, explicit-target freezing, `items.buy`, bounded `freezeSearch` and shared cleanup protection
-are specified in [EXTERNAL_AI](EXTERNAL_AI.md#advisor-mode-and-readable-observations-359). Cleanup compares
-actual bond thresholds through `computeBonds`; successful purchases track UIDs for this prep only. These are
-[ASSUMED] executor choices; ordinary PlayerState handlers and official economy/hand/merge rules are unchanged.
+This fork tracks `server/release-without-llm`. In source checkouts and packages, `external` resolves to `legacy`.
+The [external API](EXTERNAL_AI.md) and [advisor plans](EXTERNAL_AI.md#advisor-mode-and-readable-observations-359)
+document the historical development interface (§35.8–§35.14). [本库的策略选择](EXTERNAL_AI_ZH.md)。
 
 See [Adding an AI strategy](BOT_STRATEGIES.md) for signatures, examples, state ownership and the validation workflow.
 
@@ -1392,10 +1368,10 @@ shared/roomConvenience.js normalizes six room booleans. Lobby snapshots them int
 
 ## 控制台版本与目录（2026-10-27）
 
-主机「新建房间默认配置与房主权限」统一管理 18 项选项，默认值只用于新房，权限变更立即生效且保留旧房当前值。
+「新建房间默认配置与房主权限」中的默认值只用于新房。权限变更立即生效，已有房间保留当前值。
 字段、兼容接口及逐项锁定语义见 [网络规则](design/network.md#主机房间默认值与逐项权限2026-11-03)。
 
-PR #24 新增自定义立绘显示配置后共有 19 项；图片经独立鉴权 HTTP 接口共享，房间只同步 ETag 和显示开关，不改变模拟输入与结算。
+自定义立绘（PR #24）通过独立鉴权的 HTTP 接口共享。房间只同步 ETag 和显示开关。
 
 客户端房间设置支持恢复主机当前默认值，覆盖所有可修改项但保持难度不变；整批校验后提交，容量不足不移出成员。
 版本切换仍需全员同意，默认配置或权限在投票期间变化会取消本次恢复；细节见 [恢复默认协议](design/network.md#房间恢复主机默认配置2026-11-03)。

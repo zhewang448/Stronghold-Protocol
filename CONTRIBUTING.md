@@ -26,6 +26,7 @@ node --test test/content/op_siege.test.js                        # 一个文件
 node --test --test-name-pattern="S3" test/content/op_siege.test.js  # 文件里的部分用例
 npm test                                                         # 全部（需要浏览器 / 素材的用例自动跳过；不带文件的 node --test 还会跑 test/ 下的辅助模块和夹具）
 npm run golden                                                   # 黄金结果：整套固定种子的战斗和对局
+node tools/golden.mjs --version act3autochess@V3_1_1             # 历史版本的黄金结果（另外四个历史版本同样各跑一次）
 GOLDEN_FULL=1 node --test test/golden.test.js                    # 同上，node:test 形式
 npm run golden:update                                            # 有意改变玩法时重新生成
 npm run lint && npm run check:imports && npm run typecheck       # 代码检查、导入边界、类型
@@ -35,7 +36,7 @@ npm run lint && npm run check:imports && npm run typecheck       # 代码检查�
 依次是 setup 检查、`npm test`、服务器冒烟测试（在空闲端口启动、请求 `/healthz` 和首页、运行 doctor，然后关掉）、CI 守卫、lint、导入边界、
 类型；第一步失败就停下并打印每步结果和耗时。`--keep-going` 失败后继续，`--only lint,test` 只跑指定步骤，`--list` 列出步骤。
 不包含 `npm ci`（依赖请自己装），也不跑 Node 版本 × 系统的矩阵。
-全量 Golden 在独立的 Ubuntu / Node 22 job 中运行，本地另跑 `npm run golden`。发现差异直接失败并列出场景和字段，CI 不更新期望结果。
+CI 在 Ubuntu / Node 22 上按版本分别比较 Golden。改到战斗或对局时，按 [CI 指南](docs/CI.md#本机跨版本与原生验证)逐版检查。发现差异会列出场景和字段，CI 不更新期望结果。
 
 另有独立检查 `local-extract (Python 3.8 syntax)`（`.github/workflows/local-extract-python.yml`）：用 setup 接受的最低 Python 3.8 执行 `python -m compileall -q -f tools/local-extract`，不安装提取依赖、不需要官方素材。
 
@@ -47,7 +48,7 @@ npm run lint && npm run check:imports && npm run typecheck       # 代码检查�
 
 CI 测试矩阵为 Ubuntu/Windows × Node 22 × 四片（8 个任务），Node 24 只跑 `test:guards`。本地 `npm run ci` 的测试步骤清掉继承的 `SHARD`/`JUNIT`，仍跑全量；`SHARD=2 npm test` 可手动复现一片。
 
-Windows 下测试、CI 及其调用的命令行子进程统一使用 `windowsHide: true`，输出和退出码仍交给当前终端。新增 Node、Python、Git 或 shell 子进程时也要保留这一选项，避免批量测试反复弹出 CMD 窗口；正常测试夹具不作为独立脚本运行。
+Windows 下测试和 CI 启动子进程时设置 `windowsHide: true`，避免弹出命令窗口。
 
 浏览器测试默认不跑，需要本机 Chrome（路径不标准时设置 `CHROME_PATH`），用环境变量打开：
 
@@ -66,7 +67,7 @@ SIM_E2E=1 node --test 'test/sim/*.browser.test.js'               # 浏览器里�
 「11. Tools」。
 
 **黄金结果**（[test/golden/README.md](test/golden/README.md)）：只重构、不改玩法的提交不能改变
-`test/golden/*.json`；有意改变玩法时运行 `npm run golden:update`，把新文件和改动放在同一个提交里，并在提交说明里写清
+`test/golden/*.json`；有意改变玩法时运行 `npm run golden:update`（历史版本是 `node tools/golden.mjs --version <id> --update`），把新文件和改动放在同一个提交里，并在提交说明里写清
 哪些场景变了、为什么。
 
 ## 3. 忠实原则
@@ -84,29 +85,13 @@ SIM_E2E=1 node --test 'test/sim/*.browser.test.js'               # 浏览器里�
 - **数据**：不要手改 `data/*.json`。改 `tools/build-data.mjs`，用 `node tools/build-data.mjs --offline` 重新生成，再比较
   JSON，确认只变了想改的部分。
 
-### 客户端设置
-
-新增主设置字段时，在 `shared/clientPreferences.js` 登记相同的默认值与校验规则，并让设置页和快捷入口遵守服主的修改权限。运行 `node --test test/client-preferences.test.js` 核对覆盖和默认值。旧字段的别名由迁移入口处理。
-
 ### 上游跟进与扩展维护
 
-1. **共同功能默认采用上游实现。** 每轮先确定目标上游提交。对两库共有的功能，优先复用该提交里的代码、组件、素材选择、
-   默认设置和交互。对本轮同步范围内的功能，即使上游本轮没有改动，也要核对本库是否还留有旧覆盖。
-2. **保留扩展功能和有依据的主动优化。** 每项差异要说明它服务哪个扩展功能或解决什么问题，以及如何验证收益。上游已经提供
-   等价或更好的实现时，采用上游实现并移除本库的重复实现。暂时仍需保留的差异要记录原因和移除条件。
-3. **把保留的扩展当作在目标上游版本上第一次实现。** 以目标版本的结构为起点，在现有组件和接口上做满足需求所需的最小改动。
-   同一行为尽量只维护一份实现。同步时清理已被替代的样式覆盖、重复组件、旧默认值和临时补丁。仍需支持的旧数据和配置在迁移入口处理。
-4. **以实际效果验收同步。** 界面用相同主题、素材、数据、视口和界面大小与上游对照。检查默认状态和关键交互，尤其要看扩展内容
-   是否挤压、遮挡或缩放相邻的共同控件。玩法和数据用相同输入核对结果。同步记录写明目标提交、实际验证过的内容和有意保留的差异。
+1. **选定上游提交。** 用 `git diff <上游提交> HEAD -- <路径>` 核对两边的实际内容。共同功能沿用上游的实现、素材、默认值和交互。
+2. **只保留有用途的差异。** 在上游现有接口上接入扩展和验证过的优化。上游已覆盖的组件、样式和临时补丁一并移除，旧配置在读取时迁移。
+3. **对照验证。** 玩法用相同输入比较结果。界面固定主题、素材、数据、视口和缩放，检查关键操作和相邻控件。同步记录写明目标提交、保留差异的原因和实测结果。
 
-5. **附属 HUD 控件默认复用宿主缩放。** 贴靠商店等固定版式的控件，先用宿主的布局单位定义可见外框、图标、文字和间距，
-   再复用宿主当前的拟合比例。商店入口对应 DOM 商店的 `--reg-k` 或画布商店的 `--shop-stage-scale`，收起后跟随实际显示的控件。
-   用缩放后的边界定位，随宿主重排更新。紧凑标签优先使用与外框相同的尺度，避免独立的像素字号下限把文字撑出外框；
-   正文和可滚动详情继续响应文字大小设置。触控范围独立于可见外框，按现有 `--tap-min` 保留最小命中面积，向空闲方向扩展。
-   验收时在桌面和手机横屏分别检查字号、图标、截断和点击范围，并验证满槽、展开／收起、不同文字档位和两种商店渲染路径下，相邻按钮仍可操作。
-
-以商店为例，保留卡池余量时，一起对照干员卡、升级按钮、价格徽标和刷新按钮。即使余量栏显示正常，只要它把旁边的升级按钮压小，
-共同界面的验收就还没通过。
+[扩展开发笔记](docs/LOCAL-DEV.md)列出回档、客户端偏好和联动干员等改动的测试入口。商店附属控件的缩放和触控规则见[客户端设计](docs/design/client.md#商店附属控件)。
 
 ## 4. 提交与 PR
 
@@ -156,7 +141,8 @@ SIM_E2E=1 node --test 'test/sim/*.browser.test.js'               # 浏览器里�
   `npm run lint`, `npm run check:imports`, `npm run typecheck`.
   `npm run ci` (or `node tools/ci.mjs`) runs the test and tooling checks of `.github/workflows/ci.yml` in one go and stops at the first
   failure (`--keep-going`, `--only <steps>`, `--list`); it does not run `npm ci`. The full Golden corpus runs in a separate
-  Ubuntu / Node 22 job; run `npm run golden` separately locally. Differences fail with scenario and field details;
+  Ubuntu / Node 22 job and each historical version's in one more (`node tools/golden.mjs --version <id>`); run
+  `npm run golden` separately locally, and the historical versions too when a change touches battles or matches. Differences fail with scenario and field details;
   CI never updates expected results. Browser suites
   are opt-in: `SP_E2E=1`, `SP_REAL_E2E=1` (needs downloaded art), `RENDER_E2E=1`, `SIM_E2E=1` (a local Chrome,
   `CHROME_PATH`). A refactor never changes `test/golden/*.json`; an intended gameplay change runs

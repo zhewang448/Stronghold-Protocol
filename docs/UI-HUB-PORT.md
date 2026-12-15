@@ -1,8 +1,8 @@
-# 交接：移植社区「仿游戏」UI 界面包
+# 社区「仿游戏」界面移植方案
 
-> 历史阶段记录：2026-10-26 的 #12 已另行实现公开房间目录及私密开关；当前约定见 [公开房间大厅](PUBLIC-ROOM-LOBBY.md)。匹配队列仍未实现。
+> 本文记录 `v0.2.6-extended.5` 的界面移植。后续已加入[公开房间大厅](PUBLIC-ROOM-LOBBY.md)和[真人匹配](MATCHMAKING.md)。
 
-2026-10-15 编写。给接手的助手：先读仓库根目录的 [CLAUDE.md](../CLAUDE.md)、[AGENTS.md](../AGENTS.md)、[HANDOFF.md](HANDOFF.md) 和 [LOCAL-DEV.md](LOCAL-DEV.md) 第 2 节，再按本文动手。本文只讲这次任务要做什么，不复述那些文档。
+2026-10-15 制定，移植结果见[验收记录](UI-HUB-ACCEPTANCE.md)。
 
 ## 1. 需求
 

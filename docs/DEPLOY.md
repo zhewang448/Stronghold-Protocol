@@ -28,13 +28,14 @@
 
 安装目录建议使用固定、简短的路径，例如 `C:\Stronghold-Protocol`，并避开 OneDrive 同步目录。以下方式任选一种。
 
-1. **Windows 启动器（推荐）**。下载并解压 [StrongholdProtocolLauncher-v1.4.3-win-x64.zip](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.7/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，双击 EXE，在「新建实例」选择空目录并点击「下载并安装」。启动器会下载和验证所需分包，缺少 Node.js 时也会准备便携版本。选择开服方式后点击「启动服务器」。关闭启动器窗口会保留后台服务。 [Windows 启动器说明](../launcher/README.md)
+1. **Windows 启动器（推荐）**。下载并解压 [StrongholdProtocolLauncher-v1.4.3-win-x64.zip](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.8/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，双击 EXE，在「新建实例」选择空目录并点击「下载并安装」。启动器会下载和验证所需分包，缺少 Node.js 时也会准备便携版本。选择开服方式后点击「启动服务器」。关闭启动器窗口会保留后台服务。 [Windows 启动器说明](../launcher/README.md)
 2. **手动组装分包**。安装 Node.js 22 或更高版本，从[游戏正式发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)下载同版 `*-lite.zip`、`*-common-art.zip`、`*-local-art.zip` 和 `*-fx-art.zip`。将四个 ZIP 中的 `Stronghold-Protocol` 文件夹合并到同一安装目录。需要动态立绘时，再合并同版 `*-dynamic-art.zip`。双击实例内的 `scripts\start-windows.bat` 开服。
 3. **从源码运行**。安装 Node.js 22 或更高版本和 Git，再执行下面的命令。启动脚本会检查依赖和素材，缺失时会准备所需文件。下载中断后可再次运行以续传。
 
    ```powershell
    git clone https://github.com/zhewang448/Stronghold-Protocol.git C:\Stronghold-Protocol
    cd C:\Stronghold-Protocol
+   npm ci
    .\scripts\start-windows.bat
    ```
 
@@ -139,7 +140,7 @@ nssm start StrongholdProtocol
 
 从 1.3.0 起，Windows 启动器新建实例时会比较完整包和 Lite 加素材分包的下载量，核验发布签名和各文件。现有实例通过游戏控制台升级。启动器与游戏分别编号，游戏更新不一定附带新启动器。
 
-升级到 `v0.4.2-extended.7` 前请结束对局，备份现有安装和存档。本次增量包仅直接支持 `v0.4.2-extended.6`，包含三条头像原音和素材清单。控制台只提供已公开的正式版本。直接升级范围以签名增量索引中的 `fromTags` 为准。更新后重启服务并请所有玩家刷新页面。旧版休整期快照可能因战斗规则变化而失效。
+`v0.4.2-extended.8` 的增量包仅支持从 `v0.4.2-extended.7` 直接升级。更早的安装按控制台提示选择升级路径，直接升级范围以签名索引的 `fromTags` 为准。升级前请结束对局并备份安装目录和存档。塔露拉三技能的伤害修正可能影响旧版回放，休整期快照也可能无法跨版本恢复。更新后重启服务并请所有玩家刷新页面。
 
 从源码启动时，第三期下半的莫菲丝中日语音及战斗音效可用同版素材分包补齐，或用官方 Windows 客户端按[提取记录](history/0.4.0.md)准备。
 
@@ -161,15 +162,17 @@ node tools/release-sign.mjs verify <Release标签> <附件目录>
 
 #### 从源码安装的实例
 
-确认没有需要保留的本地更改后再更新。下面的示例会还原 setup 生成的素材清单。
+在源码目录运行 `git status --short --branch`，核对当前分支和本地改动。扩展版的素材清单也可能包含本机安装的皮肤和可选素材。更新前先保留需要的改动并结束对局。未配置开机自启的实例请手动停服，跳过示例中两条 `powershell` 命令。
 
 ```powershell
 cd C:\Stronghold-Protocol
 powershell -ExecutionPolicy Bypass -File scripts\install-service-windows.ps1 -Stop   # 装了开机自启时
-git checkout -- data/assets.json    # 素材清单由 setup 重新生成，先还原以免 git pull 冲突
-git pull
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw '请先处理分支或工作区差异' }
 npm ci
+if ($LASTEXITCODE -ne 0) { throw '依赖安装失败' }
 node tools/setup.mjs                # 补下载新增的素材（已有文件会跳过）
+if ($LASTEXITCODE -ne 0) { throw '请先检查安装日志' }
 powershell -ExecutionPolicy Bypass -File scripts\install-service-windows.ps1 -Restart
 ```
 
@@ -324,6 +327,8 @@ docker run -d --name stronghold -p 3000:3000 --restart unless-stopped \
 
 镜像从源码（`git clone`）构建，Releases 的整合包不含 `Dockerfile`。镜像基于 `node:22-alpine`，多阶段构建，只含生产依赖（包括 `ses@2.3.0` 和 `acorn@8.18.0`）；`public/vendor`（含 `ses.umd.js` / `acorn.mjs`）在构建时生成。构建阶段会删掉外部 AI / 语言模型集成的文件并写入 `server/release-without-llm`，与发布包同一道门（§35.66）：镜像里的服务器忽略 `SP_BOT_STRATEGY=external` 及相关变量，用内置 AI。`node_modules` 是镜像安装目录里的实际文件，不是指向镜像外的符号链接，脚本沙箱子进程可以在 `--allow-fs-read` 范围内读取。`.dockerignore` 排除了 `public/assets`（不会把宿主机素材打进构建上下文）；`public/fonts`、`data/assets.json` 和 `data/local-assets.json` 若存在会被复制进去。环境变量同 README（`-e SP_VERIFY=sample` 等）。健康检查：`GET /healthz`。
 
+要在容器内显示本库更新记录，在 `docker run` 的镜像名前加 `-v "$PWD/docs/LOCAL-CHANGELOG.md:/app/docs/LOCAL-CHANGELOG.md:ro"`。使用与镜像版本对应的源码目录。未挂载时，扩展记录只显示版本号。
+
 **持久化插件**：把命名卷或宿主机目录挂到 `/app/plugins`，例如加 `-v stronghold-plugins:/app/plugins`。
 镜像在 `/app/plugin-resources` 保留只读的 `_template/`、`README.md` 和 `AGENTS.md`，用
 `SP_PLUGIN_RESOURCES=/app/plugin-resources` 让工作台读取模板；不要把卷挂到这个资源目录。
@@ -427,9 +432,11 @@ volumes:
 
 在源码仓库中用 `tools/package.mjs` 构建。先核对 `package.json` 中的基础游戏版本和 `server/release-version.js` 中的扩展标签。源码目录与输出目录必须互不包含。工具用 Git 索引选择玩家文件，`--allow-dirty` 只放宽已跟踪文件的检查，无法自动纳入新增的未跟踪模块。
 
+完整包和 Lite 构建后会解压到临时目录并启动本地服务，检查健康页、首页、Pixi 和扩展版本号。增量包会对每个 `--from` 基线单独验证。日志在压缩包旁，后缀为 `.smoke.log` 或 `.base-1.smoke.log` 等。可用 `node tools/package-smoke.mjs <发行包.zip> [旧包.zip或旧版目录]` 复查。`--dry-run` 和 `--no-install` 不启动服务。
+
 完整包用于生成独立素材分包和比对更新。扩展版完整包、Lite、增量包与更新索引均直接按完整发行标签命名，无需手动改名。将要发布的附件集中到独立目录，按[分包流程](#本库控制台的增量链与素材分包)生成素材分包，签名后在同一目录复核。检查会拒绝空清单、重复名称、缺件、未签名的目标附件和内容不符的文件。标题页导入示例单独存放。
 
-制作 `v0.4.2-extended.7` 时，核对 `data/assets.json` 的 `audio.sfx.ui`。确认 `teamUpgrade`、`teamPerfect`、`teamOut` 对应的三条 MP3 同时出现在 common-art、素材索引和增量包中。用上版安装验证升级后能播放原音。
+从 `v0.4.2-extended.7` 起，common-art 和素材索引需包含 `data/assets.json` 的 `audio.sfx.ui` 中 `teamUpgrade`、`teamPerfect`、`teamOut` 对应的三条头像原音。制作增量包时按基线核对新增和变更的文件。
 
 发布完整包和增量包时加上 `--require-local-art`，核对 `data/assets.json` 声明的召唤物模型能否从 `data/local-assets.json` 解析。旧版 `v0.4.2-extended.1` 至 `.5` 的本地素材分包缺少卡尔顿（#32）。制作修复包时需重新生成 `local` 分包和素材索引，并确认增量包也包含更新后的清单和 `spine/token/token_10073_morphs_ghost/` 下的三个文件。
 
@@ -598,6 +605,10 @@ node scripts/host-launcher.mjs --port 3001 --host 127.0.0.1 --versions act2autoc
 
 显式命令行版本参数覆盖当前进程继承的对应环境变量；不写参数则沿用环境变量或服务器默认。配置仅在新进程启动时生效，已有服务不会因再次打开启动器而切版。
 
+### 固定同盟密钥
+
+私服或局域网可用 `node scripts/launch.mjs --room-code ARK1`。密钥由四位英文字母或数字组成，同一实例一次只能使用这个密钥开一个房间。已有服务须先停止再用新参数启动。下次启动不带 `--room-code` 就恢复随机分配。固定密钥更容易被猜到，公开服务器建议沿用随机分配。
+
 ## 12. 容量与调优（服务端配额）
 
 以下配额默认写死在代码里，都能用环境变量覆盖；显式传给 `startServer()` 的选项仍然优先，所以测试完全可控。
@@ -660,7 +671,7 @@ EXE 占用或暂不可写时保留已验签载荷和受保护备份，控制台�
 
 浏览器 `settings.preloadDynamic` 默认 false，独立控制动态预载及兼容下载，沿用客户端偏好与备份策略；播放开关独立。发布分包新增 dynamic，仅容纳 `public/assets/dynamic/` 下的动画与依赖；同目录 avatar、portrait、illust/illust-client 静态图片仍必需。素材索引/分包保留签名校验，显式可选清单只豁免动画引用，不豁免静态或其他素材。
 
-控制台持久化 `logs/release-download-options.json` 的 `includeDynamic`；新装默认关闭，旧实例检测到已装动画首次默认开启。关掉时只走 lite＋缺失基础分包，保留已有动态文件；开关变化使已准备的不同范围暂存失效。之后勾选并修复当前版补装。原 v9/v10 更新器经全素材增量首次升级，之后才获得下载选择；旧版无独立分包时需完整素材。启动器 1.4.0 新装同样默认不下动画，已有实例用控制台补装。未安装动画的服务端清单视图省略不完整动态记录，静态皮肤图保留，生成源数据不变。
+控制台持久化 `logs/release-download-options.json` 的 `includeDynamic`；新装默认关闭，旧实例检测到已装动画首次默认开启。关掉时只走 lite＋缺失基础分包，保留已有动态文件；开关变化使已准备的不同范围暂存失效。之后勾选并修复当前版补装。原 v9/v10 更新器经全素材增量首次升级，之后才获得下载选择；旧版无独立分包时需完整素材。启动器新建实例时默认不选动画包，已有实例可用控制台补装。开服检查和补装沿用同一选择。关闭时跳过动画，静态头像、半身像和立绘仍会检查。未安装动画的服务端清单视图省略不完整动态记录，静态皮肤图保留，生成源数据不变。
 
 详细步骤与图示见 [特色图鉴](FORK-FEATURES.md)。
 

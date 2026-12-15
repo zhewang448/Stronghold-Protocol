@@ -49,7 +49,7 @@ server/sim/
 
 ## 1. Driving a battle (match owner)
 
-本分支的主机回放复用 `BattleSpec`、浏览器 runner 和 `resultDigest`，播放普通战斗 / 联防并核对已采纳结果；实时共享血池的领袖战仅查看结果，不作确定性重放承诺。存储、版本差异与暂停 / 倍速接口见 [LOCAL-DEV.md](LOCAL-DEV.md) §5「整局回放与数据清理」。录制不改模拟规则或随机流。
+本分支的主机回放复用 `BattleSpec`、浏览器 runner 和 `resultDigest`，播放普通战斗 / 联防并核对已采纳结果；领袖战只重播当前战场，缺少实时共享血池和全队生命同步，结果可能与原局不同。存储、版本差异与暂停 / 倍速接口见[整局回放与数据清理](LOCAL-DEV.md#整局回放与数据清理)。录制不改模拟规则或随机流。
 
 ```js
 import { Battle } from './sim/Battle.js';
@@ -2017,6 +2017,8 @@ No damage/heal settlement or other guardian trigger changes.
 ## 塔露拉、国度与冻河
 
 三位新自选 kit 在当前结算 API 上实现三技能、双天赋与必要职业/模组；实际成功伤害用 damageApplied，防护在 injury 阶段。支持边界与 ASSUMED 决策见 [实施说明](DYNAMIC-ILLUSTRATIONS-IMPLEMENTATION.md)。
+
+塔露拉的每波炽焰共用施放时的攻击力和这一波的命中集合。火线飞行期间保留该集合，显示用的火线编号独立递增。见[炽焰规则](design/match.md#三位自选干员扩展)和 `test/content/op_oxi.test.js`。
 
 ## 可选过载显示行
 

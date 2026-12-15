@@ -1,26 +1,10 @@
 # 动态立绘与新干员实施计划书
 
-日期：2026-11-04（Asia/Shanghai）。状态：**功能已在独立工作树实施并验证，交付记录见 [验收报告](DYNAMIC-ILLUSTRATIONS-ACCEPTANCE.md)**。下文保留实施前的任务定义与原始证据边界。
+2026-11-04 的实施方案。功能已合入主线，结果见[实现说明](DYNAMIC-ILLUSTRATIONS-IMPLEMENTATION.md)、[验收报告](DYNAMIC-ILLUSTRATIONS-ACCEPTANCE.md)和[交接索引](DYNAMIC-ILLUSTRATIONS-NEW-OPERATORS-HANDOFF.md)。
 
-本文件供另一个对话直接接手实现。需求来自本轮用户确认：采用 **Stardust 的共享渲染结构，结合 Misyra 的性能控制**；动态立绘的呈现位置与交互尽量跟进参考分支；新增塔露拉等新干员；实现放到独立工作树。本轮只准备工作树与文档，不修改业务代码。
+## 1. 版本与范围
 
-## 1. 项目、工作树与起点
-
-| 项目 | 当前已确认值 |
-| --- | --- |
-| 项目主目录 | `E:\Stronghold-Protocol` |
-| 已准备的独立工作树 | `C:\Users\34948\.codex\worktrees\dynamic-illustrations-new-operators\Stronghold-Protocol` |
-| 实现分支 | `codex/dynamic-illustrations-new-operators` |
-| 已提交基线 | `cbeb8d2a8d34ba7f39a31b746b34d8398b2d8a0e` |
-| 基础游戏 / 扩展版本 | 0.3.3 / `v0.3.3-extended.10`，以接手时文件为准 |
-| 组件 / 绘制技术 | Preact + htm，原生 ESM，Pixi 7 / pixi-spine 4，已有 three.js 棋盘 |
-| 首个待执行动作 | 在该工作树复核状态、阅读本计划与仓库规则，继续 M0 的独立数据/素材准备与行为基线记录 |
-
-工作树已由 Codex 的工作树工具创建，随后建立上述分支，**不要重复新建同名工作树或重置已有工作**。本计划和交接提示位于该工作树的 `docs/`；主目录的 `.cache/ux-review-20261104/implementation-plan/` 保留同名副本，方便新对话定位。新对话明确以工作树路径作为工作目录。
-
-主目录原有13个未提交文件，涉及 `room.js`、`cardArt.js`、`illustPicker.js`、立绘CSS、翻译、测试及说明文档；未复制这些业务修改进新工作树，也没有移动或清理它们。它们包含正在进行的立绘交互工作，实现前后均应按当时状态保留。整合阶段逐块比较，不能用新工作树的旧版本覆盖主目录的新取景行为。
-
-现有调查文件在 `E:\Stronghold-Protocol\.cache\ux-review-20261104\`。它们是机器本地证据，新工作树没有自动继承 `.cache`。本计划同时提供固定提交与公开来源，不能把本地缓存当成唯一输入。
+以 `v0.3.3-extended.10`（`cbeb8d2a`）为基线，保留原有上传立绘和取景交互，接入动态渲染与三名新干员。以下内容记录当时的参考来源、预期行为和测试安排。[原始计划](https://github.com/zhewang448/Stronghold-Protocol/blob/f2582f02b1fb0ec57957e58227e9464ed0db67be/docs/DYNAMIC-ILLUSTRATIONS-NEW-OPERATORS-PLAN.md)包含当时的工作树和操作步骤。
 
 ## 2. 本次交付范围
 
@@ -231,21 +215,3 @@ npm run ci
 ```
 
 浏览器按现有 `SP_E2E=1`、`SP_REAL_E2E=1`、`RENDER_E2E=1`、`SIM_E2E=1` 选择相关套件，并配置实际可运行的 `CHROME_PATH`。来源的 `SP_E2E_GPU` 不视为本库现成能力。玩法变动需要更新golden时，先保存和解释差异，再按仓库要求运行 `npm run golden:update`，随后重新比较。
-
-## 10. 证据、回退与完成标准
-
-开始编辑前，记录目标文件哈希和代表性基线：当前静态页面、调配/席位取景、现有自选干员对局和golden。每个阶段产出可审阅diff及实际执行日志，列清命令、输入、stdout/stderr、退出码和截图。
-
-遵循当前会话的验证事务约定时，四个角色应覆盖本阶段真实变更：`MODIFIED_FILE`（多文件阶段可用变更树/打包清单）、`DIFF_FILE`、`VERIFICATION.txt`、自包含的 `ROLLBACK.sh`。回退脚本只作用于明确的独立目标副本，并带pristine来源与哈希；Windows使用已验证存在的POSIX shell执行。多文件应逐文件还原和校验，不用空脚本或只检查文件存在代替行为回退。
-
-在隔离副本上对同输入执行BASELINE、MODIFIED、ROLLBACK三次观察；回退副本哈希回到基线，再保留工作树的修改结果。未运行的场景写待验证，不能用本轮调查的解析结果代替实现后的对局验收。
-
-工作树中的功能完成后再形成提交或PR；动态展示和新干员分成可独立审阅的提交。保持一题一个PR，按维护者现有规则决定拆分，不把安全强化或其他平台功能混入本轮。当前用户没有要求发布、合并或重启服务，完成实现验收后交付可审阅结果。
-
-最终交接应包含：全部修改路径及来源、三个干员的支持矩阵、动态界面交付表、真实素材与缺口、性能实测、完整检查摘要、golden变化原因、回退入口和未完成项。所有核心项达到验收后才能标记完成。
-
-## 11. 下一对话接手方式
-
-打开该工作树的 [交接提示](DYNAMIC-ILLUSTRATIONS-NEW-OPERATORS-HANDOFF.md)，将正文交给新对话。机器可读进度位于工作树 `.cache/dynamic-illustrations-new-operators/checkpoint.json`；接手时复核而不是信任过期状态。该checkpoint当前标记为 `PLANNED_NOT_IMPLEMENTED`。
-
-本轮已运行 `npm ci` 准备工作树依赖，并生成忽略的vendor文件；工作树的32项现有文档检查通过，计划内相对链接已逐一检查。首次检查因尚缺依赖失败，安装后同命令重跑通过。生产代码和生成游戏数据未修改，M0的行为/性能基线与独立数据/素材准备仍待下一对话执行；新功能、新干员的实现测试尚未开始。

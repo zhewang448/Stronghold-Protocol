@@ -1,8 +1,8 @@
 # External AI API (`sp-ai/1`)
 
-**Development only for now (maintainer 2026-10-23, §35.66).** This API is not in a release package, an update
-package or the Docker image. A packaged server ignores `SP_BOT_STRATEGY=external` and the `SP_EXTERNAL_AI_*` /
-`SP_LLM_*` settings, logs one line, and uses the built-in bot. The pages below describe a development checkout.
+**Historical reference (§35.66).** This fork tracks `server/release-without-llm`. In both source checkouts
+and packages, `SP_BOT_STRATEGY=external` selects `legacy`. See [local strategies](BOT_STRATEGIES.md).
+The protocol and examples below describe the earlier development integration.
 
 This implements the maintainer's **2026-10-17 decision**, requested on 2026-10-19: “observation → intents,
 validated like a human, timeout → built-in bot, runs on the host or a third-party service”, as a strategy of
@@ -15,7 +15,7 @@ No economy, pool, placement, timer, draft-order or battle rule changes. All wire
 transport lifecycle and example-policy choices below are **[ASSUMED] engineering policy**. The observation /
 human-validation / fallback requirements themselves are the maintainer's decision.
 
-## Enable it
+## Historical configuration
 
 Environment configuration follows [the bot strategy selector](BOT_STRATEGIES.md). An explicit
 `new Match({ botStrategy: 'external', externalAI: { transport, url, command, seats, timeoutMs, maxIntents,

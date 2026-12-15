@@ -8,9 +8,7 @@ Versions: the first public release was **0.1.0** (2026-10-02, the state of §0�
 
 ---
 
-独立卡池试验（#13）的可选规则和迁移来源见 [0.3.3 扩展记录](history/0.3.3.md#独立卡池试验13v033-extended7)；当前约定见 [对局规则](design/match.md)。
-
-AI 策略预选、持有预设、扩展观战及队友救援的来源见 [扩展记录](history/0.3.3.md#stardust-同源功能适配v033-extended7)，当前约定见 [对局规则](design/match.md) 和 [网络规则](design/network.md)。
+扩展版按[对局](design/match.md)、[网络](design/network.md)和[界面](design/client.md)查询当前规则。上游迁移与扩展的依据见 [§37](history/0.4.0.md)，玩家更新见[扩展记录](LOCAL-CHANGELOG.md)。
 
 The 0.3.1 Forge integration/browser polish is [§34.27](history/0.3.1.md#3427-plugin-polish-after-the-end-to-end-checks):
 companion cosmetic hints, accurate import reports, record DSL permission checks and usable result panels (§32.8/§32.12).
@@ -150,25 +148,14 @@ Offline checks and game runtime never fetch them; derived records and the plugin
 | §34 | [history/0.3.1.md](history/0.3.1.md) | 0.3.1 — released 2026-10-18, after the 0.3.0 release (2026-10-16): the effects audit's R18–R21, Forge import U1–U6, settings, Spine skill loops, lingering areas and standing effects under the official effects, 阻隔工事's client model (#663), the test console, 高台 placement in every language (#676), skill attack sounds by mode (#679), local-extract checks (#665), lossless scene maps and emission (#658), theme variables and announcements (§34.14), four plugin rule switches (§34.15), new gameplay records and official operators outside the roster (§34.16), a Forge panel compatibility layer (§34.17), plugin operator effects (§34.18), the 联防 billing of the escaped wave only (§34.19, #675), plugin interaction windows (§34.20, #682), the boss centre-column check warning (§34.21, #659), 凯瑟琳's 突变细胞 once per player per match (§34.22, #677), operator skins (§34.23, #685 / #686), exactly duplicated scene renderers dropped (§34.24, #684), attack / hit sounds by the official audio pools (§34.25, #680), custom operator traits (§34.26, #671), plugin polish after the end-to-end checks (§34.27), official art for plugin operators outside the roster (§34.28), studio templates for the gameplay features (§34.29), studio templates for the presentation features (§34.30), reported effects and 瑕光's skill clip (§34.31), 瑕光's sleepers and 琳琅诗怀雅's coins (§34.32), official tables when needed (§34.33), the split of the old UI PR #643 (§34.34) |
 | §35 | [history/0.3.2.md](history/0.3.2.md) | 0.3.2 — released 2026-10-24, fixes after 0.3.1; AI strategy framework (§35.7), external AI (§35.8; [API](EXTERNAL_AI.md), development-only and omitted from release packages, §35.66); opt-in advisor plans, knowledge and benchmarks (§35.9); committed example LLM plans and private diagnostics (§35.11); regenerable [strategy playbook](AI-STRATEGY.md) and staged candidates (§35.12); advisor level floors, reasoned holds and expiring-fund spending (§35.13); advisor execution fidelity, exact IDs and hand-room protection (§35.14); advisor input for skilled play (§35.15); the event UI splits of #643 by @isomerpoi — loadout card view, lobby hub, seat cards with synced outfits, own lobby backdrop and music, match top bar, pre-game flow (§35.18); the official versions groundwork M0 (§35.22); the version switch M1 (§35.23); strategy grants at the prep start (§35.24); 终极 bot cycles and the Final Assault rehearsal (§35.62–§35.64); one 鸭爵 draw per round (§35.26); the Hidden Core's pairs drawn anew (§35.27); 火力电台 by the PRTS notes (§35.28); the other leaders' attack-class skills in the attack's turn (§35.29); enemy skill clips by the official ability (§35.48); the §35.18 UI leftovers (§35.51); the bounty leaders' and normal enemies' attack-class skills in the attack's turn (§35.52); the operators' 「进入休整期时」 traits at the prep start (§35.53); long skill clips and 自在's attack target (§35.54); 昆图斯's remaining skill turns (§35.55); pre-game text fit (§35.56); attack-turn cast clips (§35.57); the PR batch — settlement (§35.30–§35.35), open rosters (§35.36), the art-index lock (§35.37), skill-mode sounds (§35.38), 蕾缪安's crosshair (§35.39), zip errors (§35.40), 重刷本局 (§35.41), literal msgids in PR #850 (§35.42), 界面大小 (§35.43) and the batch reviews (§35.44–§35.47) |
 | §36 | [history/0.3.3.md](history/0.3.3.md) | 0.3.3 — released 2026-10-25，0.3.2 的热修复；第一期商店装备核查与空栏显示（§36.1）、满休整区互换（§36.2）、跨版本装备图标缓存（§36.3） |
-
-| §37 | [history/0.4.0.md](history/0.4.0.md) | 上游开发线历史；本库本轮适配 §37.100–§37.104 规程内容，范围与验证见迁移记录 |
+| §37 | [history/0.4.0.md](history/0.4.0.md) | 0.4.0 起的上游开发记录、本库适配与扩展依据 |
 
 Default-off spectator AI handover (maintainer decision 2026-10-24, §35.100): [AI handover rules](history/0.3.2/ai-handover.md).
 
-指定 Stardust UI 迁移的当前范围、默认开关、预计叠层和四候选可选上场扩展见 [实施说明](STARDUST-UI-MIGRATION.md)，来源与五批计划见 [计划](STARDUST-UI-PLAN.md)。当前规则同步到 design/client、match、network。
+## 扩展版规则索引
 
-
-## 2026-11-09 — 规程开发线迁移（未发布）
-
-新增第五个官方版本「规程·序列Ⅰ」，大厅默认选中；无版本的数据、回放和旧对局仍表示第二期下半。单人可选极速模拟及规程等级 1–20，同盟沿用四档难度。接入本赛季干员、盟约、指令、装备、驻守和敌人；核心盟约选组与五格装备区仅对规程生效。
-
-保留本库 4–20 席分组、独立卡池、批量自选、动态外观、取景同步、主机配置、恢复和启动器。规程房间支持观战接替 AI；玩法插件须显式声明支持的版本。新增队友速查，并修复魔王 S3 背景遮挡。来源、推定边界和实际验证见 [迁移记录](UPSTREAM-REGULATION-20261109.md)。
-
-上游开发线编号 §37 见 [history/0.4.0.md](history/0.4.0.md)，本库适配范围见迁移记录。
-
-
-## 2026-11-15 — 房间可选独立装备区
-
-房间设置新增默认关闭的「独立装备区」（`convenience.equipHand`）。房主在开局前开启后，四个盟约版本同样采用 10 格干员／召唤物手牌与 5 格永久装备区；装备不占干员手牌，保留装备可准备就绪且不会在休整期结束时销毁。强制溢出继续进入暂存，阻止准备并按既有期限处理。规程版本原生装备区始终有效。
-
-来源为本轮用户明确要求的房间扩展；复用规程装备区实现，不修改官方版本数据。房间同步、主机默认与权限、历史版本宿主、恢复、记录及客户端拖放／商店／准备提示均沿用现有通路；玩法插件声明优先。规则见 [match](design/match.md) 与 [META](META.md)。
+| 主题 | 当前规则 | 来源 |
+| --- | --- | --- |
+| 玩法版本 | [版本协商](design/network.md#85-official-version-messages-m1-3523)。默认开放六个版本，大厅预选第三期下半，旧记录省略版本时仍指第二期下半。 | [规程迁移](UPSTREAM-REGULATION-20261109.md)、[第三期下半](history/0.4.0.md#本库跟进上游第-9596-轮) |
+| 独立卡池、独立装备区、AI 策略预选、救援与观战 | [对局规则](design/match.md)、[房间消息](design/network.md)、[对局接口](META.md) | [独立卡池](history/0.3.3.md#独立卡池试验13v033-extended7)、[社区功能适配](history/0.3.3.md#stardust-同源功能适配v033-extended7) |
+| 预设、预计叠层、自选编队和战场显示 | [客户端规则](design/client.md)、[多人分组](EXPANDED-COOP.md) | [Stardust 界面适配](STARDUST-UI-MIGRATION.md) |

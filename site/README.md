@@ -16,13 +16,15 @@ python -m http.server 8080 --directory .cache/site-dist
 ## 更新内容
 
 - `catalogue.json`：七章和每项的标题、收益、上游流程、入口、默认值、限制、来源与图片标注；条目 ID 同时是稳定深链接。
-- `content-audit.json`：第 112 轮上游源码对照、工作区文件摘要与图片来源。`localBaseCommit` 是图文整理时的本地基线，文本摘要统一按 LF 计算。两库功能对照以锁定版本为准，不能把上游后续进展视为缺失。
+- `content-audit.json` 记录上游源码对照、工作区文件摘要与图片来源。`localBaseCommit` 是图文整理时的本地基线，文本摘要统一按 LF 计算。两库功能对照以锁定版本为准，不能把上游后续进展视为缺失。
 - `assets/sources.json`：真实截图来源、原图与发布图 SHA-256；配对截图的种子、地图与视口见 `comparison-capture.json`。
-- `DESIGN.md`：已确认的 A 构图和项目视觉；首屏直接复用图鉴实拍，社交分享另附 PNG。
+- [视觉约定](DESIGN.md)说明首屏构图、配色、实拍对照和窄屏交互。
 
-本地预览的源码链接指向 `main`，Actions 部署时使用构建提交。更新说明直接链接到随源码维护的文档，游戏下载使用最新正式版，启动器下载地址由扩展版本和启动器项目版本生成。发版时需确认该版本附带对应的 Windows ZIP。
+本地预览的源码链接指向 `main`，Actions 部署时使用构建提交。更新说明链接到随源码维护的文档，游戏下载指向最新正式版。
 
-扩展源码版本读取 `server/release-version.js`，基础版本读取根 `package.json`，启动器读取项目 `.csproj`。扩展版本变化时构建会要求先重新核对图鉴，避免发布旧对照。没有通过浏览器验收或不存在的图像不能作为新版本实拍。
+扩展版本变化时，重新核对图鉴并将 `forkRelease` 更新为 `server/release-version.js` 中的标签。基础版本读取根 `package.json`。实拍图片须经浏览器验收。
+
+启动器下载单独读取 `catalogue.json` 中的 `launcherRelease`。发布新的 Windows ZIP 后，将 `tag` 设为实际包含该文件的游戏标签或独立标签 `launcher-vX.Y.Z`，将 `version` 设为启动器项目 `.csproj` 中的 `X.Y.Z`。仅更新游戏时可保留原来的启动器链接。构建会核对标签格式和项目版本，发布前还需确认对应 Release 中有 `StrongholdProtocolLauncher-vX.Y.Z-win-x64.zip`。
 
 ## GitHub Pages
 

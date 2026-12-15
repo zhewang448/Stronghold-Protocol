@@ -2,11 +2,11 @@
 
 带 ★ 的是本地新增的脚本（不属于上游仓库），其余来自原项目，详见 [docs/DEPLOY.md](../docs/DEPLOY.md)。
 
-当前版本为 `v0.4.2-extended.7`，基础游戏 0.4.2，配套启动器 1.4.3。程序包包含运行依赖，源码运行请按根目录 README 准备环境。默认开放六个玩法版本，新玩家大厅预选「第三期下半」，已保存的选择优先。多人扩容使用普通启动入口。[本版说明](../docs/RELEASE-V0.4.2-EXTENDED.7.md)
+当前版本为 `v0.4.2-extended.8`，基础游戏 0.4.2，配套启动器 1.4.3。程序包包含运行依赖，源码运行请按根目录 README 准备环境。默认开放六个玩法版本，新玩家大厅预选「第三期下半」，已保存的选择优先。多人扩容使用普通启动入口。[本版说明](../docs/RELEASE-V0.4.2-EXTENDED.8.md)
 
 ## 日常使用（双击即可）
 
-Windows 服主可下载[启动器 1.4.3](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.7/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，解压后按[启动器说明](../launcher/README.md)新建或导入实例。游戏分包和更新文件见[正式发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)。
+Windows 服主可下载[启动器 1.4.3](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.8/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，解压后按[启动器说明](../launcher/README.md)新建或导入实例。游戏分包和更新文件见[正式发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)。
 启动器配合同版目录使用，提供环境检查、本机 / 局域网 / 公网隧道、地址复制、日志和安全服务控制；
 关闭窗口保留后台服务，停止服务请点击「停止服务器」。
 
@@ -18,18 +18,17 @@ Windows 服主可下载[启动器 1.4.3](https://github.com/zhewang448/Stronghol
 | `start-windows.ps1` | 同上的 PowerShell 版，找不到 Node.js 时可以用 winget 帮你装。右键「使用 PowerShell 运行」 |
 | `start.sh` | 同上的 macOS / Linux 版 |
 
-EXE 使用方式与原脚本不同：关闭 EXE 窗口保留后台服务；脚本窗口则按各入口说明退出。
-游戏端口默认 3000，桌面入口的管理端口为游戏端口加 100，两个端口都会检查占用。
+游戏端口默认 3000，桌面入口的管理端口为游戏端口加 100，两个端口都会检查占用。私服或局域网可用 `node scripts/launch.mjs --room-code ARK1` 指定四位[同盟密钥](../docs/DEPLOY.md#固定同盟密钥)。
 
 ## ★ 主机控制台
 
-服务器启动时会同时开一个本机控制台，地址在启动日志的 `Console:` 那一行（默认 `http://127.0.0.1:3100`，即游戏端口 + 100）。只监听 127.0.0.1，局域网和公网隧道都访问不到。
+启动日志的 `Console:` 行给出管理地址，默认是 `http://127.0.0.1:3100`。控制台默认只监听本机。如需从其他设备管理，请按[部署说明](../docs/DEPLOY.md#主机控制台登录与非本机访问)配置登录和访问权限。
 
-可以做的事：回到任一回合的休整期开始、改 LP / 金币 / 商店等级、加免费刷新、发放干员（含自选干员，可选技能 / 模组）和道具、改盟约层数和人数加成、托管、管理效果和机变卡、编辑棋盘、查看敌人日程并指定敌人组合、判定战斗胜负（客户端战斗模式）、结束休整期、暂停（独立模拟）、结束对局、关闭房间；查看本局统计和历史对局记录；在「设置」里改休整期时长、开关联防叠层。修改直接生效、不扣金币；完整列表见 [docs/LOCAL-CHANGELOG.md](../docs/LOCAL-CHANGELOG.md)。
+- 「房间」提供回档、玩家调整、实时查看、代操作和敌人日程。
+- 「对局记录」可查统计、回放和跨局汇总。
+- 「设置」管理房间规则、权限、恢复与更新。详见[控制台说明](../README.md#主机控制台)。
 
-环境变量：`SP_ADMIN_PORT` 改端口，`SP_ADMIN=0` 关闭控制台。代码在 `server/admin.js`、`server/admin.html`、`server/match/rewind.js`。
-上述变量用于原服务 / 脚本入口；EXE 新建服务会启用本机控制台，并采用游戏端口加 100，
-不继承 `SP_ADMIN=0` 或自定义 `SP_ADMIN_PORT`。管理已有服务时则读取其实际控制台端口。
+普通脚本启动可用 `SP_ADMIN_PORT` 改端口，`SP_ADMIN=0` 关闭控制台。EXE 新建服务时启用控制台，端口为游戏端口加 100。管理已有服务时读取实例的实际端口。
 
 ## 后台常驻（开机自启）
 

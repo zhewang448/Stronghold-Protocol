@@ -557,7 +557,7 @@ The WebSocket handshake records only a bounded, valid HTTP(S) Origin host (inclu
 `room.create` 可选布尔 `private`，缺省 false；`room.setPrivate { private }` 仅合作房房主开局前可用。
 私密房仍可凭密钥及邀请进入，`room.state.private` 仅 true 时出现并随既有重启恢复保存。
 列表排除 solo、测试、私密、已销毁及无人房间；实际空位含 AI 和掉线保留席，开始后禁止新玩家加入但允许观战。
-四版本、4–20 席及玩法插件沿用现有加入和内容就绪流程。在线计数与隐身房主名遵循社交策略。
+各玩法版本、4–20 席及玩法插件沿用现有加入和内容就绪流程。在线计数与隐身房主名遵循社交策略。
 摘要字段、排序、限流和验证见 [公开房间大厅](../PUBLIC-ROOM-LOBBY.md)。本功能为 `[ASSUMED]` 复刻便利。
 
 ### 本服真人匹配（扩展，2026-10-26）
@@ -598,8 +598,8 @@ The WebSocket handshake records only a bounded, valid HTTP(S) Origin host (inclu
 
 ### 主机房间默认值与逐项权限（2026-11-03）
 
-`roomCreation { defaults, hostControls }` 统一配置 18 项房间选项：难度、版本、私密、人数、观战席、AI 后选、
-真人头像优先、观战接替 AI、联防叠层、敌人血量、独立卡池、队友救援、六项便利规则和插件。
+`roomCreation { defaults, hostControls }` 分别提供新房默认值和房主修改权限。
+字段以 `server/match/hostSettings.js` 的 `ROOM_CONFIG_FIELDS` 为准，便利规则见 `shared/roomConvenience.js`。
 默认值只在创建时捕获；保存权限立即广播，但不改写已有房间的值。`welcome` 按需携带配置，
 `site.settings.roomCreation` 推送更新；`room.state.hostControls` 携带禁止修改的字段。
 所有 setter 和别名在服务端检查权限，包括 `room.setMode`、`room.setMaxSeats`、`room.setSoloUnlimited`。
@@ -638,7 +638,7 @@ The WebSocket handshake records only a bounded, valid HTTP(S) Origin host (inclu
 `GET/HEAD /illust/<playerId>` 只向本人或同房间成员提供图片，支持 ETag/304；不把 token 放入 URL。
 服务端校验 PNG/WebP/JPEG 魔数、64–2048 px 尺寸、最大 3:1 比例与 2 MiB 上限，原子写入并限制频率和总内存。
 房间真人座位仅携带 `illust` ETag；上传/删除后广播原 `room.state` 元数据，图片独立读取，不进入对局公共帧或 battleSpec。
-`room.setCustomIllust { on }` 为第 19 项房间配置，沿用默认值、逐项权限、开局锁和恢复默认；不另建个性化配置文件。
+`room.setCustomIllust { on }` 控制房间内的自定义立绘显示，沿用新房默认值、房主权限、开局锁和恢复默认设置。
 
 ## 指定 UI 迁移可选协议
 
