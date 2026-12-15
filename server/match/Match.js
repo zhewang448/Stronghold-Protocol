@@ -236,7 +236,6 @@ import { DataSource } from '../sim/simdata.js';
 import { createRng, deriveSeed } from '../sim/rng.js';
 import { GameData } from './gamedata.js';
 import { RealScheduler } from './scheduler.js';
-import { FreezeScheduler } from './freezeScheduler.js';
 import { createMatchPools, drawDisabledBonds } from './pool.js';
 import { PlayerState } from './PlayerState.js';
 import { EffectDispatcher, getDefaultRegistry } from './effectsMeta.js';
@@ -364,7 +363,7 @@ export class Match {
     /** Room rule fixed for this match; direct callers without it retain the host-setting fallback. */
     this.uniteLayerGains = typeof opts.uniteLayerGains === 'boolean' ? opts.uniteLayerGains : null;
     this.ownsScheduler = !opts.scheduler;
-    this.sched = new FreezeScheduler(opts.scheduler || new RealScheduler({ now: opts.now || Date.now, onError: (e) => this.reportError('timer', e) }), { ownsSource: this.ownsScheduler });
+    this.sched = opts.scheduler || new RealScheduler({ now: opts.now || Date.now, onError: (e) => this.reportError('timer', e) });
     this.registry = opts.registry || getDefaultRegistry();
     this.dispatcher = new EffectDispatcher(this, this.registry);
     this.BattleClass = typeof opts.BattleClass === 'function' ? opts.BattleClass : Battle;
@@ -442,13 +441,6 @@ export class Match {
     this._pausedAt = 0;
     /** real ms spent paused this match (diagnostics) */
     this.pausedMs = 0;
-    /** Server-controlled emergency protection is separate from the user's solo combat pause. */
-    this.emergencyFrozen = false;
-    this.emergencyFrozenAt = 0;
-    this.emergencyReason = null;
-    this.emergencyFrozenMs = 0;
-    this._emergencyLeaves = new Set();
-    this._emergencyLostAuthorities = new Set();
     /** boss rounds (client-side combat): the throttled m.public refresh (_bossPublic) */
     this._bossPubTimer = null;
     this._bossPubAt = -Infinity;

@@ -95,10 +95,11 @@ export { LLM_RELEASE_EXCLUDE, LLM_RELEASE_MARKER, LLM_RELEASE_MARKER_TEXT, isLlm
 // plan. No npm ci, no MANIFEST.json. Not a release asset: the maintainer offers it for download elsewhere (DEPLOY §7).
 //
 // --out defaults to <tmp>/stronghold-protocol-release and must be outside the repository. --no-install skips npm ci
-// (no node_modules, no public/vendor: a test build). Zipping needs `zip` (or a bsdtar `tar`, e.g. Windows 10+).
+// and the archive boot check (no node_modules, no public/vendor: a test build). Zipping needs `zip` (or a bsdtar `tar`).
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { smokePackage } from './package-smoke.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -124,16 +125,15 @@ export const FOLDER = 'Stronghold-Protocol';
 /** Root files a player gets. */
 export const ROOT_FILES = ['package.json', 'package-lock.json', 'LICENSE', 'NOTICE.md', 'THIRD-PARTY-NOTICES.md', 'README.md', 'CHANGELOG.md'];
 /** The player docs. */
-export const PLAYER_DOCS = ['docs/PLAYING.md', 'docs/DEPLOY.md', 'docs/SKINS.md', 'docs/LOCAL-CHANGELOG.md', 'docs/DOMAIN-RECOVERY.md',
-  'docs/LOCAL-DEV.md', 'docs/PRIVACY.md', 'docs/COMMUNITY-PLUGINS.md', 'docs/EXPANDED-COOP.md', 'docs/RELEASE-CANDIDATE.md', 'docs/RELEASE-V0.4.2-EXTENDED.6.md', 'docs/RELEASE-V0.4.2-EXTENDED.7.md',
+export const PLAYER_DOCS = ['docs/PLAYING.md', 'docs/DEPLOY.md', 'docs/PLUGINS.md', 'docs/PLUGIN-GUIDE.md',
+  'docs/PLUGIN-DSL.md', 'docs/PLUGIN-API.md', 'docs/SKINS.md', 'docs/plugin-catalog.example.json',
+  'docs/LOCAL-CHANGELOG.md', 'docs/DOMAIN-RECOVERY.md',
+  'docs/LOCAL-DEV.md', 'docs/PRIVACY.md', 'docs/COMMUNITY-PLUGINS.md', 'docs/EXPANDED-COOP.md', 'docs/RELEASE-CANDIDATE.md', 'docs/RELEASE-V0.4.2-EXTENDED.7.md', 'docs/RELEASE-V0.4.2-EXTENDED.8.md',
   'docs/FORK-FEATURES.md', 'docs/CURSOR.md', 'docs/RELEASE-V0.3.3-EXTENDED.12.md',
   'docs/RELEASE-V0.3.3-EXTENDED.13.md', 'docs/RELEASE-V0.3.3-EXTENDED.14.md', 'docs/RELEASE-V0.3.3-EXTENDED.15.md',
   'docs/TERMINAL-THEMES.md', 'docs/THEMES.md', 'docs/THEME-GUIDE.md', 'docs/examples/ui-theme/theme.json', 'docs/TRAINING.md', 'scripts/README.md'];
 /** Real interface screenshots referenced by the extension README. */
 export const PLAYER_DOC_DIRS = ['docs/img/features/', 'docs/img/theme-guide/', 'docs/examples/ui-theme-demo/'];
-const PLUGIN_DOCS = ['docs/PLAYING.md', 'docs/DEPLOY.md', 'docs/PLUGINS.md', 'docs/PLUGIN-GUIDE.md',
-  'docs/PLUGIN-DSL.md', 'docs/PLUGIN-API.md', 'docs/plugin-catalog.example.json'];
-PLAYER_DOCS.push(...PLUGIN_DOCS);
 
 /** The author harness has no test-only dependencies; the rest of test/ stays out. */
 export const AUTHOR_TEST_FILES = ['test/helpers/battleHarness.js'];
@@ -1043,7 +1043,7 @@ function makeStage(root, p, stage, { install, env, log }) {
     const r = spawnSync(npm, ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: stage, stdio: 'inherit', shell: process.platform === 'win32', windowsHide: true });
     if (r.error || r.status !== 0) throw new Error('npm ci --omit=dev failed in the stage');
     fs.rmSync(path.join(stage, 'node_modules', '.cache'), { recursive: true, force: true });
-    for (const file of ['pixi.min.js', 'ses.umd.js', 'acorn.mjs']) {
+    for (const file of ['pixi.min.js', 'ses.umd.js', 'acorn.mjs', 'marked.module.js']) {
       if (!isFile(path.join(stage, 'public', 'vendor', file))) throw new Error(`public/vendor/${file} missing after npm ci (postinstall tools/vendor.mjs)`);
     }
   }
@@ -1621,7 +1621,7 @@ export function parseArgs(argv) {
   return o;
 }
 
-function main(argv) {
+async function main(argv) {
   let o;
   try { o = parseArgs(argv); } catch (e) { console.error(`package: ${e.message}`); return 2; }
   if (o.help) { console.log(USAGE); return 0; }
@@ -1651,11 +1651,16 @@ function main(argv) {
   try {
     if (o.update) {
       const r = buildUpdate(o.root, p, bases, opts);
+      if (o.install) for (let i = 0; i < bases.length; i++) {
+        await smokePackage(r.zipPath, { base: bases[i].source, version: p.version, tag: releaseTag(p.version),
+          logPath: `${r.zipPath}.base-${i + 1}.smoke.log` });
+      }
       process.stdout.write(formatUpdate(r, p.version));
       console.log(`zip: ${r.zipPath} (${MB(r.zipBytes)}, ${r.files} files)${r.stage ? ` · stages kept: ${r.stage}, ${r.full}` : ''}`);
       return 0;
     }
     const r = build(o.root, p, opts);
+    if (o.install) await smokePackage(r.zipPath, { version: p.version, tag: releaseTag(p.version) });
     console.log(`zip: ${r.zipPath} (${MB(r.zipBytes)}, ${r.files} files)${r.stage ? ` · stage kept: ${r.stage}` : ''}`);
     return 0;
   } catch (e) {
@@ -1719,4 +1724,6 @@ function mainThemePacks(o) {
 }
 
 const invoked = (() => { try { return pathToFileURL(fs.realpathSync(process.argv[1] || '')).href; } catch { return null; } })();
-if (invoked === import.meta.url) process.exitCode = main(process.argv.slice(2));
+if (invoked === import.meta.url) main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (error) => {
+  console.error(`package: ${error.message}`); process.exitCode = 1;
+});

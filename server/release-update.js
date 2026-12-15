@@ -16,6 +16,7 @@ import { compareReleaseTags, releaseArtifactNames, RELEASE_TAG_PATTERN as TAG } 
 import { SIGNATURE_ASSET, SUMS_ASSET, parseSignature, sumFor, verifySums } from './release-signing.js';
 import { fetch as networkFetch, ProxyAgent } from 'undici';
 import { DEFAULT_GITHUB_PROXY, normalizeProxyPrefix } from '../tools/assets/sources.mjs';
+import { downloadOptionsFile, includeDynamicArt } from '../tools/assets/manifest.mjs';
 import { assertUpdateSpace } from './update-backups.js';
 import { pickLauncherAsset, stageLauncherArchive, launcherTargets, launcherReceiptMatches } from './release-launcher.js';
 import { parseSplitIndex } from './release-split.js';
@@ -839,20 +840,11 @@ export async function scheduleInstall({ root, stage, tag, repairAssets = false, 
 export function createReleaseUpdater({ root, port = Number(process.env.PORT) || 3000, log = console, onReady, hasActive = () => false,
   fetchImpl = networkFetch, stageRelease = downloadAndStage, schedule = scheduleInstall } = {}) {
   let current = { state: 'idle' }, releases = [], prepared = null, opened = false, checking = null, page = 0, hasMore = false;
-  const hasAnimation = directory => {
-    let entries;
-    try { entries = fs.readdirSync(directory, { withFileTypes: true }); } catch { return false; }
-    return entries.some(entry => entry.isDirectory() ? hasAnimation(path.join(directory, entry.name))
-      : entry.isFile() && /\.(?:skel|json)$/.test(entry.name));
-  };
-  let downloadOptions = { includeDynamic: hasAnimation(path.join(root, 'public/assets/dynamic')) };
-  const downloadOptionsFile = path.join(root, 'logs/release-download-options.json');
-  try { const saved = JSON.parse(fs.readFileSync(downloadOptionsFile, 'utf8'));
-    if (typeof saved.includeDynamic === 'boolean') downloadOptions = { includeDynamic: saved.includeDynamic };
-  } catch { /* first installation keeps animations optional */ }
+  let downloadOptions = { includeDynamic: includeDynamicArt(root) };
   const saveDownloadOptions = (includeDynamic) => {
-    fs.mkdirSync(path.dirname(downloadOptionsFile), { recursive: true });
-    fs.writeFileSync(downloadOptionsFile, JSON.stringify({ includeDynamic }));
+    const file = downloadOptionsFile(root);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ includeDynamic }));
     downloadOptions = { includeDynamic };
   };
   const listedVia = new Map(); // tag → route its Release entry was last listed through

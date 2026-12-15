@@ -58,3 +58,5 @@ test('battle and renderer retain prep values without changing logical frames or 
   assert.deepEqual(battle.snapshot(), baseline.snapshot());
   assert.equal(battle.rng.state(), baseline.rng.state());
 });
+
+

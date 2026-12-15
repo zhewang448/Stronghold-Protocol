@@ -75,3 +75,4 @@ export function validateFxPrefab(d, textures) {
   check(systems <= CAP.systems && particles <= CAP.particles && emitters <= CAP.emitters, 'particle systems/particles/emitters exceed cap');
   return d;
 }
+

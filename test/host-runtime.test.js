@@ -4,9 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
+import http from 'node:http';
 import { PassThrough } from 'node:stream';
-import { acquireLease, superviseServer, openTunnel } from '../scripts/host-runtime.mjs';
+import { WebSocketServer } from 'ws';
+import { acquireLease, superviseServer, openTunnel, localGameUrl, probeGamePort } from '../scripts/host-runtime.mjs';
 import { computeBuildTag } from '../server/http/buildTag.js';
+import { waitReleaseHealth } from '../server/release-health.js';
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 function temp(t) { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-host-runtime-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; }
@@ -41,6 +44,46 @@ test('a recycled PID releases a stale lease, while a live original or unknown ow
   assert.equal(acquireLease(root, name, { isAlive }).owned, false);
   lease.release();
   assert.equal(fs.existsSync(file), false);
+});
+
+test('browser and tunnel URLs follow explicit listeners and preserve the default localhost origin', t => {
+  for (const host of ['::', '0.0.0.0']) assert.equal(localGameUrl(3000, host), 'http://localhost:3000');
+  assert.equal(localGameUrl(3000, '127.0.0.2'), 'http://127.0.0.2:3000');
+  const tunnel = openTunnel({ root: temp(t), port: 3000, host: '::1', spawnImpl(_cmd, args) {
+    assert.equal(args.at(-1), 'http://[::1]:3000');
+    return child(123);
+  } });
+  tunnel.stop();
+});
+
+for (const host of ['127.0.0.2', '::1']) test(`startup and post-update HTTP and WebSocket checks reach ${host}`, async t => {
+  const root = temp(t), app = 'fixture', build = computeBuildTag(root);
+  const server = http.createServer((req, res) => {
+    if (req.url === '/healthz') res.end(JSON.stringify({ ok: true, uptimeSec: 1, app, build }));
+    else res.end(req.url === '/' ? '<html></html>' : 'export {};');
+  });
+  try {
+    await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, host, resolve); });
+  } catch (error) {
+    if (['EADDRNOTAVAIL', 'EAFNOSUPPORT'].includes(error.code)) return t.skip(`${host} unavailable`);
+    throw error;
+  }
+  const wss = new WebSocketServer({ server });
+  wss.on('connection', ws => ws.on('message', bytes => ws.send(JSON.stringify({ t: 'pong', c: JSON.parse(bytes).c }))));
+  t.after(() => { wss.close(); server.close(); });
+  const port = server.address().port;
+  assert.equal((await probeGamePort(port, host)).state, 'ours');
+  assert.deepEqual(await waitReleaseHealth(root, port, { app, host, timeout: 3000 }), { app, build });
+  const runtime = superviseServer({ root, port, env: { HOST: host }, log() {}, maxRestarts: 0, healthTimeout: 3000,
+    requestStop: async () => ({ ok: false }), spawnImpl() {
+      const c = child(123);
+      setImmediate(() => c.emit('message', { t: 'sp.lifecycle', action: 'ready', pid: c.pid }));
+      return c;
+    } });
+  t.after(() => runtime.stop());
+  await runtime.ready;
+  runtime.stop();
+  assert.equal(await runtime.done, 0);
 });
 
 test('planned server restart retains one tunnel and explicit shutdown ends the supervisor', async (t) => {

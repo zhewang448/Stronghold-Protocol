@@ -5,7 +5,19 @@ import { startServer } from '../server/index.js';
 import { TestClient } from './helpers/wsClient.js';
 import { cardOperators, seatPortrait } from '../public/js/ui/seatArt.js';
 import { validateC2S } from '../shared/protocol.js';
+import { seatPortraitJobs } from '../tools/build-seat-art.mjs';
 const catalogue = JSON.parse(readFileSync(new URL('../data/seat-art.json', import.meta.url)));
+test('poster repair queues every catalogue poster once and leaves ordinary operator portraits to fetch-assets', () => {
+  const inventory = JSON.parse(readFileSync(new URL('../docs/research/seat-art-portraits.json', import.meta.url)));
+  const jobs = seatPortraitJobs(catalogue, inventory);
+  const paths = new Set(Object.values(catalogue.chars).flatMap(c => c.choices.map(s => s.portrait)));
+  const posters = [...paths].filter(p => p.startsWith('/assets/seat-portrait/'));
+  assert.ok(posters.length > 0 && paths.size > posters.length);
+  assert.deepEqual(new Set([...jobs.keys()].map(name => '/assets/seat-portrait/' + name)), new Set(posters));
+  const fixture = { chars: { x: { choices: [{ portrait: '/assets/seat-portrait/a_1_plus.png' }] } } };
+  assert.match(seatPortraitJobs(fixture, ['a#1+.png']).get('a_1_plus.png'), /a%231%2B\.png$/);
+  assert.throws(() => seatPortraitJobs(fixture, []), /Unknown poster source/);
+});
 test('seat artwork includes non-roster operators and declared skins with local paths', () => {
   const list = cardOperators([], catalogue);
   assert.ok(list.length > 400);

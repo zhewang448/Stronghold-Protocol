@@ -213,7 +213,7 @@ export async function restorePersonalData(raw, { storage = globalThis.localStora
       if (backdropWritten) await writeMedia(oldMedia);
       if (trackWritten) await writeTrack(oldTrack);
     } catch { fail('rollback'); }
-    throw Object.assign(err, { code: 'storage' });
+    throw Object.assign(new Error('storage', { cause: err }), { code: 'storage' });
   }
   return personalSummary(data);
 }

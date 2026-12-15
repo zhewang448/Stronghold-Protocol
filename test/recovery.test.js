@@ -15,7 +15,7 @@ import { VirtualScheduler } from '../server/match/scheduler.js';
 import { FakeBattle } from './match/fakeBattle.js';
 import { getReplayConfig, setReplayConfig } from '../server/match/replay.js';
 import { capturePrep } from '../server/match/rewind.js';
-import { resetHostSettings, setPrep, setUniteLayerGains } from '../server/match/hostSettings.js';
+import { resetHostSettings, setAllowAiTakeover, setPrep, setRoomCreation, setUniteLayerGains } from '../server/match/hostSettings.js';
 
 const log = { info() {}, warn() {}, error() {} };
 function fixture(t, mode = 'coop', options = {}) {
@@ -132,6 +132,42 @@ test('disk recovery preserves all room convenience choices and effective match r
   assert.equal(restored.match.rules.morphPairing, 'plus');
   assert.equal(restored.match.rules.equipHand, 'separate');
   assert.equal(restored.match.players.get('p_0').equipHand, true);
+});
+
+test('disk recovery keeps explicit room choices, including off, and respects the host AI takeover switch', t => {
+  t.after(resetHostSettings);
+  setAllowAiTakeover(true);
+  const f = fixture(t);
+  const on = { private: true, seatAvatars: true, aiTakeoverEnabled: true, spectatorLimit: 8 };
+  const off = { private: false, seatAvatars: false, aiTakeoverEnabled: false, spectatorLimit: 2 };
+  function restore(expected) {
+    const lobby = new Lobby({ registry: new SessionRegistry(), getData: () => DATA, options: { maxSpectators: 6 }, log });
+    const recovery = createRecovery({ lobby, root: process.cwd(), dir: path.dirname(f.file), identity: 'test', log });
+    try {
+      recovery.restore();
+      assert.deepEqual(recovery.status().issues, []);
+      const room = lobby.rooms.get(f.room.code);
+      for (const [key, value] of Object.entries(expected)) assert.equal(room[key], value, key);
+    } finally {
+      recovery.prepareShutdown();
+      lobby.shutdown();
+    }
+  }
+  for (const [choices, defaults] of [[off, on], [on, off]]) {
+    Object.assign(f.room, choices);
+    f.recovery.save(f.room, f.h.m, f.h.m.prepSnapshots.get(1));
+    assert.ok(setRoomCreation({ defaults }).ok);
+    restore(choices);
+  }
+  setAllowAiTakeover(false);
+  restore({ ...on, aiTakeoverEnabled: false });
+
+  const legacy = deserialize(fs.readFileSync(f.file));
+  for (const key of Object.keys(on)) delete legacy.room[key];
+  fs.writeFileSync(f.file, serialize(legacy));
+  restore(off);
+  assert.ok(setRoomCreation({ defaults: { spectatorLimit: null } }).ok);
+  restore({ ...off, spectatorLimit: 6 });
 });
 
 test('disk recovery preserves AI-last and duplicate-strategy choices; old snapshots keep both off', t => {

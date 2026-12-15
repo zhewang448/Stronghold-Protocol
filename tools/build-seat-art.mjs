@@ -1,6 +1,23 @@
 // Optional cosmetic catalogue. Official tables define names/skins; the existing art dump defines available images.
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
+
+const localName = file => file.replaceAll('#', '_').replaceAll('+', '_plus');
+
+/** Normal operator portraits are already covered by data/assets.json and fetch-assets. */
+export function seatPortraitJobs(catalogue, inventory) {
+  const files = new Map(Array.from(inventory, name => [localName(name), name]));
+  const jobs = new Map();
+  for (const c of Object.values(catalogue.chars || {})) for (const s of c.choices || []) {
+    if (/^\/assets\/char\/portrait\/[A-Za-z0-9_.-]+\.png$/.test(s.portrait)) continue;
+    const file = s.portrait?.match(/^\/assets\/seat-portrait\/([A-Za-z0-9_.-]+\.png)$/)?.[1];
+    const original = files.get(file);
+    if (!original) throw Error('Unknown poster source: ' + s.portrait);
+    jobs.set(file, 'https://raw.githubusercontent.com/yuanyan3060/ArknightsGameResource/main/portrait/' + encodeURIComponent(original));
+  }
+  return jobs;
+}
+
 export async function buildSeatArt({ root, cache, out, download = false }) {
   const read = p => readFile(p, 'utf8').then(JSON.parse);
   const skinFile = join(cache, 'excel/skin_table.json');
@@ -17,22 +34,22 @@ export async function buildSeatArt({ root, cache, out, download = false }) {
   if (extension?.charTable) Object.assign(characters, extension.charTable);
   const skins = await read(skinFile);
   const available = new Set(await read(join(root, 'docs/research/seat-art-portraits.json')));
-  const catalogue = { version: 1, chars: {} }, jobs = new Map();
+  const catalogue = { version: 1, chars: {} };
   for (const [id, c] of Object.entries(characters).sort(([a], [b]) => a.localeCompare(b))) {
     if (c.isNotObtainable || ['TOKEN', 'TRAP'].includes(c.profession) || !id.startsWith('char_')) continue;
     const choices = [];
     for (const s of Object.values(skins.charSkins)) {
       if (s.charId !== id || !s.portraitId || !available.has(`${s.portraitId}.png`)) continue;
-      const file = `${s.portraitId}.png`, local = file.replaceAll('#', '_').replaceAll('+', '_plus');
+      const local = localName(`${s.portraitId}.png`);
       const portrait = `/assets/seat-portrait/${local}`;
       choices.push({ id: s.skinId, name: s.displaySkin.skinName || s.displaySkin.skinGroupName || c.name, portrait });
-      jobs.set(local, `https://raw.githubusercontent.com/yuanyan3060/ArknightsGameResource/main/portrait/${encodeURIComponent(file)}`);
     }
     if (extension?.ids?.includes(id)) for (const ph of [1, 2]) if (!choices.some(s => s.id === `${id}#${ph}`)) {
       choices.push({ id: `${id}#${ph}`, name: c.name, portrait: `/assets/char/portrait/${id}_${ph}.png` });
     }
     if (choices.length) catalogue.chars[id] = { charId: id, name: c.name, appellation: c.appellation, rarity: Number(String(c.rarity).split('_').at(-1)), choices };
   }
+  const jobs = seatPortraitJobs(catalogue, available);
   await mkdir(out, { recursive: true });
   const dest = join(out, 'seat-art.json'), tmp = dest + '.tmp-' + process.pid;
   await writeFile(tmp, JSON.stringify(catalogue)); await rename(tmp, dest);

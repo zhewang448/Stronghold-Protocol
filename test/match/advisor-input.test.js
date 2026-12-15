@@ -1,6 +1,4 @@
-import { llmIntegrationEnabledNow as v033DevAiEnabled } from '../../server/match/llmGate.js';
-const test = (...args) => { if (v033DevAiEnabled) return nativeTest(...args); const fn = args.pop(); const options = typeof args[1] === 'object' ? args.pop() : {}; return nativeTest(args[0], { ...options, skip: 'external AI deferred by extension rollout' }, fn); };
-import {  test as nativeTest  } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DATA, makeMatch, give, giveItem } from './harness.js';

@@ -1337,3 +1337,4 @@ function intersectClip(a, b) {
   if (!(w > 0 && h > 0)) return { x, y, w: 0, h: 0 };
   return { x, y, w, h };
 }
+

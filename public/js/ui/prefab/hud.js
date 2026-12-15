@@ -267,3 +267,4 @@ export function packHud(pack) {
   const p = pack?.doc?.prefabs || {};
   return { band: !!p.group_hud, countdown: !!p.panel_countdown, ready: !!p.panel_prep_ready };
 }
+

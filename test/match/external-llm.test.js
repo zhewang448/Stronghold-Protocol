@@ -1,6 +1,5 @@
-import { llmIntegrationEnabledNow as v033DevAiEnabled } from '../../server/match/llmGate.js';
-const test = (...args) => { if (v033DevAiEnabled) return nativeTest(...args); const fn = args.pop(); const options = typeof args[1] === 'object' ? args.pop() : {}; return nativeTest(args[0], { ...options, skip: 'external AI deferred by extension rollout' }, fn); };
-import {  test as nativeTest  } from 'node:test';
+import { test } from 'node:test';
+import { externalHost } from './externalFixture.js';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
@@ -77,7 +76,7 @@ test('LLM requires explicit endpoint/model/key and a known knowledge version', a
 });
 
 for (const [tool, mode, transport] of [['botbench', 'direct', 'stdio'], ['botbench', 'plan', 'http'], ['matchrun', 'plan', 'stdio']]) {
-  test(`${tool} executes ${mode} example ${transport} IO and reports real per-strategy outcomes`, async t => {
+  test(`${tool} executes ${mode} example ${transport} IO and reports real per-strategy outcomes`, externalHost, async t => {
     let url;
     if (transport === 'http') {
       const server = exampleServer(); server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -98,7 +97,7 @@ for (const [tool, mode, transport] of [['botbench', 'direct', 'stdio'], ['botben
   });
 }
 
-test('the stdio LLM example runs through matchrun using only the loopback mock API', async t => {
+test('the stdio LLM example runs through matchrun using only the loopback mock API', externalHost, async t => {
   let calls = 0;
   const url = await mock(t, (req, res) => {
     req.resume(); req.on('end', () => { calls++; res.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: '{}' } }],

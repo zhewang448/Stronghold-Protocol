@@ -17,7 +17,7 @@ for (const humans of [2, 8, 20]) test(`${humans} players: independent stock pres
   assert.equal(match.poolGroups.length, humans);
   assert.equal(new Set(match.order.map((player) => player.pool)).size, humans);
   assert.equal(new Set(match.order.map((player) => match.itemPoolFor(player))).size, humans);
-  assert.deepEqual(match.draftGroups.map((group) => group.playerIds), ordinary.map((group) => group.playerIds));
+  assert.deepEqual(match.draftGroups, ordinary.map(({ id, playerIds, scale }) => ({ id, playerIds, scale })));
   assert.deepEqual(match.publicView().poolGroups.map((group) => group.playerIds), ordinary.map((group) => group.playerIds));
   assert.equal(match.publicView().independentPools, true);
   harness.invariants();

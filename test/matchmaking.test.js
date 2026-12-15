@@ -94,6 +94,14 @@ test('explicit room recruitment preserves existing members and room code, and ca
   f.tick(); assert.equal(f.lobby.matchmaking.parties.size, 0);
 });
 
+test('room recruitment sends one full-room notification to each player including the final recruit', t => {
+  const f = fixture(t), players = ['Host', 'A', 'B', 'C'].map(f.player);
+  assert.ok(f.lobby.create(players[0], { mode: 'coop', difficulty: 'NORMAL', code: 'TEAM' }).ok);
+  for (const player of players) assert.ok(f.queue(player).ok);
+  const events = players.map(p => p.frames.filter(frame => frame.t === 'match.found').map(frame => frame.full));
+  assert.deepEqual(events, [[true], [false, true], [false, true], [true]]);
+});
+
 test('public room without opt-in is not automatically filled; queued parties never merge', t => {
   const f = fixture(t), a = f.player('甲'), b = f.player('乙'), solo = f.player('丙');
   f.lobby.create(a, { mode: 'coop', difficulty: 'NORMAL', code: 'AAAA' });

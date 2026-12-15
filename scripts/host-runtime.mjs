@@ -11,7 +11,23 @@ export { acquireLease };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function superviseServer({ root, port, env, serverArgs = [], spawnImpl = spawn, probe = probePort,
+export function localGameUrl(port, host = '::') {
+  return hostUrl(host === '::' || host === '0.0.0.0' ? 'localhost' : host, port);
+}
+
+// The upstream doctor checks 127.0.0.1 for an existing server. An explicit bind address can be IPv6-only.
+export async function probeGamePort(port, host = '::') {
+  if (host === '::' || host === '0.0.0.0' || host === '127.0.0.1') return probePort(port, host);
+  try {
+    const res = await fetch(`${hostUrl(host, port)}/healthz`, { signal: AbortSignal.timeout(1500), redirect: 'error' });
+    const health = await res.json();
+    if (res.ok && health?.ok === true && 'uptimeSec' in health) return { state: 'ours', health };
+  } catch { /* Let doctor distinguish a vacant port from an inaccessible one. */ }
+  const status = await probePort(port, host);
+  return status.state === 'ours' ? { state: 'busy' } : status;
+}
+
+export function superviseServer({ root, port, env, serverArgs = [], spawnImpl = spawn, probe = probeGamePort,
   log = console.log, onHealthy = () => {}, maxRestarts = 3, restartDelay = 1000, healthTimeout = 30000,
   requestStop = stopInstance }) {
   let current = null, stopping = false, first = true, resolveReady, rejectReady;
@@ -40,7 +56,7 @@ export function superviseServer({ root, port, env, serverArgs = [], spawnImpl = 
         let status;
         try { status = JSON.parse(fs.readFileSync(path.join(root, 'logs', 'release-update-status.json'), 'utf8')); } catch {}
         if (status?.state === 'recovery-required') throw new Error('更新需要离线恢复，请关闭启动窗口并按控制台说明恢复。');
-        const vacant = (await probe(port)).state === 'free', build = computeBuildTag(root);
+        const vacant = (await probe(port, env.HOST)).state === 'free', build = computeBuildTag(root);
         let intent = null, exited = false, bootReady = false, healthy = false;
         const startedAt = Date.now();
         const child = spawnImpl(process.execPath, [...process.execArgv, path.join(root, 'server', 'index.js'), ...serverArgs], {
@@ -59,7 +75,7 @@ export function superviseServer({ root, port, env, serverArgs = [], spawnImpl = 
           else if (['restart', 'shutdown', 'update'].includes(message.action)) intent = message.action;
         });
         while (!stopping && !exited && Date.now() - startedAt < healthTimeout) {
-          const report = await probe(port);
+          const report = await probe(port, env.HOST);
           // Older releases have no lifecycle IPC. Only accept their build on a port free before our own spawn.
           if (report.state === 'ours' && (bootReady || (vacant && report.health?.build === build))) { healthy = true; break; }
           await sleep(100);
@@ -83,7 +99,7 @@ export function superviseServer({ root, port, env, serverArgs = [], spawnImpl = 
   return { ready, done, stop };
 }
 
-export function openTunnel({ root, port, spawnImpl = spawn, log = console.log, onUrl = () => {} }) {
+export function openTunnel({ root, port, host, spawnImpl = spawn, log = console.log, onUrl = () => {} }) {
   const lease = acquireLease(root, `tunnel-${port}`);
   if (!lease.owned) {
     log(lease.record?.url ? `公网隧道已在运行：${lease.record.url}` : '公网隧道正在启动，请查看原启动窗口。');
@@ -91,7 +107,7 @@ export function openTunnel({ root, port, spawnImpl = spawn, log = console.log, o
   }
   const known = ['C:\\Program Files (x86)\\cloudflared\\cloudflared.exe', 'C:\\Program Files\\cloudflared\\cloudflared.exe'];
   let child;
-  try { child = spawnImpl(known.find((p) => fs.existsSync(p)) || 'cloudflared', ['tunnel', '--no-autoupdate', '--url', hostUrl('localhost', port)], {
+  try { child = spawnImpl(known.find((p) => fs.existsSync(p)) || 'cloudflared', ['tunnel', '--no-autoupdate', '--url', localGameUrl(port, host)], {
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
   }); } catch (e) { lease.release(); throw e; }
   let stopping = false, url = null;

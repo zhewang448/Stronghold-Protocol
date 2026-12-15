@@ -1,6 +1,4 @@
-import { llmIntegrationEnabledNow as v033DevAiEnabled } from '../../server/match/llmGate.js';
-const test = (...args) => { if (v033DevAiEnabled) return nativeTest(...args); const fn = args.pop(); const options = typeof args[1] === 'object' ? args.pop() : {}; return nativeTest(args[0], { ...options, skip: 'external AI deferred by extension rollout' }, fn); };
-import {  test as nativeTest  } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { DATA, makeMatch, give } from './harness.js';
@@ -184,10 +182,10 @@ test('LLM mock receives staged candidates at draft and prep, preserving static p
 
 test('offline CLI emits repeatable evidence hashes and rejects an unknown version mode', () => {
   const args = ['tools/ai/playbook.mjs', '--mode', modeId];
-  const run = () => execFileSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 4e6 });
+  const run = () => execFileSync(process.execPath, args, { windowsHide: true, encoding: 'utf8', maxBuffer: 4e6 });
   const a = run(); assert.equal(a, run());
   const output = JSON.parse(a); assert.deepEqual(output.playbook, book);
   assert.match(output.inputHashes.chess, /^[a-f0-9]{64}$/);
   assert.ok(Object.keys(output.codeHashes).length >= 5);
-  assert.throws(() => execFileSync(process.execPath, ['tools/ai/playbook.mjs', '--mode', 'missing'], { stdio: 'pipe' }));
+  assert.throws(() => execFileSync(process.execPath, ['tools/ai/playbook.mjs', '--mode', 'missing'], { windowsHide: true, stdio: 'pipe' }));
 });

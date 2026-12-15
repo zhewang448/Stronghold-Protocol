@@ -9,6 +9,7 @@ import { DATA_SHIM_JS } from './http/static.js';
 import { officialCs } from './plugins/identity.js';
 import { rewindToPrep } from './match/rewind.js';
 import { restoreBondChoice } from './match/restoreBondChoice.js';
+import { getRoomCreation } from './match/hostSettings.js';
 import { RELEASE_TAG } from './release-version.js';
 import { DIFFICULTIES, ROOM_CODE_LEN, modeIdFor } from '../shared/constants.js';
 import { DEFAULT_VERSION, versionById, versionOfData } from '../shared/versions.js';
@@ -249,8 +250,14 @@ export function createRecovery({ lobby, root, dir = path.join(root, 'logs', 'rec
         .map(s => lobby.registry.byId(s.playerId)).filter(Boolean)
         .map(s => Object.fromEntries(['playerId', 'token', 'name', 'loadout', 'ops', 'skins', 'card', 'cardSkin', 'namecard', 'bondPlan', 'notOwned', 'diy', 'resumeWindowMs', 'presenceStatus'].map(k => [k, s[k]])));
       const record = { ...payload, format: FORMAT, identity: fingerprint(room.version, content.cs), matchNo: room.matchCount, sessions,
-        room: { ...(room.private ? { private: true } : {}), code: room.code, mode: room.mode, modeId: room.modeId, content,
-          difficulty: room.difficulty, capacity: room.capacity, version: room.version, soloUnlimited: room.soloUnlimited, convenience: room.convenience, enemyHpMultiplier: room.enemyHpMultiplier, independentPools: room.independentPools, poolOrder: room.poolOrder, speedVoteEnabled: room.speedVoteEnabled, allowDuplicateBands: room.allowDuplicateBands, rescueEnabled: room.rescueEnabled, hostId: room.hostId, seats: room.seats, spectators: room.spectators, aiPicksLast: room.aiPicksLast, uniteLayerGains: room.uniteLayerGains, customIllust: room.customIllust, createdAt: room.createdAt } };
+        room: { code: room.code, mode: room.mode, modeId: room.modeId, content, version: room.version,
+          difficulty: room.difficulty, capacity: room.capacity, private: room.private, spectatorLimit: room.spectatorLimit,
+          hostId: room.hostId, seats: room.seats, spectators: room.spectators, createdAt: room.createdAt,
+          seatAvatars: room.seatAvatars, customIllust: room.customIllust, aiTakeoverEnabled: room.aiTakeoverEnabled,
+          aiPicksLast: room.aiPicksLast, uniteLayerGains: room.uniteLayerGains, soloUnlimited: room.soloUnlimited,
+          convenience: room.convenience, enemyHpMultiplier: room.enemyHpMultiplier, independentPools: room.independentPools,
+          poolOrder: room.poolOrder, speedVoteEnabled: room.speedVoteEnabled, allowDuplicateBands: room.allowDuplicateBands,
+          rescueEnabled: room.rescueEnabled } };
       fs.mkdirSync(dir, { recursive: true });
       const file = path.join(dir, `room-${room.code}.bin`);
       fs.writeFileSync(file + '.tmp', serialize(record), { mode: 0o600 }); fs.renameSync(file + '.tmp', file);
@@ -283,7 +290,7 @@ export function createRecovery({ lobby, root, dir = path.join(root, 'logs', 'rec
             if (r.room.mode === 'solo') s.resumeWindowMs = lobby.soloResumeWindowMs();
             lobby.registry.byPlayerId.set(s.playerId, s); lobby.registry.byTokenMap.set(s.token, s); added.push(s);
           }
-          room.spectatorLimit = lobby.opts.maxSpectators;
+          room.spectatorLimit = r.room.spectatorLimit ?? getRoomCreation().defaults.spectatorLimit ?? lobby.opts.maxSpectators;
           // Old recovery records predate the new-room on-by-default setting; preserve their historical off default.
           if (!Object.hasOwn(r.room, 'aiPicksLast')) room.aiPicksLast = false;
           room.allowDuplicateBands = room.mode !== 'solo' && r.room.allowDuplicateBands === true;

@@ -243,6 +243,37 @@ test('the site CSP: blob: media for the own video, no remote media origin', () =
   assert.ok(!/script-src[^;]*blob:/.test(csp));
 });
 
+test('video metadata, decoder failure and timeout all settle and release the temporary URL', async t => {
+  const { validateVideo } = await import('../../public/js/ui/hubBackdrop.js');
+  const oldDocument = globalThis.document;
+  t.after(() => { if (oldDocument) globalThis.document = oldDocument; else delete globalThis.document; });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const video = { duration: 1, videoWidth: 1920, videoHeight: 1080, removeAttribute() {}, load() {} };
+  globalThis.document = { createElement: () => video };
+  const revoke = t.mock.method(URL, 'revokeObjectURL');
+  const file = new File(['sample'], 'preview.webm', { type: 'application/octet-stream' });
+  const valid = validateVideo(file);
+  video.onloadedmetadata();
+  assert.equal((await valid).type, 'video/webm');
+  video.videoWidth = 2048;
+  const oversized = validateVideo(file);
+  video.onloadedmetadata();
+  await assert.rejects(oversized, /1080p/);
+  video.videoWidth = 0;
+  const invalid = validateVideo(file);
+  video.onloadedmetadata();
+  await assert.rejects(invalid, /视频文件无效/);
+  const failed = validateVideo(file);
+  video.onerror();
+  await assert.rejects(failed, /浏览器无法播放/);
+  const pending = validateVideo(file);
+  t.mock.timers.tick(12000);
+  await assert.rejects(pending, /视频读取超时/);
+  assert.equal(revoke.mock.callCount(), 5);
+  assert.equal(video.onloadedmetadata, null);
+  assert.equal(video.onerror, null);
+});
+
 test('retained local backdrop exposes motion controls and IndexedDB-only custom media', () => {
  const css=readFileSync(path.join(ROOT,'public/css/screens/lobby.css'),'utf8');
  const src=readFileSync(path.join(ROOT,'public/js/ui/hubBackdrop.js'),'utf8');

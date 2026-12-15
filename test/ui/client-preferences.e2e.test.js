@@ -75,11 +75,12 @@ test('console client settings retain personal values through defaults, forced va
     assert.equal((await effective()).bgm, 0.21); assert.equal((await effective()).dynamicIllustrations, 'static');
     assert.deepEqual(await saved(), baseline, 'new host defaults never overwrite existing preference bytes');
     await consolePage.select('[data-client-default="loadout.view"]', 'list');
-    await consolePage.select('[data-client-default="hubBackdrop.theme"]', 'night');
+    assert.equal(await consolePage.$('[data-client-default="hubBackdrop.theme"] option[value="night"]'), null);
+    await consolePage.select('[data-client-default="hubBackdrop.theme"]', 'ember');
     const keys = ['settings.bgm', 'settings.dynamicIllustrations', 'screenFit.l', 'language', 'skinRandom.scope', 'skinRandom.auto', 'skinRandom.locked', 'uiPlugins.ids', 'cosmetics.ids', 'hubBackdrop.theme', 'loadout.view', 'backupReminder.enabled'];
     for (const key of keys) {
       const selector = `[data-client-control="${key}"]`;
-      await consolePage.$eval(selector, e => e.scrollIntoView({ block: 'center' }));
+      await consolePage.$eval(selector, e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await consolePage.click(selector);
       await consolePage.waitForFunction(selector => !document.querySelector(selector).checked, {}, selector);
     }
@@ -91,7 +92,7 @@ test('console client settings retain personal values through defaults, forced va
     assert.equal((await effective()).dynamicIllustrations, 'auto'); assert.equal((await effective()).fit.l, 20);
     assert.deepEqual((await effective()).random, { scope: 'all', auto: false, locked: {} });
     assert.deepEqual((await effective()).uiPlugins, []); assert.deepEqual((await effective()).cosmetics, []);
-    assert.equal((await effective()).scene, 'night'); assert.equal((await effective()).view, 'list'); assert.equal((await effective()).reminder, true);
+    assert.equal((await effective()).scene, 'ember'); assert.equal((await effective()).view, 'list'); assert.equal((await effective()).reminder, true);
     assert.deepEqual(await saved(), baseline);
     t.diagnostic('client effective values forced without storage writes');
     await user.bringToFront();
@@ -109,11 +110,15 @@ test('console client settings retain personal values through defaults, forced va
     await user.screenshot({ path: path.join(output, 'client-locked-desktop.png') });
     t.diagnostic('client locked UI visible');
     // Changing an allowed setting cannot copy forced values back into storage.
+    await user.click('[data-settings-tab="audio"]');
+    await user.waitForSelector('[data-client-preference="settings.voice"] input', { visible: true });
     await user.$eval('[data-client-preference="settings.voice"] input', e => e.scrollIntoView({ block: 'center' }));
     await user.focus('[data-client-preference="settings.voice"] input');
     await user.keyboard.press('Home'); await user.keyboard.press('ArrowRight');
     assert.equal((await effective()).voice, 0.05);
     assert.equal(JSON.parse((await saved()).settings).bgm, 0.21);
+    await user.keyboard.press('Escape');
+    await user.waitForSelector('[data-settings-tab="audio"]', { hidden: true });
     await user.setViewport({ width: 844, height: 390, hasTouch: true });
     await user.waitForSelector('[data-testid="settings-btn"]');
     await user.click('[data-testid="settings-btn"]');

@@ -302,3 +302,4 @@ def _variants(passage, keywords):
         if sets:
             out[stage] = sets
     return out
+

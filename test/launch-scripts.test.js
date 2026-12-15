@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs, serverEnv, SCRIPT_MODES, TEST_MODE_FLAGS, warnTestMode } from '../scripts/launch.mjs';
+import { launch, parseArgs, serverEnv, SCRIPT_MODES, TEST_MODE_FLAGS, warnTestMode } from '../scripts/launch.mjs';
 import { TEST_MODE_PUBLIC_HINT, TEST_MODE_UNKNOWN_HINT } from '../server/testMode.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,6 +34,17 @@ test('version flags override inherited version settings without leaking into set
   assert.equal(serverEnv(parseArgs([]), { SP_VERSIONS: 'act2autochess' }).SP_VERSIONS, 'act2autochess');
   assert.throws(() => parseArgs(['--versions']), /requires/);
   assert.throws(() => parseArgs(['--version-default', '--no-open']), /requires/);
+});
+
+test('missing or invalid fixed room codes are rejected before setup without consuming the next flag', async t => {
+  const error = t.mock.method(console, 'error', () => {});
+  const options = parseArgs(['--room-code', '--no-setup']);
+  assert.equal(options.setup, false);
+  assert.equal(options.roomCode, '');
+  for (const args of [['--room-code'], ['--room-code='], ['--room-code', '--no-open'], ['--room-code', 'ABC!']]) {
+    assert.equal(await launch(['--no-setup', '--no-open', ...args]), 2);
+    assert.match(error.mock.calls.at(-1).arguments[0], /--room-code/);
+  }
 });
 
 test('public start delegates Node bootstrapping, and stop never kills port owners', () => {

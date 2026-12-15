@@ -46,7 +46,8 @@ async function client(t, viewport) {
   const srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, recovery: false, assetIndex: false, studio: false });
   let browser;
   t.after(async () => { await browser?.close(); srv.server.closeAllConnections(); await srv.close(); });
-  browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--mute-audio'] });
+  browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true,
+    args: ['--no-sandbox', '--mute-audio', ...(CHROME.toLowerCase().includes('msedge') ? ['--edge-skip-compat-layer-relaunch'] : [])] });
   const page = await browser.newPage();
   page.setDefaultTimeout(12000);
   await page.setViewport(viewport);
@@ -104,7 +105,7 @@ test('the recent background choice wins over a pending upload and stays selected
   assert.deepEqual(errors, []);
 });
 
-test('a preset change cancels a pending background, leaves the live settings usable on a phone, and rejects bad images', { skip: !enabled, timeout: 60000 }, async t => {
+test('a preset change cancels a pending background and a phone can retry after a bad image or video', { skip: !enabled, timeout: 60000 }, async t => {
   const { page, errors } = await client(t, { width: 844, height: 390, hasTouch: true });
   await dispatchImage(page, 4);
   await page.waitForFunction(() => typeof globalThis.finishBackdropFixture === 'function');
@@ -117,6 +118,15 @@ test('a preset change cancels a pending background, leaves the live settings usa
   assert.equal(await page.evaluate(persistedWidth), null);
   await dispatchImage(page, 8, false);
   await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(node => node.textContent.includes('背景读取失败')));
+  await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['invalid'], 'bad.webm', { type: 'video/webm' }));
+    const input = document.querySelector('.bgset input[type=file]');
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(node => node.textContent.includes('浏览器无法播放')));
+  assert.equal(await page.$('.bgset [role="status"]'), null);
   await theme(page, 'frost');
   assert.equal(await page.evaluate(persistedWidth), null);
   await dispatchImage(page, 6);

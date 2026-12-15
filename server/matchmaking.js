@@ -139,7 +139,7 @@ export class Matchmaking {
           const joined = this.lobby.join(session, { code });
           if (joined.error) { this.send(session); continue; }
           this.solo.delete(id);
-          this.found(session, room);
+          if (room.freeSeat() >= 0) this.found(session, room);
         }
         if (room.freeSeat() < 0) { this.stopRoom(room); for (const seat of room.activeHumans()) this.found(this.lobby.registry.byId(seat.playerId), room); }
         else this.roomState(room);

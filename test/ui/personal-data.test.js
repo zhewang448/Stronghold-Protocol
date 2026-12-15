@@ -101,10 +101,12 @@ test('future local stats are never overwritten', async () => {
 test('quota failure restores previously written keys and old backdrop', async () => {
   const ls = storage({ 'sp.name': 'old', 'sp.pref.settings': '{}' });
   const original = new Map(ls.map), set = ls.setItem;
-  ls.setItem = (key, value) => { if (key === 'sp.pref.settings' && value !== '{}') throw new Error('quota'); set(key, value); };
+  const quota = new DOMException('quota', 'QuotaExceededError');
+  ls.setItem = (key, value) => { if (key === 'sp.pref.settings' && value !== '{}') throw quota; set(key, value); };
   let media = new Blob(['old'], { type: 'image/jpeg' });
   await assert.rejects(restorePersonalData(envelope({ 'sp.name': 'new', 'sp.pref.new': 'true', 'sp.pref.settings': '{"a":1}' },
-    { type: 'image/jpeg', data: btoa('new') }), { storage: ls, readMedia: async () => media, writeMedia: async (v) => { media = v; } }), { code: 'storage' });
+    { type: 'image/jpeg', data: btoa('new') }), { storage: ls, readMedia: async () => media, writeMedia: async (v) => { media = v; } }),
+    err => err.code === 'storage' && err.cause === quota);
   assert.deepEqual(ls.map, original);
   assert.equal(await media.text(), 'old');
 });

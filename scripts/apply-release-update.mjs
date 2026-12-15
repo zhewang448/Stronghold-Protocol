@@ -67,7 +67,8 @@ if (process.env.SP_UPDATE_RESTART !== 'supervisor') {
   child.on('exit', () => { exited = true; }); child.unref(); fs.closeSync(fd);
 }
 try {
-  await waitReleaseHealth(root, port, { app: JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, exited: () => exited });
+  await waitReleaseHealth(root, port, { host: process.env.HOST,
+    app: JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, exited: () => exited });
   if (validated) {
     markBackup(root, path.basename(result.backup), { state: 'verified', verifiedAt: Date.now() });
     saveUpdateStatus(root, { state: 'installed', tag, backup: result.backup, ...(result.launcher ? { launcher: result.launcher, warning: result.launcher.warning } : {}) });

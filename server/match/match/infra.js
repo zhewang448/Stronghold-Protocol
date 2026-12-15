@@ -69,7 +69,7 @@ export class MatchInfra {
       return;
     }
     const ms = this.scaled(seconds * 1000);
-    this.deadline = silent ? 0 : this.sched.gameNow() + ms;
+    this.deadline = silent ? 0 : this.sched.now() + ms;
     this._phaseTimer = this.later(ms, () => { this._phaseTimer = null; if (this.test === true) { this._testArmed = null; this._testHeld = null; } fn(); });
     if (this.test === true) this._testArmed = { seconds, fn, silent: !!silent };
   }
@@ -93,7 +93,7 @@ export class MatchInfra {
       return;
     }
     if (g) {
-      g.turnDeadline = this.sched.gameNow() + ms;
+      g.turnDeadline = this.sched.now() + ms;
       g.timer = this.later(ms, expire);
     } else {
       this.later(ms, expire);

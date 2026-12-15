@@ -342,3 +342,4 @@ export function nodeByName(root, name) {
   })(root);
   return hit;
 }
+

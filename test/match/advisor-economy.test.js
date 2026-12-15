@@ -1,19 +1,17 @@
-import { llmIntegrationEnabledNow as v033DevAiEnabled } from '../../server/match/llmGate.js';
-const test = (...args) => { if (v033DevAiEnabled) return nativeTest(...args); const fn = args.pop(); const options = typeof args[1] === 'object' ? args.pop() : {}; return nativeTest(args[0], { ...options, skip: 'external AI deferred by extension rollout' }, fn); };
-import {  test as nativeTest  } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { replayAdvisor } from './externalFixture.js';
 import { makeMatch, give, giveItem } from './harness.js';
 import { validPlan } from '../../server/match/aiPlan.js';
 import { advisorBanks, fundAdvisorPurchase } from '../../server/match/aiEconomy.js';
-import { advisorSpendSteps, levelUp, botPrep } from '../../server/match/bot.js';
+import { advisorSpendSteps, planSpendSteps, spendDown, levelUp, botPrep } from '../../server/match/bot.js';
 import { aiObservation } from '../../server/match/externalAI.js';
 
 function setup(t, plan = { economy: { maxRefreshes: 0, refreshAbove: 100, reserve: 100 } }) {
-  const h = makeMatch({ mode: 'solo', difficulty: 'HARD', fake: true, botStrategy: 'external', externalReplay: true,
-    externalAI: { mode: 'plan' } });
+  const h = makeMatch({ mode: 'solo', difficulty: 'HARD', fake: true });
   t.after(() => h.m.dispose()); h.start().toPrep();
   const m = h.m, ps = m.order[0];
-  m.externalAI.planFor = () => plan;
+  replayAdvisor(m, plan);
   ps.bandId = 'band_amiya'; ps.funds = 0;
   ps.shop.slots = []; ps.shop.frozen = false;
   const ids = m.gd.visibleChess.filter(id => m.pool.has(id));
@@ -96,14 +94,15 @@ test('banks stay held when their combined refunds cannot fund the target, or a n
   assert.deepEqual(advisorBanks(m, ps), []);
 });
 
-test('a full-board prep does not spend a wanted purchase bank refund on the intervening level-up', t => {
+test('the development advisor uses the bank refund on its target before a full-board upgrade', t => {
   const { m, ps, plan, ids } = setup(t);
   ids.filter(id => m.gd.tierOf(id) === 6).slice(0, ps.deployCap)
     .forEach((id, i) => give(m, ps, id.replace(/_a$/, '_b'), 'board', [9 + Math.floor(i / 5), i % 5]));
   const bank = give(m, ps, ids[0]); ps._advisorBankUids = new Set([bank.uid]);
   plan.buy = [ids[1]]; ps.funds = 2; m.round = 7; ps.shop.upgradePrice = 3;
   ps.shop.slots = [slot(ids[1], 3)];
-  botPrep(m, ps);
+  spend(m, ps);
+  levelUp(m, ps);
   assert.equal(ps.find(bank.uid), null);
   assert.ok(ps.allChess().some(p => p.id === ids[1]));
   assert.equal(ps.shop.level, 1, 'the refund funds its purchase before any later upgrade');
@@ -153,4 +152,46 @@ test('digest exposes expiring funds, effective refresh/upgrade costs, frozen slo
   assert.equal(e.expiringFunds, 3); assert.equal(e.refreshPrice, 0); assert.equal(e.upgradePrice, ps.shop.upgradePrice);
   assert.deepEqual(e.frozenSlots, [0]); assert.deepEqual(e.bankOperators, [{ uid: bank.uid, id: bank.id, sellValue: 1 }]);
   ps.bandId = 'band_cannot'; assert.equal(observe().expiringFunds, 0);
+});
+
+// The built-in executor uses planSpendSteps. The development advisor above retains its bank API.
+test('§37.71: a level-6 floor stops at the bots\' level cap 5', t => {
+  const { m, ps } = setup(t, { economy: { level: 6 } });
+  m.round = 13; ps.shop.level = 5; ps.funds = 60; ps.shop.upgradePrice = 0;
+  levelUp(m, ps);
+  assert.equal(ps.shop.level, 5);
+  assert.equal(ps.funds, 60);
+});
+
+test('§37.71: the funds left buy the plan\'s explicit target before legacy spends them', t => {
+  const { m, ps, plan, ids } = setup(t); const id = ids[0];
+  plan.buy = [id]; ps.funds = 4;
+  ps.shop.slots = [slot(id, 2)];
+  for (const step of planSpendSteps(m, ps)) void step;
+  assert.ok(ps.allChess().some(p => p.id === id));
+  assert.equal(ps.stats.refreshes, 0);
+});
+
+test('§37.71: legacy spendDown buys an explicit target its refresh shows, whatever maxRefreshes says', t => {
+  const { m, ps, plan, ids } = setup(t);
+  plan.buy = [ids[0]]; ps.funds = 3;
+  // Keep the actual refresh/payment/stock path; fix only the next displayed roll.
+  ps.rollShop = () => { ps.shop.slots = [slot(ids[0], 2)]; };
+  for (const step of planSpendSteps(m, ps)) void step;
+  assert.equal(ps.stats.refreshes, 0, 'without freezeSearch the plan pass does not refresh');
+  spendDown(m, ps);
+  assert.equal(ps.stats.refreshes, 1); assert.equal(ps.funds, 0);
+  assert.ok(ps.allChess().some(p => p.id === ids[0]));
+});
+
+test('§37.71: the plan pass buys no bank: an off-plan single stays in the shop', t => {
+  const { m, ps, ids } = setup(t);
+  const eliteIds = ids.filter(id => m.gd.tierOf(id) === 6).slice(0, ps.deployCap);
+  eliteIds.forEach((id, i) => give(m, ps, id.replace(/_a$/, '_b'), 'board', [9 + Math.floor(i / 5), i % 5]));
+  const cheap = ids.filter(id => m.gd.tierOf(id) === 1);
+  ps.funds = 2; ps.shop.slots = cheap.map(id => slot(id, 2));
+  const before = ps.allChess().map(p => p.uid);
+  for (const step of planSpendSteps(m, ps)) void step;
+  assert.equal(ps.funds, 2);
+  assert.deepEqual(ps.allChess().map(p => p.uid), before);
 });

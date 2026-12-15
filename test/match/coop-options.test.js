@@ -22,6 +22,7 @@ test('manual pools change chess and item stock only, including after a setup rer
     assert.equal(m.itemPoolFor('p_0'), m.itemPoolFor('ai_3'));
     assert.notEqual(m.itemPoolFor('p_0'), m.itemPoolFor('ai_0'));
     const pub = m.publicView();
+    assert.deepEqual(m.draftGroups, pub.poolGroups, 'draft groups only need seat metadata');
     assert.deepEqual(pub.poolGroups[0].playerIds, ['p_0', 'ai_0', 'ai_1', 'ai_2']);
     assert.deepEqual(pub.stockGroups[0].playerIds, ['p_0', 'ai_3', 'ai_1', 'ai_2']);
     assert.deepEqual(poolGroupSections(pub).map(g => g.players.length), [4, 4]);

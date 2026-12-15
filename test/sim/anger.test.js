@@ -66,3 +66,4 @@ test('an enemy anger tick is the bleeding node (no SP, BUFF, dot); an operator\'
   h.run(3.05);
   assert.equal(u.skill.sp - before, 3, 'one 受击 SP per tick');
 });
+

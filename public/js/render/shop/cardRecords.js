@@ -259,3 +259,4 @@ export function layoutRecord(rec, parentBox, origin) {
   };
   for (const child of rec.children || []) layoutRecord(child, { w: box.w, h: box.h }, rec.abs);
 }
+

@@ -33,7 +33,9 @@ export function createClientPreferenceStore({ prefix, preference, normalize = v 
   effective = createStore(calculate());
   const publish = () => { const next = calculate(); if (JSON.stringify(next) !== JSON.stringify(effective.get())) effective.set(next); };
   clientPreferencePolicy.subscribe(publish);
-  const write = patch => {
+  // Presets persist several stores together. Prepare the same sparse saved layer
+  // as a normal write, but publish it only after the whole transaction succeeds.
+  const prepare = patch => {
     const proposed = typeof patch === 'function' ? patch(effective.get()) : patch;
     if (!proposed || typeof proposed !== 'object') return;
     const allowed = Object.fromEntries(Object.entries(proposed).filter(([key]) => !known().includes(key) || canChangeClientPreference(policyKey(key))));
@@ -42,10 +44,17 @@ export function createClientPreferenceStore({ prefix, preference, normalize = v 
     const changes = Object.fromEntries(Object.entries(allowed).filter(([key, value]) => typeof patch !== 'function' || JSON.stringify(value) !== JSON.stringify(effective.get()[key]) || Object.hasOwn(saved, key)));
     if (!Object.keys(changes).length) return;
     const sanitized = normalize({ ...saved, ...changes });
-    for (const key of Object.keys(changes)) saved[key] = sanitized[key];
-    savePref(preference, persist(saved)); publish();
+    const next = { ...saved };
+    for (const key of Object.keys(changes)) next[key] = sanitized[key];
+    return { value: persist(next), commit() { saved = next; publish(); } };
   };
-  return { get: effective.get, subscribe: effective.subscribe, set: write,
+  const write = patch => {
+    const change = prepare(patch);
+    if (!change) return;
+    savePref(preference, change.value);
+    change.commit();
+  };
+  return { get: effective.get, subscribe: effective.subscribe, set: write, prepare,
     patch(key, patch) { const value = typeof patch === 'function' ? patch(effective.get()[key]) : patch; write({ [key]: { ...effective.get()[key], ...value } }); },
     reset() { write(normalize({})); }, saved: () => structuredClone(saved), refresh: publish };
 }

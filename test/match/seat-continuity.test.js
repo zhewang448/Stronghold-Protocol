@@ -5,6 +5,19 @@ import { collectViolations } from '../../server/match/invariants.js';
 import { validateC2S } from '../../shared/protocol.js';
 import { give, makeMatch } from './harness.js';
 
+test('disposing a match during grouped drafts clears its timers and leaves the injected clock usable', () => {
+  const h = makeMatch({ humans: 8, fake: true }).start();
+  h.runToPhase('BAND_DRAFT');
+  const { m, sched } = h;
+  assert.ok(m.draft.groups.every(g => g.timer));
+  let fired = false;
+  sched.setTimeout(() => { fired = true; }, 1);
+  m.dispose();
+  assert.equal(sched.pending(), 1);
+  sched.advance(1);
+  assert.ok(fired);
+});
+
 for (const humans of [6, 8, 20]) {
   for (const leaveLast of [true, false]) test(`${humans} seats: empty draft group ${leaveLast ? 'last' : 'first'} settles once`, t => {
     const h = makeMatch({ humans, seed: 77, fake: true }).start();
@@ -121,7 +134,7 @@ test('only the first takeover that turns solo prep into multiplayer starts a ful
   sched.advance(500);
   assert.ok(m.acceptAiHandover('p_0', 'Guest').error);
   assert.equal(m.deadline, 0);
-  const end = m.sched.gameNow() + 35000;
+  const end = sched.now() + 35000;
   assert.ok(m.acceptAiHandover('ai_0', 'Guest').ok);
   assert.equal(m.deadline, end);
   sched.advance(200);
@@ -129,7 +142,7 @@ test('only the first takeover that turns solo prep into multiplayer starts a ful
   assert.ok(m.acceptAiHandover('ai_1', 'Guest2').ok);
   assert.equal(m.deadline, end);
   assert.ok(m.handle('p_0', { t: 'g.ready', ready: true }).ok);
-  sched.advance(end - m.sched.gameNow() - 1);
+  sched.advance(end - sched.now() - 1);
   assert.equal(m.phase, 'PREP');
   sched.advance(1);
   assert.notEqual(m.phase, 'PREP');

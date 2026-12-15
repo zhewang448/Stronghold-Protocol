@@ -271,3 +271,4 @@ export function fillCardContent(card, model = {}, options = {}) {
 
   return card;
 }
+

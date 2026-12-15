@@ -1,7 +1,6 @@
-import { llmIntegrationEnabledNow as v033DevAiEnabled } from '../../server/match/llmGate.js';
-const test = (...args) => { if (v033DevAiEnabled) return nativeTest(...args); const fn = args.pop(); const options = typeof args[1] === 'object' ? args.pop() : {}; return nativeTest(args[0], { ...options, skip: 'external AI deferred by extension rollout' }, fn); };
-import {  test as nativeTest  } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { replayAdvisor } from './externalFixture.js';
 import { makeMatch, give, giveItem, legalTileFor } from './harness.js';
 import { validPlan, planContains, planUnitWeight, planBuyTarget } from '../../server/match/aiPlan.js';
 import { advisorWanted, advisorProtected } from '../../server/match/aiEconomy.js';
@@ -14,11 +13,10 @@ const elite = id => id.replace(/_a$/, '_b');
 const slot = (id, price = 2, kind = 'chess') => ({ id, kind, basePrice: price, frozen: false, sold: false });
 const run = gen => { for (const step of gen) void step; };
 function setup(t, plan = { economy: { maxRefreshes: 0 } }) {
-  const h = makeMatch({ mode: 'solo', difficulty: 'HARD', fake: true, botStrategy: 'external', externalReplay: true,
-    externalAI: { mode: 'plan' } });
+  const h = makeMatch({ mode: 'solo', difficulty: 'HARD', fake: true });
   t.after(() => h.m.dispose()); h.start().toPrep();
   const m = h.m, ps = m.order[0];
-  m.externalAI.planFor = () => plan;
+  replayAdvisor(m, plan);
   ps.bandId = 'band_amiya'; ps.funds = 0; ps.shop.slots = []; ps.shop.frozen = false;
   const ids = m.gd.visibleChess.filter(id => m.pool.has(id));
   return { h, m, ps, plan, ids };
@@ -62,14 +60,12 @@ test('keep and sell match exact forms and keep alone is not a purchase request',
 test('either buy form progresses an unowned elite; owned elites remove buy and bond copy weights', t => {
   const { m, ps, plan } = setup(t, { buy: [elite(ROSE)], bonds: [{ id: 'victoriaShip', priority: 5 }] });
   assert.ok(planBuyTarget(m, ps, ROSE)); assert.equal(planUnitWeight(m, ps, ROSE, true), 54);
-  give(m, ps, ROSE); assert.ok(advisorWanted(m, ps, ROSE));
+  give(m, ps, ROSE); assert.ok(planBuyTarget(m, ps, ROSE));
   const p = give(m, ps, elite(ROSE));
-  assert.equal(planBuyTarget(m, ps, ROSE), false); assert.equal(advisorWanted(m, ps, ROSE), false);
+  assert.equal(planBuyTarget(m, ps, ROSE), false);
   assert.equal(planUnitWeight(m, ps, ROSE), 0); assert.equal(planUnitWeight(m, ps, ROSE, true), 0);
   assert.equal(planUnitWeight(m, ps, p.id), 30);
   plan.buy = [ROSE]; assert.equal(planBuyTarget(m, ps, ROSE), false);
-  ps.funds = 2; ps.shop.slots = [slot(ROSE)];
-  run(buyLoopSteps(m, ps, { fillOnly: true })); assert.equal(ps.shop.slots[0].sold, false);
 });
 
 test('freeze ignores keep, incidental bonds and owned elites, but preserves explicit buys and merges', t => {
@@ -110,21 +106,17 @@ test('distinct plan members are protected only when removal drops an active thre
   assert.ok(advisorProtected(m, ps, members[1]));
 });
 
-test('room sales prefer owned-elite copies, then banks, then off-plan singles; cheap items precede protected pieces', t => {
-  const { m, ps, ids } = setup(t);
-  const kept = give(m, ps, elite(ESTELLE), 'board', [9, 0]);
-  const duplicate = give(m, ps, ESTELLE);
-  const bank = give(m, ps, ROSE); ps._advisorBankUids = new Set([bank.uid]);
+test('§37.71: the shed sells a piece the plan sells first, then the weakest single, never a protected piece', t => {
+  const { m, ps, ids, plan } = setup(t);
+  const kept = give(m, ps, ROSE); plan.keep = [ROSE];
+  const high = give(m, ps, ids.find(id => m.gd.tierOf(id) === 6)); plan.sell = [high.id];
   const single = give(m, ps, ids.find(id => m.gd.tierOf(id) === 2));
-  const high = give(m, ps, ids.find(id => m.gd.tierOf(id) === 6));
   fillItems(m, ps);
-  for (const expected of [duplicate, bank, single]) {
+  for (const expected of [high, single]) {
     assert.ok(sellWeakestHand(m, ps, { handOnly: true })); assert.equal(ps.find(expected.uid), null);
   }
-  fillItems(m, ps); const before = ps.hand.filter(p => p?.kind === 'item').length;
-  assert.ok(sellWeakestHand(m, ps, { handOnly: true }));
-  assert.equal(ps.hand.filter(p => p?.kind === 'item').length, before - 1);
-  assert.ok(ps.find(high.uid)); assert.ok(ps.find(kept.uid));
+  assert.equal(sellWeakestHand(m, ps, { handOnly: true }), false, 'only the kept piece is left');
+  assert.ok(ps.find(kept.uid));
 });
 
 test("the pre-emptive shed keeps this prep's purchases and live pairs (legacy shed guards)", t => {
@@ -135,35 +127,41 @@ test("the pre-emptive shed keeps this prep's purchases and live pairs (legacy sh
   fillItems(m, ps, HAMMER, 1);
   assert.equal(sellWeakestHand(m, ps, { keepFresh: true }), false);
   fillItems(m, ps);
-  const items = ps.hand.filter(p => p?.kind === 'item').length;
-  assert.ok(sellWeakestHand(m, ps, { keepFresh: true }));
-  assert.equal(ps.hand.filter(p => p?.kind === 'item').length, items - 1);
+  assert.equal(sellWeakestHand(m, ps, { keepFresh: true }), false, 'hand items are not the shed\'s');
   for (const p of [fresh, ...pair]) assert.ok(ps.find(p.uid));
 });
 
-test('sellJunk cannot shed protected bench units at or above its budget', t => {
+test('§37.71: sellJunk keeps the plan\'s kept pieces out of the sale and sells what the plan sells', t => {
   const { m, ps, ids, plan } = setup(t); m.round = 10;
   const high = ids.filter(id => m.gd.tierOf(id) >= 4).slice(0, 16);
-  const pieces = high.map((id, i) => give(m, ps, elite(id), i < 8 ? 'board' : 'hand', i < 8 ? [9 + Math.floor(i / 5), i % 5] : null));
+  high.forEach((id, i) => give(m, ps, elite(id), i < 8 ? 'board' : 'hand', i < 8 ? [9 + Math.floor(i / 5), i % 5] : null));
   const keep = give(m, ps, ESTELLE); plan.keep = [ESTELLE];
-  give(m, ps, ROSE);
+  const rose = give(m, ps, ROSE); plan.sell = [ROSE];
   sellJunk(m, ps);
-  for (const p of [...pieces, keep]) assert.ok(ps.find(p.uid));
+  assert.ok(ps.find(keep.uid));
+  assert.equal(ps.find(rose.uid), null);
 });
 
-test('arrangement frees cheap hand clutter before withdrawing a protected board piece', t => {
+test('§37.71: arrangement withdraws a protected board piece into the room the cheapest hand item frees', t => {
   const { m, ps, ids, plan } = setup(t);
-  const weak = give(m, ps, ROSE, 'board', [9, 0]); plan.keep = [ROSE];
-  for (const id of ids.filter(id => m.gd.tierOf(id) === 6).slice(0, 8)) give(m, ps, elite(id));
+  ps.isBot = true; // a bot's own seat: a human's items under AI 托管 are never destroyed for room
+  const PLAIN = 'chess_char_1_09_a'; // 跃跃, no layer trait (刺玫 would make the 维多利亚 lineup)
+  const weak = give(m, ps, PLAIN, 'board', [9, 0]); plan.keep = [PLAIN];
+  const strong = ids.filter(id => m.gd.tierOf(id) === 6).slice(0, ps.deployCap);
+  strong.slice(1).forEach((id, i) => give(m, ps, elite(id), 'board', [9 + Math.floor((i + 1) / 5), (i + 1) % 5]));
+  give(m, ps, elite(strong[0]));
   fillItems(m, ps);
+  const items = ps.hand.filter(p => p?.kind === 'item').length;
   arrange(m, ps);
-  assert.ok(ps.find(weak.uid), 'unchosen board piece survives');
-  assert.ok(ps.deployCount > 0);
+  assert.equal(ps.find(weak.uid)?.area, 'hand', 'the unchosen kept piece is withdrawn, not sold');
+  assert.equal(ps.hand.filter(p => p?.kind === 'item').length, items - 1);
 });
 
-test('arrangement considers unprotected outgoing board pieces before destroying hand items', t => {
+test('arrangement sells an unprotected outgoing board piece before destroying hand items', t => {
   const { m, ps, ids, plan } = setup(t);
-  const weak = give(m, ps, ROSE, 'board', [9, 0]); plan.sell = [ROSE];
+  // 跃跃: a plain tier-1 piece (刺玫 is a 维多利亚 layer engine, which §37.36 values beside a 维多利亚 elite)
+  const PLAIN = 'chess_char_1_09_a';
+  const weak = give(m, ps, PLAIN, 'board', [9, 0]); plan.sell = [PLAIN];
   for (const id of ids.filter(id => m.gd.tierOf(id) === 6).slice(0, 8)) give(m, ps, elite(id));
   fillItems(m, ps);
   const destroyed = [], original = ps.destroy.bind(ps);
@@ -172,22 +170,33 @@ test('arrangement considers unprotected outgoing board pieces before destroying 
   assert.equal(ps.find(weak.uid), null); assert.deepEqual(destroyed, []);
 });
 
-test('freeHandSlot chooses an unprotected single before an item or protected piece', t => {
+test('freeHandSlot sells the weakest single before an item', t => {
   const { m, ps, ids } = setup(t);
   const high = give(m, ps, ids.find(id => m.gd.tierOf(id) === 6));
   const single = give(m, ps, ESTELLE); fillItems(m, ps);
   assert.ok(freeHandSlot(m, ps)); assert.equal(ps.find(single.uid), null); assert.ok(ps.find(high.uid));
 });
 
-test('resolveTemp drains cheap hand items instead of selling a protected overflow piece', t => {
-  const { m, ps, ids } = setup(t);
+test('§37.71: resolveTemp moves a kept overflow piece into the room the cheapest hand item frees', t => {
+  const { m, ps, ids, plan } = setup(t);
+  ps.isBot = true;
   fillItems(m, ps);
-  const high = give(m, ps, ids.find(id => m.gd.tierOf(id) === 6), 'temp');
+  const id = ids.find(id => m.gd.tierOf(id) === 6);
+  plan.keep = [id];
+  const high = give(m, ps, id, 'temp');
   resolveTemp(m, ps);
   assert.equal(ps.find(high.uid)?.area, 'hand'); assert.ok(ps.tempEmpty);
 });
 
-test('all-protected full hands can still fall back and reach legal room', t => {
+test('§37.71: resolveTemp sells an unprotected overflow piece as legacy does', t => {
+  const { m, ps, ids } = setup(t);
+  fillItems(m, ps);
+  const high = give(m, ps, ids.find(id => m.gd.tierOf(id) === 6), 'temp');
+  resolveTemp(m, ps);
+  assert.equal(ps.find(high.uid), null); assert.ok(ps.tempEmpty);
+});
+
+test('full hands of high tiers still fall back and reach legal room', t => {
   const { m, ps, ids } = setup(t);
   ids.filter(id => m.gd.tierOf(id) >= 4).slice(0, 10).forEach(id => give(m, ps, id));
   assert.ok(freeHandSlot(m, ps)); assert.ok(ps.hand.some(p => !p));

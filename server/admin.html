@@ -1722,7 +1722,7 @@ function clientPreferenceSettings(data) {
   if (!config) return '';
   const names = { auto: '自动 / 开启', static: '静态 / 关闭', cn: '中文', jp: '日本語', en: 'English', kr: '한국어', low: '低', medium: '中', high: '高',
     off: '关闭', lite: '精简', full: '完整', sm: '小', md: '中', lg: '大', xl: '特大', all: '全部干员', equipped: '已装扮皮肤的干员', unequipped: '未装扮皮肤的干员',
-    official: '官方背景', night: '夜巡', frost: '霜原', ember: '烬野', calm: '静默', custom: '本机自定义文件', deck: '卡片', list: '列表' };
+    official: '官方背景', frost: '霜原', ember: '烬野', calm: '静默', custom: '本机自定义文件', deck: '卡片', list: '列表' };
   const input = field => {
     const value = config.defaults[field.key], attrs = `data-client-default="${esc(field.key)}" aria-label="${esc(field.label)}默认值"`;
     if (field.type === 'boolean') return `<input type="checkbox" ${attrs} ${value ? 'checked' : ''}>`;

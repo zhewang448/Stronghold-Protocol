@@ -1,5 +1,6 @@
 // Browser adapter: strict persistence first, publish to existing sync stores only after success.
 import { createStore, store } from '../store.js';
+import { canChangeClientPreference } from '../clientPreferences.js';
 import { data } from '../data.js';
 import { pageVersion } from '../content.js';
 import { PHASE } from '../../../shared/constants.js';
@@ -7,7 +8,7 @@ import { DEFAULT_VERSION, VERSIONS } from '../../../shared/versions.js';
 import { ruleOption } from '../../../shared/plugins/rules.js';
 import { effectiveRoomRules } from '../../../shared/roomConvenience.js';
 import { loadoutStore, preparePresetLoadout, publishPresetLoadout, preparePresetOwnership, publishPresetOwnership } from './loadoutSync.js';
-import { skinsStore, skinRandomStore } from './skins.js';
+import { skinsStore, skinRandomStore, SKIN_RANDOM_PREF } from './skins.js';
 import { cleanPicks, parseStoredDiy, diyPrefKey, sanitizeDiyPicks } from './diyModel.js';
 import { PRESETS_KEY, readLibrary, atomicWrite, snapshotOf, snapshotEqual, mergeSnapshot, diyWrites, presetError, stable } from './loadoutPresetsModel.js';
 import { rosterOf } from './loadoutModel.js';
@@ -31,7 +32,7 @@ export function currentPresetState(storage = globalThis.localStorage, versions =
       try { diy[v.id] = raw === null ? {} : parseStoredDiy(JSON.parse(raw)); } catch { throw presetError('invalid'); }
     }
   }
-  return { byChar: s.byChar || {}, ops: s.ops, skins: skinsStore.get().skins, random: skinRandomStore.get(), notOwnedChars: s.notOwnedChars, diy };
+  return { byChar: s.byChar || {}, ops: s.ops, skins: skinsStore.get().skins, random: skinRandomStore.saved(), notOwnedChars: s.notOwnedChars, diy };
 }
 export function saveLibrary(library, storage = globalThis.localStorage) {
   atomicWrite([[PRESETS_KEY, JSON.stringify(library)]], storage);
@@ -49,7 +50,23 @@ export function presetPermissions(app = store.get(), ls = loadoutStore.get()) {
   const playing = !!app.room?.inMatch;
   const prep = phase === PHASE.PREP && ruleOption(effectiveRoomRules(app.room), 'prepLoadout') === 'prep' && !app.match?.private?.ready;
   return { loadout: !((playing && phase && phase !== PHASE.INFO_CHECK && phase !== PHASE.LOBBY && !prep) || ls.sync === 'locked'),
+    skinRandom: canChangeClientPreference('skinRandom.scope') && canChangeClientPreference('skinRandom.auto'),
+    skinLocks: canChangeClientPreference('skinRandom.locked'),
     diy: !playing && ls.diySync !== 'locked', ownership: !playing && ls.ownSync !== 'locked' && ls.notOwnedChars != null };
+}
+const gameplay = ['skills', 'modules', 'potential', 'cultivate'];
+export function presetPartLocked(key, permissions) {
+  return permissions[gameplay.includes(key) ? 'loadout' : key] === false;
+}
+export function presetPartsLocked(parts, permissions = presetPermissions()) {
+  return Object.keys(parts).some(key => parts[key] && presetPartLocked(key, permissions));
+}
+function prepareSkinRandom(parts, random) {
+  if (!parts.skinRandom && !parts.skinLocks) return;
+  return skinRandomStore.prepare({
+    ...(parts.skinRandom ? { scope: random.scope, auto: random.auto } : {}),
+    ...(parts.skinLocks ? { locked: random.locked } : {}),
+  });
 }
 /** A welcome without a version list offers only the root data (server/versions.js). */
 export function presetVersions(list = store.get().versions) {
@@ -129,19 +146,19 @@ export async function applyPreset(item, parts, versions, { skipInvalid = false, 
   if (shownVersion !== pageVersion() || contentId !== data.contentId() || list !== store.get().versions) throw presetError('stale');
   if (inspected.dropped.length && !skipInvalid) return { needsConfirmation: inspected.dropped };
   const allowed = presetPermissions();
-  if ((!allowed.loadout && ['skills', 'modules', 'potential', 'cultivate'].some(k => parts[k]))
-    || (!allowed.diy && versions.length) || (!allowed.ownership && parts.ownership)) throw presetError('locked');
+  if (presetPartsLocked(parts, allowed) || (!allowed.diy && versions.length)) throw presetError('locked');
   if (!Object.values(parts).some(Boolean) && !versions.length) throw presetError('empty');
   const library = readLibrary(storage);
   if (!library.items.some(p => p.id === item.id && stable(p) === stable(item))) throw presetError('stale');
   const next = mergeSnapshot(currentPresetState(storage, []), item.snapshot, parts);
+  const random = prepareSkinRandom(parts, next.random);
   const selected = { ...item.snapshot.loadout.extension.sections, ownership: item.snapshot.ownership !== undefined };
   const full = stable(selected) === stable(parts) && stable(Object.keys(item.snapshot.diy).sort()) === stable([...versions].sort()) && !inspected.dropped.length;
   const nextLibrary = { ...library, activeId: full ? item.id : null };
-  const changesLoadout = ['skills', 'modules', 'potential', 'cultivate'].some(k => parts[k]);
+  const changesLoadout = gameplay.some(k => parts[k]);
   const writes = [...(changesLoadout ? [['sp.pref.loadout', JSON.stringify(preparePresetLoadout(next.byChar, next.ops))]] : []),
     ...(parts.skins ? [['sp.pref.skins', JSON.stringify(next.skins)]] : []),
-    ...(parts.skinRandom || parts.skinLocks ? [['sp.pref.skinRandom', JSON.stringify(next.random)]] : []),
+    ...(random ? [['sp.pref.' + SKIN_RANDOM_PREF, JSON.stringify(random.value)]] : []),
     ...(parts.ownership && item.snapshot.ownership !== undefined ? [['sp.pref.ownership', JSON.stringify(preparePresetOwnership(next.notOwnedChars))]] : []),
     ...diyWrites(inspected.diy), [PRESETS_KEY, JSON.stringify(nextLibrary)]];
   atomicWrite(writes, storage);
@@ -150,7 +167,7 @@ export async function applyPreset(item, parts, versions, { skipInvalid = false, 
   if (changesLoadout) publishPresetLoadout(next.byChar, next.ops, currentDiy);
   else if (currentDiy !== undefined) loadoutStore.set({ diy: currentDiy });
   if (parts.skins) skinsStore.set({ skins: next.skins });
-  if (parts.skinRandom || parts.skinLocks) skinRandomStore.set(next.random);
+  random?.commit();
   if (parts.ownership && item.snapshot.ownership !== undefined) publishPresetOwnership(next.notOwnedChars);
   presetsStore.set({ library: nextLibrary, error: null });
   return { applied: true, skipped: inspected.dropped };
@@ -160,20 +177,20 @@ export async function applyPreset(item, parts, versions, { skipInvalid = false, 
 export function applyTransferredSnapshot(snapshot, parts, storage = globalThis.localStorage) {
   if (!loadoutStore.get().byChar) throw presetError('loading');
   if (parts.ownership && snapshot.ownership === undefined) throw presetError('invalid');
-  const changesLoadout = ['skills', 'modules', 'potential', 'cultivate'].some(k => parts[k]);
-  if (changesLoadout && !presetPermissions().loadout) throw presetError('locked');
-  if (parts.ownership && !presetPermissions().ownership) throw presetError('locked');
+  const changesLoadout = gameplay.some(k => parts[k]);
+  if (presetPartsLocked(parts)) throw presetError('locked');
   if (!Object.values(parts).some(Boolean)) throw presetError('empty');
   if (snapshot.scope && !snapshot.scope.charIds.length && Object.entries(parts).some(([key, on]) => on && key !== 'skinRandom')) throw presetError('scopeEmpty');
   const next = mergeSnapshot(currentPresetState(storage, []), snapshot, parts);
+  const random = prepareSkinRandom(parts, next.random);
   const writes = [...(changesLoadout ? [['sp.pref.loadout', JSON.stringify(preparePresetLoadout(next.byChar, next.ops))]] : []),
     ...(parts.skins ? [['sp.pref.skins', JSON.stringify(next.skins)]] : []),
-    ...(parts.skinRandom || parts.skinLocks ? [['sp.pref.skinRandom', JSON.stringify(next.random)]] : []),
+    ...(random ? [['sp.pref.' + SKIN_RANDOM_PREF, JSON.stringify(random.value)]] : []),
     ...(parts.ownership && snapshot.ownership !== undefined ? [['sp.pref.ownership', JSON.stringify(preparePresetOwnership(next.notOwnedChars))]] : [])];
   atomicWrite(writes, storage);
   if (changesLoadout) publishPresetLoadout(next.byChar, next.ops);
   if (parts.skins) skinsStore.set({ skins: next.skins });
-  if (parts.skinRandom || parts.skinLocks) skinRandomStore.set(next.random);
+  random?.commit();
   if (parts.ownership && snapshot.ownership !== undefined) publishPresetOwnership(next.notOwnedChars);
 }
 

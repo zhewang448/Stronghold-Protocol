@@ -188,3 +188,4 @@ export function resolveScriptRefs(entry, index) {
   }
   return { refs, anims };
 }
+

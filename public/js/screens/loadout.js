@@ -89,7 +89,7 @@ import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { copyText } from '../ui/clipboard.js';
 import { toast } from '../ui/toasts.js';
 import { useLoadoutPresets, usePresetRosters, readyOperatorScope } from '../ui/loadoutPresets.js';
-import { applyTransferredSnapshot, presetPermissions, validateTransferChoices } from '../ui/loadoutPresetsState.js';
+import { applyTransferredSnapshot, presetPermissions, presetPartLocked, presetPartsLocked, validateTransferChoices } from '../ui/loadoutPresetsState.js';
 import { transferPayload, parseTransfer, transferParts, restrictTransferScope } from '../ui/loadoutTransferModel.js';
 import { VERSIONS } from '../../../shared/versions.js';
 import { pageVersion } from '../content.js';
@@ -1026,7 +1026,7 @@ function LoadoutScreen({ st }) {
     transferScope = readyOperatorScope(io.scopeMode, io.scopeVersions, versionRosters);
   }
   const scopeReady = !io?.scopeMode || io.scopeMode === 'all' || !!transferScope;
-  const ioText = selectiveExport ? scopeReady ? JSON.stringify(transferPayload({ ...io.snapshot, random: { ...io.snapshot.random, locked: io.snapshot.locks } }, exportParts, transferScope,
+  const ioText = selectiveExport ? scopeReady ? JSON.stringify(transferPayload(io.snapshot, exportParts, transferScope,
     { now: io.now, upstream: upstreamExport }), null, 2) : '' : io?.text ?? '';
   const importData = selectiveImport ? parseTransfer(ioText) : null;
   let importEnvelope = null;
@@ -1034,7 +1034,8 @@ function LoadoutScreen({ st }) {
   const availableImportParts = transferParts(importData);
   const importParts = selectiveImport ? Object.fromEntries(EXPORT_PARTS.map(([key]) => [key, !!availableImportParts[key] && (io.parts?.[key] ?? true)])) : {};
   const importScope = importData?.ok ? restrictTransferScope(importData.scope || null, transferScope) : null;
-  const importLocked = !presetPermissions().loadout && ['skills', 'modules', 'potential', 'cultivate'].some(key => importParts[key]) || !presetPermissions().ownership && importParts.ownership;
+  const permissions = presetPermissions();
+  const importLocked = presetPartsLocked(importParts, permissions);
   const canImport = !selectiveImport || (importData.ok && Object.values(importParts).some(Boolean) && scopeReady && !importLocked
     && (!importScope || importScope.charIds.length > 0));
   const exportData = selectiveExport && ioText ? JSON.parse(ioText) : null;
@@ -1052,7 +1053,7 @@ function LoadoutScreen({ st }) {
       : { mode: 'export', kind: 'loadout', format: 'native', now: Date.now(), scopeMode: 'all', scopeVersions: [pageVersion()],
         parts: { skills: true, modules: true, potential: true, cultivate: true, skins: true, skinRandom: false, skinLocks: false },
         snapshot: { byChar: loadoutStore.get().byChar || {}, ops: loadoutStore.get().ops || {}, skins: skinsStore.get().skins,
-          random: { scope: skinRandomStore.get().scope, auto: skinRandomStore.get().auto }, locks: skinRandomStore.get().locked, notOwnedChars: loadoutStore.get().notOwnedChars || [] } });
+          random: skinRandomStore.saved(), notOwnedChars: loadoutStore.get().notOwnedChars || [] } });
   const openImport = () => setIo({ mode: 'import', kind: tab, text: '', scopeMode: 'all', scopeVersions: [pageVersion()] });
   const ioCopy = async () => {
     if (!canExport) return;
@@ -1127,7 +1128,7 @@ function LoadoutScreen({ st }) {
     <legend>${t('干员范围')}</legend>
     <label class="lo-export__format"><select aria-label=${t('调配文件干员范围')} data-testid="loadout-transfer-mode" value=${io.scopeMode || 'all'} disabled=${upstreamExport}
       onChange=${e => setIo({ ...io, scopeMode: e.currentTarget.value, error: null })}>
-      <option value="all">${t(selectiveImport ? '文件记录的全部干员' : '全部已保存配置')}</option>
+      <option value="all">${selectiveImport ? t('文件记录的全部干员') : t('全部已保存配置')}</option>
       <option value="roster">${t('所选版本的全部干员')}</option><option value="exclusive" disabled=${!complete}>${t('所选版本的独有干员')}</option>
     </select></label>
     ${!complete ? html`<p class="lo-io__hint">${t('本服未开放全部版本，无法判断哪些干员为版本独有。')}</p>` : null}
@@ -1473,7 +1474,7 @@ function LoadoutScreen({ st }) {
           : html`<p class="lo-io__hint" role="status">${ioText.trim() ? importData.error : t('粘贴或选择文件后，将显示可导入内容与范围。')}</p>`}
         <div class="lo-export__parts">${EXPORT_PARTS.map(([key, label]) => html`<label class=${!availableImportParts[key] ? 'is-disabled' : ''}>
           <input type="checkbox" data-import-part=${key} checked=${!!importParts[key]} disabled=${!availableImportParts[key]}
-            onChange=${e => setIo({ ...io, parts: { ...importParts, [key]: e.currentTarget.checked }, error: null })} />${t(label)}</label>`)}</div>
+            onChange=${e => setIo({ ...io, parts: { ...importParts, [key]: e.currentTarget.checked }, error: null })} />${t(label)}${presetPartLocked(key, permissions) ? ' · ' + t('本局已锁定') : ''}</label>`)}</div>
         <p class="lo-io__hint">${t('仅导入勾选内容；未勾选和文件未包含的部分保持不变。')}</p>
         ${importLocked ? html`<p class="lo-io__hint" role="status">${t('当前阶段已锁定所选配置，请取消锁定部分后重试。')}</p>` : null}
         ${io.error ? html`<p class="lp-error" role="alert">${io.error}</p>` : null}</fieldset>` : null}

@@ -1,4 +1,4 @@
-// Capacity rules shared by the server and browser. See docs/PLAYER_CAPACITY.md for the fork's rules.
+// Capacity rules shared by the server and browser. See docs/EXPANDED-COOP.md for the fork's rules.
 import { BASE_SEATS, MAX_SEATS, MAX_DRAFT_CARDS } from './constants.js';
 
 export const MIN_COOP_DRAFT_CARDS = MAX_DRAFT_CARDS;

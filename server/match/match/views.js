@@ -186,13 +186,6 @@ export class MatchViews {
         return v;
       }),
     };
-    // Full public snapshots replace the previous state. Omit inactive protection fields from the normal hot path;
-    // their absence in the recovery snapshot also clears the client's frozen state.
-    if (this.emergencyFrozen) {
-      v.emergencyFrozen = true;
-      v.emergencyFrozenAt = this.emergencyFrozenAt;
-      v.emergencyReason = this.emergencyReason;
-    }
     if (this.offers.length) v.offers = this.offerViews();
     if (this.rescueWindow) v.rescue = { id: this.rescueWindow.id, round: this.rescueWindow.round, deadline: this.rescueWindow.deadline,
       eligible: this.rescueWindow.eligible.slice(), targets: this.rescueWindow.targets.filter(id => this.players.get(id)?.pendingRescue && !this.players.get(id)?.left) };

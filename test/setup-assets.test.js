@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { dynamicRepairIds } from '../tools/fetch-assets.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const URLS = ['/assets/sample%20art.png', '/fonts/sample.woff2'];
@@ -52,6 +53,37 @@ for (const kind of ['directory', 'empty', 'missing', 'file']) {
     });
   });
 }
+
+test('setup detects an existing install missing the extension packages or browser markdown renderer', async t => {
+  const { root, setup } = await fixture(t, 'file');
+  assert.ok(setup.checkDeps().ok && setup.checkVendor().ok);
+  for (const name of ['marked', 'undici']) fs.unlinkSync(path.join(root, 'node_modules', name, 'package.json'));
+  fs.unlinkSync(path.join(root, 'public/vendor/marked.module.js'));
+  assert.deepEqual(setup.checkDeps().missing.sort(), ['marked', 'undici']);
+  assert.deepEqual(setup.checkVendor().missing, ['marked.module.js']);
+});
+
+test('startup checks and automatic repair share the host animation choice without exempting stills', async t => {
+  const { root, setup, put } = await fixture(t, 'file');
+  const dir = '/assets/dynamic/skin/';
+  const dynamic = { skel: dir + 'anim.skel', textures: [dir + 'page.png'], installationFiles: [dir + 'source.atlas'] };
+  const manifest = { chars: { char: { skins: { skin: { portrait: dir + 'portrait.png', dynamic } } } } };
+  put('data/assets.json', JSON.stringify(manifest));
+  put('docs/research/dynamic-illustrations.json', JSON.stringify({ skins: { skin: { charId: 'char' } } }));
+  assert.deepEqual(setup.checkAssets().sample, [dir + 'portrait.png']);
+  put('public' + dir + 'portrait.png', 'still');
+  assert.ok(setup.checkAssets({ inspectIndex: true }).ok);
+  assert.deepEqual(await dynamicRepairIds(root, manifest), []);
+  put('logs/release-download-options.json', '{"includeDynamic":true}');
+  assert.equal(setup.checkAssets().missing, 3);
+  assert.deepEqual(await dynamicRepairIds(root, manifest), ['skin']);
+  put('public' + dynamic.skel, 'installed animation');
+  fs.unlinkSync(path.join(root, 'logs/release-download-options.json'));
+  assert.equal(setup.checkAssets().missing, 2, 'an old install with a skeleton keeps automatic repair');
+  put('logs/release-download-options.json', '{"includeDynamic":false}');
+  assert.ok(setup.checkAssets().ok);
+  assert.deepEqual(await dynamicRepairIds(root, manifest), []);
+});
 
 test('desktop asset check distinguishes missing indexed models from stale index entries', async (t) => {
   const { setup, put } = await fixture(t, 'missing');

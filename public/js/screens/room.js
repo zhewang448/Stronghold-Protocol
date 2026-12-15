@@ -592,6 +592,7 @@ export function RoomScreen() {
   if (!room) return null;
   const myReady = !!facts.mine?.ready;
   const info = room.modeId && !firepower ? modeInfo(room.modeId) : difficultyInfo(room.mode, room.difficulty, { random: firepower, variant });
+  const soloBrief = soloTimeMsgid('brief', { timed: soloTimedOf(getConfig(), roomVersion(room)), unlimited: room.soloUnlimited === true });
   const variantName = variant === 'endurance' ? t('持久鏖战') : variant === 'marathon' ? t('最长时赛') : t('快速突袭');
   const modeName = firepower ? `${RANDOM_MODE_NAME} · ${variantName}` : coop ? t('同盟模拟') : t('独立模拟');
   const searchElapsed = room.matching?.startedAt ? Math.max(0, (serverNow() - room.matching.startedAt) / 1000) : 0;
@@ -774,7 +775,7 @@ export function RoomScreen() {
         <ul>
           ${info.effects.map((e) => html`<li key=${e}>${e}</li>`)}
           <li>${t('共')} <b class="num">${info.rounds}</b> ${tc('rounds', '回合')}${info.hidden ? t('，满足条件时进入隐秘核心') : ''}</li>
-          <li>${t(soloTimeMsgid('brief', { timed: soloTimedOf(getConfig(), roomVersion(room)), unlimited: room.soloUnlimited === true }) || '独立模拟中休整期与机变阶段不限时')}</li>
+          ${soloBrief ? html`<li>${t(soloBrief)}</li>` : null}
         </ul>
       </aside>`}
     </main>

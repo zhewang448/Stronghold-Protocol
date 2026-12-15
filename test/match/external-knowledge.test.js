@@ -1,6 +1,5 @@
-import { llmIntegrationEnabledNow as v033DevAiEnabled } from '../../server/match/llmGate.js';
-const test = (...args) => { if (v033DevAiEnabled) return nativeTest(...args); const fn = args.pop(); const options = typeof args[1] === 'object' ? args.pop() : {}; return nativeTest(args[0], { ...options, skip: 'external AI deferred by extension rollout' }, fn); };
-import {  test as nativeTest  } from 'node:test';
+import { test } from 'node:test';
+import { externalHost } from './externalFixture.js';
 import assert from 'node:assert/strict';
 import { knowledgePack, interestDigest } from '../../server/ai/knowledge.js';
 import { makeMatch, DATA, give } from './harness.js';
@@ -80,7 +79,7 @@ test('digest uses wire-visible names, progress, positions and public scouting, n
   for (const a of o.digest.actions) assert.equal(validateC2S(a.intent), null, a.text);
 });
 
-test('short action IDs map only to their observation and use ordinary human semantic validation', t => {
+test('short action IDs map only to their observation and use ordinary human semantic validation', externalHost, t => {
   const h = makeMatch({ mode: 'solo', fake: true, botStrategy: 'external', externalReplay: true,
     seats: [{ seat: 0, playerId: 'ai_0', name: 'AI', isBot: true }] });
   t.after(() => h.m.dispose()); h.start();

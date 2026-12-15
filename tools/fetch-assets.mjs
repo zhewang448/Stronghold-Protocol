@@ -73,7 +73,7 @@ import {
   processModels, findLocalEnemyModels, findLocalTokenModels, localSpineMeta, loadLocalSpines, LOCAL_ENEMY_SPINES_FILE,
   LOCAL_TOKEN_SPINES_FILE, LOCAL_ENEMY_SPINE_DIR, LOCAL_TOKEN_SPINE_DIR,
 } from './assets/spine.mjs';
-import { collectLeaves, downloadLeaves, resolveTemplate, totalBytes, contentHash, droppedEntries, assetReferences, MANIFEST_VERSION } from './assets/manifest.mjs';
+import { collectLeaves, downloadLeaves, resolveTemplate, totalBytes, contentHash, droppedEntries, assetReferences, includeDynamicArt, MANIFEST_VERSION } from './assets/manifest.mjs';
 import { fontJobs, buildFonts } from './assets/fonts.mjs';
 import { statsTemplateJobs } from './assets/stats-template.mjs';
 import { skelParserAvailable } from './assets/skel.mjs';
@@ -405,6 +405,16 @@ async function syncLocalSpines(opts, kind) {
   return committed;
 }
 
+export async function dynamicRepairIds(root, current) {
+  if (!current || !includeDynamicArt(root)) return [];
+  const registry = JSON.parse(await readFile(join(root, 'docs/research/dynamic-illustrations.json'), 'utf8'));
+  return Object.entries(registry.skins).filter(([id, r]) => {
+    const rec = current.chars?.[r.charId];
+    const dynamic = r.field ? rec?.[r.field] : rec?.skins?.[id]?.dynamic;
+    return dynamic && (!dynamic.installationFiles || [...assetReferences(dynamic)].some(p => !existsSync(join(root, 'public/assets', p))));
+  }).map(([id]) => id);
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) { log(HELP); return 0; }
@@ -509,20 +519,13 @@ async function main() {
     try { current = JSON.parse(await readFile(MANIFEST, 'utf8')); } catch (e) { log(`[manifest] the current ${relative(ROOT, MANIFEST)} is unreadable (${e.message}): replaced`); }
   }
   let dynamicRepair = { installed: [], failed: [], warnings: [] };
-  if (current) {
-    const registry = JSON.parse(await readFile(join(ROOT, 'docs/research/dynamic-illustrations.json'), 'utf8'));
-    const repairIds = Object.entries(registry.skins).filter(([id, r]) => {
-      const rec = current.chars?.[r.charId];
-      const dynamic = r.field ? rec?.[r.field] : rec?.skins?.[id]?.dynamic;
-      return dynamic && (!dynamic.installationFiles || [...assetReferences(dynamic)].some(p => !existsSync(join(ASSETS, p))));
-    }).map(([id]) => id);
-    if (repairIds.length) {
-      const { installDynamicIllustrations } = await import('./install-dynamic-illustrations.mjs');
-      dynamicRepair = await installDynamicIllustrations(repairIds, { root: ROOT, offline: opts.offline, log,
-        inputManifest: current, writeManifest: false, addOnly: opts.addOnly });
-      // A failed optional repair remains a reported gap; its static fallback and
-      // previous identity survive and are never treated as an unreferenced file.
-    }
+  const repairIds = await dynamicRepairIds(ROOT, current);
+  if (repairIds.length) {
+    const { installDynamicIllustrations } = await import('./install-dynamic-illustrations.mjs');
+    dynamicRepair = await installDynamicIllustrations(repairIds, { root: ROOT, offline: opts.offline, log,
+      inputManifest: current, writeManifest: false, addOnly: opts.addOnly });
+    // A failed optional repair remains a reported gap; its static fallback and
+    // previous identity survive and are never treated as an unreferenced file.
   }
 
   // Fonts (--add-only: not rebuilt — public/fonts may be another checkout's; the manifest keeps its current entry)

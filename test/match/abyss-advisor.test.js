@@ -1,9 +1,8 @@
-import { llmIntegrationEnabledNow as v033DevAiEnabled } from '../../server/match/llmGate.js';
-const test = (...args) => { if (v033DevAiEnabled) return nativeTest(...args); const fn = args.pop(); const options = typeof args[1] === 'object' ? args.pop() : {}; return nativeTest(args[0], { ...options, skip: 'external AI deferred by extension rollout' }, fn); };
 // §35.63: 终极 cycle 2 — the example agent's choice-only calls, length retry and choice-name check, the digest's copy /
 // level / enemy-scale rows, core-bond mains for carries, the executor's guards for plan seats, and the bots' level
 // curve and layer trade.
-import {  test as nativeTest  } from 'node:test';
+import { test } from 'node:test';
+import { replayAdvisor } from './externalFixture.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createLLMAgent, CHOICE_TASK, RETRY_TEXT, checkChoiceName } from '../../tools/ai/llm-agent.mjs';
@@ -11,7 +10,7 @@ import { compactDigest, levelOptions } from '../../tools/ai/llm-context.mjs';
 import { buildPlaybook } from '../../server/ai/playbook.js';
 import { strategyCandidates } from '../../server/ai/strategy.js';
 import { carryPlan } from '../../server/match/externalAI.js';
-import { advisorProtected } from '../../server/match/aiEconomy.js';
+import { planProtected } from '../../server/match/aiEconomy.js';
 import { sellWeakestHand, buyLoopSteps, levelUp } from '../../server/match/bot.js';
 import { DATA, makeMatch, give, legalTileFor } from './harness.js';
 
@@ -100,16 +99,15 @@ test('a carried plan keeps only the funds direction of its economy', () => {
 });
 
 function planSeat(t, plan) {
-  const h = makeMatch({ mode: 'solo', difficulty: 'ABYSS', fake: true, botStrategy: 'external', externalReplay: true,
-    externalAI: { mode: 'plan' } });
+  const h = makeMatch({ mode: 'solo', difficulty: 'ABYSS', fake: true });
   t.after(() => h.m.dispose()); h.start().toPrep();
   const m = h.m, ps = m.order[0];
-  m.externalAI.planFor = () => plan;
+  replayAdvisor(m, plan);
   ps.funds = 0; ps.shop.slots = []; ps.shop.frozen = false;
   return { m, ps, ids: m.gd.visibleChess.filter(id => m.pool.has(id)) };
 }
 
-test('a crowded R9+ bench frees keep-listed low tiers, and a full protected hand never sheds a tier 5/6 carry', t => {
+test('a crowded R9+ bench frees keep-listed low tiers, and a full keep-listed hand of tier 5/6 carries sheds none', t => {
   const { m, ps, ids } = planSeat(t, { keep: [] });
   const t2 = ids.find(id => m.gd.tierOf(id) === 2), t5 = ids.filter(id => m.gd.tierOf(id) >= 5);
   const plan = { keep: [t2] };
@@ -117,12 +115,12 @@ test('a crowded R9+ bench frees keep-listed low tiers, and a full protected hand
   m.round = 9;
   give(m, ps, t2);
   const low = ps.hand.find(p => p?.id === t2);
-  assert.ok(advisorProtected(m, ps, low), 'keep-listed with a roomy bench');
+  assert.ok(planProtected(m, ps, low), 'keep-listed with a roomy bench');
   for (const id of t5) { if (!ps.hand.some(p => !p)) break; give(m, ps, id); }
   assert.equal(ps.hand.filter(p => !p).length, 0);
-  assert.equal(advisorProtected(m, ps, low), false, 'crowded: the keep-listed tier 2 may go');
+  assert.equal(planProtected(m, ps, low), false, 'crowded: the keep-listed tier 2 may go');
+  // §37.71: released, not singled out: the shed then sells by legacy piece value
   assert.ok(sellWeakestHand(m, ps, { handOnly: true }));
-  assert.ok(!ps.hand.some(p => p?.uid === low.uid));
   plan.keep = ps.hand.filter(Boolean).map(p => p.id);
   m.round = 3;
   const before = ps.allChess().length;
@@ -141,15 +139,18 @@ function legacySeat(t) {
   return { m, ps };
 }
 
-test('bots aim for level 5 at round 9 and level 6 at round 11', t => {
+test('bots aim for level 5 at round 9 and stay there (§37.38: no level 6)', t => {
   const { m, ps } = legacySeat(t);
   const ids = DATA.chess ? Object.values(DATA.chess).filter(c => c.visible && !c.isGolden && c.tier <= 2).map(c => c.chessId) : [];
   for (const id of ids.slice(0, ps.deployCap)) give(m, ps, id, 'hand');
-  for (const [round, from, to] of [[9, 4, 5], [11, 5, 6], [8, 4, 4]]) {
+  for (const [round, from, to] of [[9, 4, 5], [11, 5, 5], [13, 5, 5], [8, 4, 4]]) {
     m.round = round; ps.shop.level = from; ps.shop.upgradePrice = 5; ps.funds = 6;
     levelUp(m, ps);
     assert.equal(ps.shop.level, to, `R${round}: level ${from} → ${to}`);
   }
+  m.round = 12; ps.shop.level = 5; ps.shop.upgradePrice = 5; ps.funds = 100;
+  levelUp(m, ps);
+  assert.equal(ps.shop.level, 5, 'rich at level 5: still no level 6');
 });
 
 test('the layer trade buys a 获得时 layer unit of two active bonds and sells it again when the lineup does not take it', t => {

@@ -1,6 +1,5 @@
-import { llmIntegrationEnabledNow as v033DevAiEnabled } from '../../server/match/llmGate.js';
-const test = (...args) => { if (v033DevAiEnabled) return nativeTest(...args); const fn = args.pop(); const options = typeof args[1] === 'object' ? args.pop() : {}; return nativeTest(args[0], { ...options, skip: 'external AI deferred by extension rollout' }, fn); };
-import {  test as nativeTest  } from 'node:test';
+import { test } from 'node:test';
+import { externalHost } from './externalFixture.js';
 import assert from 'node:assert/strict';
 import { makeMatch, DATA, give, giveItem, checkInvariants } from './harness.js';
 import { validPlan, planPlacementWeight } from '../../server/match/aiPlan.js';
@@ -41,7 +40,7 @@ test('owner config defaults direct, enables plan/knowledge explicitly and reject
   assert.throws(() => externalConfig({ language: '../key' }, {}, true));
 });
 
-test('accepted plan weights procurement, units, bonds and items without extra RNG draws', t => {
+test('accepted plan weights procurement, units, bonds and items without extra RNG draws', externalHost, t => {
   const { m } = fixture(t), ps = m.order[0];
   const id = ps.shop.slots.find(s => s?.kind === 'chess').id;
   const before = buyScoreOf(m, ps, id), rng = m.rngBots.state();
@@ -60,7 +59,7 @@ test('accepted plan weights procurement, units, bonds and items without extra RN
   m.round++; assert.equal(m.externalAI.planFor(ps), null);
 });
 
-test('plan keeps items and explicit level hold; impossible wishes still reach Ready legally', t => {
+test('plan keeps items and explicit level hold; impossible wishes still reach Ready legally', externalHost, t => {
   const h = fixture(t), { m } = h, ps = m.order[0];
   const item = giveItem(m, ps, 'chess_item_1_01_e_a');
   send(m, { buy: ['missing'], keep: ['missing'], sell: ['missing'], items: { keep: [item.id] },
@@ -71,7 +70,7 @@ test('plan keeps items and explicit level hold; impossible wishes still reach Re
   assert.ok(ps.deployCount > 0); checkInvariants(m); assert.deepEqual(h.logs.error, []);
 });
 
-test('once per prep round, including reschedules, and invalid plans use unweighted legacy', t => {
+test('once per prep round, including reschedules, and invalid plans use unweighted legacy', externalHost, t => {
   const h = fixture(t), { m } = h, ps = m.order[0], job = pending(m);
   assert.equal(m.externalAI.start(ps, { kind: job.kind, valid: job.valid, complete: job.complete, fallback: job.fallback }), true, 'still waiting, do not begin legacy concurrently');
   assert.equal(m.externalAI.jobs.size, 1);
@@ -83,13 +82,13 @@ test('once per prep round, including reschedules, and invalid plans use unweight
   assert.equal(m.externalAI.jobs.size, 0); assert.equal(m.externalAI.seq, 2);
 });
 
-test('advisor level policy obeys band carry-over reserve and remains validated', t => {
+test('advisor level policy obeys band carry-over reserve and remains validated', externalHost, t => {
   const { m } = fixture(t), ps = m.order[0]; ps.bandId = 'band_cannot'; ps.funds = 20;
   send(m, { economy: { level: 3, reserve: 10 } });
   levelUp(m, ps); assert.ok(ps.shop.level > 1 && ps.shop.level <= 3); assert.ok(ps.funds >= 10);
 });
 
-test('a late plan cannot restore preferences after leaving its prep phase', t => {
+test('a late plan cannot restore preferences after leaving its prep phase', externalHost, t => {
   const h = fixture(t), { m } = h, ps = m.order[0], job = pending(m);
   m.endPrep(); const funds = ps.funds;
   m.externalReply(job.id, { v: 'sp-ai/1', id: job.id, plan: { economy: { level: 6 } } }, false);
@@ -97,7 +96,7 @@ test('a late plan cannot restore preferences after leaving its prep phase', t =>
   assert.equal(m.externalAI.jobs.size, 0);
 });
 
-test('a mismatched hello acknowledgement falls back without sending a decision or advancing virtual time', async t => {
+test('a mismatched hello acknowledgement falls back without sending a decision or advancing virtual time', externalHost, async t => {
   let calls = 0;
   const server = http.createServer((req, res) => {
     let body = ''; req.on('data', c => { body += c; }); req.on('end', () => {
@@ -116,7 +115,7 @@ test('a mismatched hello acknowledgement falls back without sending a decision o
   assert.ok(h.m.order[0].bandId); assert.equal(h.m.externalAI.jobs.size, 0);
 });
 
-test('a restarted stdio child receives knowledge again before its next plan', async t => {
+test('a restarted stdio child receives knowledge again before its next plan', externalHost, async t => {
   const h = makeMatch({ mode: 'solo', fake: true, botStrategy: 'external',
     seats: [{ seat: 0, playerId: 'ai_0', name: 'AI', isBot: true }],
     externalAI: { mode: 'plan', transport: 'stdio', command: [process.execPath, 'tools/ai/stdio.mjs'], timeoutMs: 5000 } });
@@ -128,7 +127,7 @@ test('a restarted stdio child receives knowledge again before its next plan', as
   assert.notEqual(ai.transport.child, old); assert.equal(ai.metrics.helloCalls, 2); assert.equal(ai.metrics.fallbacks, 0);
 });
 
-test('accepted advisor plans and short draft IDs replay offline with identical state and RNG', t => {
+test('accepted advisor plans and short draft IDs replay offline with identical state and RNG', externalHost, t => {
   const entries = [];
   const h = fixture(t, { test: true, botSliceMs: 0.001, botRehearsal: 1,
     log: { info(line) { if (line.startsWith('[test-input ')) entries.push(JSON.parse(line.slice(line.indexOf(']') + 2))); } } });
@@ -142,7 +141,7 @@ test('accepted advisor plans and short draft IDs replay offline with identical s
   assert.equal(replay.externalAI.inflight.size, 0); assert.equal(replay.externalAI.transport, null);
 });
 
-for (const transport of ['http', 'stdio']) test(`advisor ${transport}: one hello shared by seats, one prep call per round and real IO`, async t => {
+for (const transport of ['http', 'stdio']) test(`advisor ${transport}: one hello shared by seats, one prep call per round and real IO`, externalHost, async t => {
   let config;
   if (transport === 'http') {
     const server = exampleServer(); server.listen(0, '127.0.0.1'); await once(server, 'listening');
@@ -160,7 +159,7 @@ for (const transport of ['http', 'stdio']) test(`advisor ${transport}: one hello
   assert.equal(ai.inflight.size, 0);
 });
 
-test('§35.62 plan mode: a late prep keeps the last accepted direction; only protocol errors count toward the limit', t => {
+test('§35.62 plan mode: a late prep keeps the last accepted direction; only protocol errors count toward the limit', externalHost, t => {
   const h = fixture(t), { m } = h, ps = m.order[0];
   const id = ps.shop.slots.find(s => s?.kind === 'chess').id;
   const bond = ps.gd.chess(id).bonds.find(b => !m.gd.modeInactiveBonds.has(b));
@@ -189,7 +188,7 @@ test('§35.62 plan mode: a late prep keeps the last accepted direction; only pro
   checkInvariants(m); assert.deepEqual(h.logs.error, []);
 });
 
-test('§35.62 the plan\'s primary core bond leads legacy\'s focus before a member is owned', t => {
+test('§35.62 the plan\'s primary core bond leads legacy\'s focus before a member is owned', externalHost, t => {
   const { m } = fixture(t), ps = m.order[0];
   const owned = new Set(ps.allChess().flatMap(p => ps.gd.chess(p.id)?.bonds || []));
   const id = m.gd.bondIds.find(b => m.gd.bond(b)?.isCore && !m.gd.modeInactiveBonds.has(b) && !owned.has(b));

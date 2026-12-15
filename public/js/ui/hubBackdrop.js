@@ -1,5 +1,5 @@
 import { audio } from '../audio.js';
-// Lobby hub backdrop: the season's original scene by default, or one of the procedural scenes — 夜巡, 霜原,
+// Lobby hub backdrop: the season's original scene by default, or one of the procedural scenes — 霜原,
 // 烬野, 静默 — or the player's own picture. A picture is downscaled on this device and kept in IndexedDB (never
 // uploaded); the choice and its dim / blur / overlay / motion settings are a localStorage pref. The ridges and the
 // stronghold silhouette are generated from fixed seeds, so every visit draws the same skyline.
@@ -43,11 +43,13 @@ export function loadBackdropPref(raw = loadPref(PREF_KEY, null)) {
 }
 function migrateBackdropPref(stored) {
   const legacy = loadPref('lobby.media', null);
-  return {
-    ...(THEME_IDS.includes(legacy?.scene) ? { theme: legacy.scene } : {}),
+  const pref = {
+    ...(legacy?.scene === 'night' || THEME_IDS.includes(legacy?.scene) ? { theme: legacy.scene } : {}),
     ...(Number.isFinite(legacy?.dim) ? { dim: Math.round(legacy.dim * 100) } : {}),
     ...(stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}),
   };
+  if (pref.theme === 'night') pref.theme = 'official';
+  return pref;
 }
 export const backdropPreferences = createClientPreferenceStore({ prefix: 'hubBackdrop', preference: PREF_KEY, migrate: migrateBackdropPref, normalize: loadBackdropPref });
 
@@ -303,16 +305,35 @@ function Scene({ theme }) {
 }
 
 export const MAX_VIDEO_BYTES = 60 * 1024 * 1024;
-async function validateVideo(file) {
-  if (!file.size || file.size>MAX_VIDEO_BYTES) throw Error('视频大小上限为 60MB');
-  if (!/\.(mp4|webm|m4v)$/i.test(file.name||'')) throw Error('请选择 MP4 或 WebM 视频');
-  const type=file.type||(/\.webm$/i.test(file.name)?'video/webm':'video/mp4');
-  const blob=new Blob([file],{type}),url=URL.createObjectURL(blob),v=document.createElement('video');v.preload='metadata';v.muted=true;
-  try {await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error(t('视频读取超时，请换一个文件'))),12000);
-    v.onloadedmetadata=()=>{clearTimeout(t);if(!Number.isFinite(v.duration)||v.duration<=0||!v.videoWidth||!v.videoHeight)reject(Error(t('视频文件无效')));
-      else if(v.videoWidth*v.videoHeight>1920*1080||Math.max(v.videoWidth,v.videoHeight)>1920)reject(Error(t('请使用最高 1080p 的视频')));else resolve();};
-    v.onerror=()=>{clearTimeout(t);reject(Error(t('浏览器无法播放，请使用 H.264 MP4 或 WebM')));};v.src=url;
-  });return blob;} finally{v.onloadedmetadata=v.onerror=null;v.removeAttribute('src');v.load();URL.revokeObjectURL(url);}
+export async function validateVideo(file) {
+  if (!file.size) throw Error(t('视频文件无效'));
+  if (file.size > MAX_VIDEO_BYTES) throw Error(t('视频太大（上限 60MB）'));
+  if (!/\.(mp4|webm|m4v)$/i.test(file.name)) throw Error(t('请选择图片、MP4 或 WebM 视频'));
+  const type = /\.webm$/i.test(file.name) ? 'video/webm' : 'video/mp4';
+  const blob = new Blob([file], { type });
+  const video = document.createElement('video');
+  video.preload = 'metadata';
+  video.muted = true;
+  const url = URL.createObjectURL(blob);
+  let timer;
+  try {
+    await new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(Error(t('视频读取超时，请换一个文件'))), 12000);
+      video.onloadedmetadata = () => resolve();
+      video.onerror = () => reject(Error(t('浏览器无法播放，请使用 H.264 MP4 或 WebM')));
+      video.src = url;
+    });
+    const { duration, videoWidth, videoHeight } = video;
+    if (!Number.isFinite(duration) || duration <= 0 || !videoWidth || !videoHeight) throw Error(t('视频文件无效'));
+    if (videoWidth * videoHeight > 1920 * 1080 || Math.max(videoWidth, videoHeight) > 1920) throw Error(t('请使用最高 1080p 的视频'));
+    return blob;
+  } finally {
+    clearTimeout(timer);
+    video.onloadedmetadata = video.onerror = null;
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(url);
+  }
 }
 const videoSoundEvent = active => window.dispatchEvent(new CustomEvent('sp:lobby-video-audio',{detail:{active}}));
 function HubVideo({bg}) {

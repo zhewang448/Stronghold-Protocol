@@ -144,7 +144,8 @@ const S = await import("../../public/js/ui/loadoutPresetsState.js");
 const { loadoutStore } = await import("../../public/js/ui/loadoutSync.js");
 const { data } = await import("../../public/js/data.js");
 const { store } = await import("../../public/js/store.js");
-const { skinsStore } = await import("../../public/js/ui/skins.js");
+const { skinsStore, skinRandomStore } = await import("../../public/js/ui/skins.js");
+const { setClientPreferencePolicy } = await import("../../public/js/clientPreferences.js");
 const read = f => JSON.parse(fs.readFileSync(new URL("../../data/" + f, import.meta.url), "utf8"));
 const DEF = read("chess.json"), BACKUPS = read("backups.json"), OLD = read("versions/act1autochess/chess.json");
 function setup() {
@@ -188,6 +189,57 @@ test("phase lock prevents writes; cosmetic-only partial apply is allowed and doe
   const parts = Object.fromEntries(Object.keys(DEFAULT_PARTS).map(k => [k, k === "skins"]));
   assert.equal((await S.applyPreset(item, parts, [])).applied, true);
   assert.equal(readLibrary().activeId, null);
+});
+test('preset and file imports keep host-forced skin preferences out of sparse personal storage', async t => {
+  setup();
+  t.after(() => setClientPreferencePolicy(null));
+  const key = 'sp.pref.skinRandom';
+  const parts = { ...Object.fromEntries(Object.keys(DEFAULT_PARTS).map(k => [k, false])), skinRandom: true, skinLocks: true };
+  const incoming = { scope: 'unequipped', auto: false, locked: { char_199_yak: true } };
+  const lib = put(empty(), { snapshot: snapshotOf({ ...current, random: incoming }, parts) });
+  S.saveLibrary(lib);
+  const item = lib.items[0];
+  skinRandomStore.set({ scope: 'equipped', locked: { char_222_bpipe: true } });
+  const before = localStorage.getItem(key);
+  const pending = S.applyPreset(item, parts, []);
+  setClientPreferencePolicy({ defaults: { 'skinRandom.auto': true },
+    userControls: { 'skinRandom.scope': false, 'skinRandom.auto': false, 'skinRandom.locked': false } });
+  await assert.rejects(pending, { code: 'locked' });
+  assert.throws(() => S.applyTransferredSnapshot(item.snapshot, { ...parts, skinRandom: false }), { code: 'locked' });
+  assert.equal(localStorage.getItem(key), before);
+  const captured = S.capturePreset(parts, []).loadout.extension;
+  assert.deepEqual(captured.skinRandom, { scope: 'equipped', auto: false });
+  assert.deepEqual(captured.skinLocks, { char_222_bpipe: true });
+
+  setClientPreferencePolicy({ defaults: { 'skinRandom.auto': true }, userControls: { 'skinRandom.scope': false } });
+  const writes = t.mock.method(localStorage, 'setItem');
+  S.applyTransferredSnapshot(item.snapshot, { ...parts, skinRandom: false });
+  assert.equal(writes.mock.callCount(), 1);
+  const saved = { scope: 'equipped', locked: incoming.locked };
+  assert.deepEqual(JSON.parse(localStorage.getItem(key)), saved);
+  assert.deepEqual(skinRandomStore.saved(), saved);
+  assert.equal(skinRandomStore.get().auto, true);
+  setClientPreferencePolicy(null);
+  assert.deepEqual(skinRandomStore.get(), { ...saved, auto: false });
+  await S.applyPreset(item, parts, []);
+  assert.deepEqual(skinRandomStore.get(), incoming);
+  assert.deepEqual(JSON.parse(localStorage.getItem(key)), incoming);
+  assert.equal(writes.mock.calls.filter(call => call.arguments[0] === key).length, 2);
+});
+test('failed preset storage rolls back skin preferences without publishing them', async () => {
+  setup();
+  const parts = { ...DEFAULT_PARTS, skinRandom: true };
+  const lib = put(empty(), { snapshot: snapshotOf(current, parts) });
+  S.saveLibrary(lib);
+  skinRandomStore.set({ scope: 'equipped', auto: true });
+  const before = skinRandomStore.saved(), original = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = (key, value) => {
+    if (key === PRESETS_KEY && value !== localStorage.getItem(key)) throw new DOMException('quota', 'QuotaExceededError');
+    original(key, value);
+  };
+  await assert.rejects(S.applyPreset(lib.items[0], { ...parts, skins: false }, []), { code: 'storage' });
+  assert.deepEqual(skinRandomStore.saved(), before);
+  assert.deepEqual(JSON.parse(localStorage.getItem('sp.pref.skinRandom')), before);
 });
 test("failed application publishes no partial loadout or skins", async () => {
   const item = setup(), before = loadoutStore.get(), skins = skinsStore.get();

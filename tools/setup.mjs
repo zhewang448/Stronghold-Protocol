@@ -57,6 +57,8 @@ import readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validateSource } from './assets/network.mjs';
+import { includeDynamicArt } from './assets/manifest.mjs';
+import { isOptionalDynamicArt } from '../shared/dynamicDownload.js';
 import { EXPECTED_FX, EXPECTED_LOCAL_GROUPS, EXPECTED_SCENE } from './local-extract/expected.mjs';
 import { installedFxReferences, pluginFxGap } from '../server/plugins/fxReferences.js';
 import { pluginArtGap } from '../server/plugins/artReferences.js';
@@ -86,9 +88,9 @@ const NODE_URL = 'https://nodejs.org/zh-cn/download';
 export const DATA_FILES = ['config', 'chess', 'bonds', 'garrisons', 'items', 'bands', 'effects', 'choices',
   'enemies', 'factions', 'waves', 'stages', 'bosses', 'tokens', 'assets', 'backups', 'emotes'];
 /** Runtime packages that must be installed (package.json dependencies). */
-export const RUNTIME_PACKAGES = ['ws', 'pixi.js', 'pixi-spine', 'preact', 'htm'];
+export const RUNTIME_PACKAGES = ['ws', 'pixi.js', 'pixi-spine', 'preact', 'htm', 'marked', 'undici'];
 /** Vendor files the client cannot run without (tools/vendor.mjs; three.js is optional there). */
-export const VENDOR_REQUIRED = ['pixi.min.js', 'pixi-spine.js', 'preact.module.js', 'hooks.module.js', 'htm.module.js'];
+export const VENDOR_REQUIRED = ['pixi.min.js', 'pixi-spine.js', 'preact.module.js', 'hooks.module.js', 'htm.module.js', 'marked.module.js'];
 export const VENDOR_OPTIONAL = ['three.core.js', 'three.module.js'];
 
 const STATE_FILE = path.join(ROOT, '.cache', 'setup-state.json');
@@ -225,7 +227,8 @@ export function checkAssets({ inspectIndex = false } = {}) {
   const present = exists(path.join(pub, 'assets'));
   const m = readJson(path.join(ROOT, 'data', 'assets.json'));
   if (!m) return { ok: false, present, manifest: false, total: 0, missing: 0, sample: [], bytes: 0 };
-  const urls = [...new Set(manifestUrls(m))];
+  const dynamic = includeDynamicArt(ROOT);
+  const urls = [...new Set(manifestUrls(m))].filter(url => dynamic || !isOptionalDynamicArt('public' + url));
   const missing = [];
   for (const u of urls) {
     let st = null;
@@ -993,7 +996,8 @@ async function main() {
   // 6. local client (optional)
   if (opts.assets && !opts.check && fs.existsSync(path.join(ROOT, 'data/seat-art.json'))) {
     const catalogue = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/seat-art.json'), 'utf8'));
-    const missing = Object.values(catalogue.chars || {}).some(c => c.choices.some(s => !fs.existsSync(path.join(ROOT, 'public', s.portrait))));
+    const missing = Object.values(catalogue.chars || {}).some(c => c.choices.some(s =>
+      s.portrait.startsWith('/assets/seat-portrait/') && !fs.existsSync(path.join(ROOT, 'public', s.portrait))));
     if (missing) {
       const r = run(process.execPath, [path.join(ROOT, 'tools/install-seat-art.mjs')]);
       add(r.ok ? 'ok' : 'warn', '组队海报', r.ok ? '已补全' : '部分下载失败，可重跑 node tools/install-seat-art.mjs');

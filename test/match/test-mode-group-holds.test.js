@@ -44,7 +44,7 @@ for (const humans of [4, 8]) for (const phase of [PHASE.BAND_DRAFT, PHASE.SP_DRA
       for (const g of stage.groups) assert.equal(g.turnDeadline, 0, 'held turns have no countdown');
       assert.ok(m._testTimers(true).ok);
       for (const g of stage.groups) {
-        assert.equal(g.turnDeadline - m.sched.gameNow(), g.turnSeconds * 1000, 'deadline matches the armed delay');
+        assert.equal(g.turnDeadline - h.sched.now(), g.turnSeconds * 1000, 'deadline matches the armed delay');
       }
       assert.equal(m.deadline, humans === 4 ? stage.groups[0].turnDeadline : 0);
     } finally { m.dispose(); }

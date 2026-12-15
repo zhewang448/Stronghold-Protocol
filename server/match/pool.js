@@ -27,24 +27,36 @@ import { poolGroupSizes, poolCopyScale, validPoolOrder } from '../../shared/play
 export function createMatchPools(match, banned) {
   const { gd, order, poolOrder, independentPools } = match;
   const poolGroups = createPoolGroups(gd, order, { banned, independent: independentPools, poolOrder });
-  const draftGroups = independentPools || poolOrder ? createPoolGroups(gd, order, { banned }) : poolGroups;
+  const draftGroups = independentPools || poolOrder ? groupPlayers(order).map(groupInfo) : poolGroups;
   return { poolGroups, draftGroups };
 }
 
 /** Groups are fixed at match start and never reshuffled after eliminations. */
-export function createPoolGroups(gd, players, opts = {}) {
+function groupPlayers(players, opts = {}) {
   if (opts.poolOrder != null && (opts.independent || !validPoolOrder(opts.poolOrder, players))) throw new RangeError('invalid pool order');
-  const bySeat = new Map(players.map(p => [p.seat, p]));
-  const sorted = opts.poolOrder ? opts.poolOrder.map(i => bySeat.get(i)) : players.slice().sort((a, b) => a.seat - b.seat);
+  let sorted;
+  if (opts.poolOrder) {
+    const bySeat = new Map(players.map(p => [p.seat, p]));
+    sorted = opts.poolOrder.map(i => bySeat.get(i));
+  } else sorted = players.slice().sort((a, b) => a.seat - b.seat);
   const groupedSizes = poolGroupSizes(sorted.length);
-  const sizes = opts.independent === true ? sorted.map(() => 1) : groupedSizes;
+  if (opts.independent === true) return sorted.map(p => [p]);
   let offset = 0;
-  return sizes.map((size, i) => {
+  return groupedSizes.map(size => {
     const members = sorted.slice(offset, offset + size);
-    const playerIds = members.map((p) => p.playerId);
     offset += size;
-    const scale = poolCopyScale(size);
-    return { id: i + 1, playerIds, scale, pool: new SharedPool(gd, { ...opts, scale }),
+    return members;
+  });
+}
+
+function groupInfo(members, i) {
+  return { id: i + 1, playerIds: members.map(p => p.playerId), scale: poolCopyScale(members.length) };
+}
+
+export function createPoolGroups(gd, players, opts = {}) {
+  return groupPlayers(players, opts).map((members, i) => {
+    const { id, playerIds, scale } = groupInfo(members, i);
+    return { id, playerIds, scale, pool: new SharedPool(gd, { banned: opts.banned, scale }),
       itemPool: new SharedItemPool(gd, () => members, { scale }) };
   });
 }

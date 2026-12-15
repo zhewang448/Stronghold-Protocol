@@ -51,6 +51,12 @@ test('old lobby policies load into the live background fields without leaving re
   assert.equal(preferred.userControls['hubBackdrop.theme'], true);
   assert.equal(normalizeClientPreferencePolicy({ defaults: { 'lobbyMedia.backdrop': true } }).config.defaults['hubBackdrop.theme'], 'custom');
   assert.ok(normalizeClientPreferencePolicy({ defaults: { 'lobbyMedia.dim': 9 } }).error);
+  assert.ok(!CLIENT_PREFERENCE_FIELDS.find(f => f.key === 'hubBackdrop.theme').options.includes('night'));
+  for (const key of ['lobbyMedia.scene', 'hubBackdrop.theme']) {
+    const { config } = normalizeClientPreferencePolicy({ defaults: { [key]: 'night' }, userControls: { [key]: false } });
+    assert.equal(config.defaults['hubBackdrop.theme'], 'official');
+    assert.equal(config.userControls['hubBackdrop.theme'], false);
+  }
 });
 
 test('live lock uses the host default without touching sparse saved values, then restores them', t => {

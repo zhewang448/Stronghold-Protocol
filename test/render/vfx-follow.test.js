@@ -160,3 +160,4 @@ test('a finished effect goes back to the pool without its unit or its data, and 
   assert.equal(h2.effect.owner, other);
   assert.equal(ofx.stats().reused, 1);
 });
+

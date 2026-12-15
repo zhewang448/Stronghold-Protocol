@@ -11,13 +11,30 @@
 // caller prints that list, keeps it in .cache/assets-report.json and can turn it
 // into a failure (fetch-assets.mjs --strict / SP_ASSETS_STRICT).
 
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, statSync, readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { assetUrl, githubSourceUrl, mirrorUrl } from './sources.mjs';
 
 /** Manifest schema version (bump on breaking shape changes). */
 export const MANIFEST_VERSION = 1;
+
+export const downloadOptionsFile = root => join(root, 'logs/release-download-options.json');
+
+/** Shared by startup, asset repair and the host console. Older installs have no saved choice. */
+export function includeDynamicArt(root) {
+  try {
+    const saved = JSON.parse(readFileSync(downloadOptionsFile(root), 'utf8'));
+    if (typeof saved.includeDynamic === 'boolean') return saved.includeDynamic;
+  } catch { /* infer the legacy default from installed animation files */ }
+  function hasAnimation(directory) {
+    let entries;
+    try { entries = readdirSync(directory, { withFileTypes: true }); } catch { return false; }
+    return entries.some(entry => entry.isDirectory() ? hasAnimation(join(directory, entry.name))
+      : entry.isFile() && /\.(?:skel|json)$/.test(entry.name));
+  }
+  return hasAnimation(join(root, 'public/assets/dynamic'));
+}
 
 /** Final manifest references, including retained dynamic records and the source
  * pages/atlases needed to rebuild display derivatives during an offline repair. */

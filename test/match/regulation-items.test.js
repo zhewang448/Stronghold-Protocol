@@ -138,3 +138,4 @@ test('规程: 卫戍推荐信 waits for a free slot instead of replacing a worn 
   assert.equal(ps.temp.includes(letter), true, 'still in the equipment row');
   assert.equal((dealer.items || []).some((it) => it.id === LETTER), false);
 });
+

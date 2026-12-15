@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  GITHUB_REPO, PLAYER_MARKDOWN, PLAYER_NPM_SCRIPTS, playerPackageJson, playerPackageProblems, releaseTag, rewritePlayerDoc,
+  GITHUB_REPO, PLAYER_DOCS, PLAYER_MARKDOWN, PLAYER_NPM_SCRIPTS, playerPackageJson, playerPackageProblems, releaseTag, rewritePlayerDoc,
   selectTracked, trackedFiles,
 } from '../tools/package.mjs';
 import { RELEASE_TAG } from '../server/release-version.js';
@@ -70,6 +70,7 @@ function linkTarget(from, href) {
 }
 
 test('packaged copies of the shipped docs point unshipped relative links at the release tag', () => {
+  assert.equal(new Set(PLAYER_DOCS).size, PLAYER_DOCS.length, 'each player document ships once');
   const shipped = new Set(selectTracked(trackedFiles(ROOT)).keep);
   const version = pkg.version;
   const tag = releaseTag(version);

@@ -141,7 +141,6 @@ export class MatchIntents {
 
   /** Let the bot act for a (newly) bot-controlled seat in the current phase. */
   kickBot(ps) {
-    if (this.emergencyFrozen) return;
     if (!ps.botControlled || this.ended) return;
     this.offersChanged();
     if (this.phase === PHASE.INFO_CHECK && !ps.infoReady) { this.pickBotBondGroup(ps); ps.infoReady = true; this.markPublic(); this.maybeEndInfo(); }

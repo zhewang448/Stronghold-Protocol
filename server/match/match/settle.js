@@ -166,7 +166,7 @@ export class MatchSettle {
     const window = this.rescueWindow;
     if (this.phase !== PHASE.SETTLE || !window || !windowId || windowId !== window.id
       || round !== window.round || matchId !== `${this.roomCode}:${this.battlePrefix}`
-      || window.deadline > 0 && this.sched.gameNow() >= window.deadline) return fail(ERR.WRONG_PHASE);
+      || window.deadline > 0 && this.sched.now() >= window.deadline) return fail(ERR.WRONG_PHASE);
     const target = this.players.get(playerId);
     if (!window.eligible.includes(donor.playerId) || !donor.alive || donor.left || donor.isBot || donor.autoplay || !donor.connected || donor.lp < 11
       || !window.targets.includes(playerId) || !target?.pendingRescue || target.left || target.rescued) return fail(ERR.BAD_TARGET);

@@ -1,6 +1,5 @@
-import { llmIntegrationEnabledNow as v033DevAiEnabled } from '../../server/match/llmGate.js';
-const test = (...args) => { if (v033DevAiEnabled) return nativeTest(...args); const fn = args.pop(); const options = typeof args[1] === 'object' ? args.pop() : {}; return nativeTest(args[0], { ...options, skip: 'external AI deferred by extension rollout' }, fn); };
-import {  test as nativeTest  } from 'node:test';
+import { test } from 'node:test';
+import { replayAdvisor } from './externalFixture.js';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
@@ -217,9 +216,9 @@ test('repairs preserve useful fields, clamp numeric bounds and drop unknown IDs 
 });
 
 test('host feedback observes real successful buys, sales, merges and battle results for this seat only', t => {
-  const h = makeMatch({ humans: 2, fake: true, botStrategy: 'external', externalReplay: true, externalAI: { mode: 'plan' } });
+  const h = makeMatch({ humans: 2, fake: true });
   t.after(() => h.m.dispose()); h.start().toPrep();
-  const { m } = h, ps = m.order[0], other = m.order[1], ai = m.externalAI;
+  const { m } = h, ps = m.order[0], other = m.order[1], ai = replayAdvisor(m);
   ai.states.set(ps.playerId, {}); ai.states.set(other.playerId, {});
   const id = chessOfTier(1).find(id => m.gd.mergeCount(id) === 3);
   give(m, ps, id); give(m, ps, id); ps.funds = 20;

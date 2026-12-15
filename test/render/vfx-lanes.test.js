@@ -64,7 +64,7 @@ describe('live heatwave events carry the kit’s actual shots', () => {
     const out = [];
     const fx = h.b.fx.bind(h.b);
     h.b.fx = (k, p) => {
-      if (k === 'heatwave') out.push({ ...p, wave: u.mem.oxi.fire.wave, over: u.mem.oxi.fire.over });
+      if (k === 'heatwave') out.push({ ...p, wave: u.mem.oxi.waveSeq, over: u.mem.oxi.fire.over });
       return fx(k, p);
     };
     h.b.on('tick', () => { if (!u.skill.active && !out.length) { u.skill.gainSp(999); u.skill.activate('test'); } });

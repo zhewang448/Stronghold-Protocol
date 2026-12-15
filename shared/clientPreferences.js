@@ -68,7 +68,7 @@ export const CLIENT_PREFERENCE_FIELDS = Object.freeze([
   choice('skinRandom.scope', '皮肤随机范围', 'all', ['all', 'equipped', 'unequipped'], '外观'),
   bool('skinRandom.auto', '每局自动随机皮肤', false, '外观'),
   { key: 'skinRandom.locked', label: '皮肤锁定干员', default: {}, type: 'skinLocks', group: '外观' },
-  choice('hubBackdrop.theme', '大厅背景主题', 'official', ['official', 'night', 'frost', 'ember', 'calm', 'custom'], lobbyMediaGroup),
+  choice('hubBackdrop.theme', '大厅背景主题', 'official', ['official', 'frost', 'ember', 'calm', 'custom'], lobbyMediaGroup),
   number('hubBackdrop.dim', '大厅背景暗度（百分比）', 45, 0, 85, 1, lobbyMediaGroup),
   number('hubBackdrop.blur', '大厅背景模糊', 0, 0, 16, 1, lobbyMediaGroup),
   bool('hubBackdrop.overlay', '背景战术网格', true, lobbyMediaGroup),
@@ -123,6 +123,8 @@ function migrateLobbyPolicy(raw) {
   if (unlockedDefault(theme) && (custom || changedScene || oldThemeLocked)) {
     migrate(theme, custom ? 'custom' : oldScene, oldThemeLocked);
   }
+  // Both generations of console saves may still select the retired night scene.
+  if (defaults[theme] === 'night') defaults[theme] = 'official';
   const oldDimLocked = userControls[dim] === false;
   const oldDim = defaults[dim] ?? 0.35;
   const changedDim = Object.hasOwn(defaults, dim) && (!Object.hasOwn(defaults, darkness) || oldDim !== 0.35);

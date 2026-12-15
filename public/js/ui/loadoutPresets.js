@@ -2,18 +2,18 @@
 import { useEffect, useState } from "../../vendor/hooks.module.js";
 import { html, Button, Modal, Icon } from "./components.js";
 import { useStore } from "../store.js";
+import { clientPreferencePolicy } from "../clientPreferences.js";
 import { pageVersion } from "../content.js";
 import { VERSIONS } from "../../../shared/versions.js";
 import { t, N_ } from "../../../shared/i18n.js";
 import { loadoutStore } from "./loadoutSync.js";
 import { skinsStore, skinRandomStore } from "./skins.js";
 import { DEFAULT_PARTS, PRESETS_LIMIT, putPreset, renamePreset, deletePreset, readLibrary, snapshotOf, mergeSnapshot, operatorScope, presetError } from "./loadoutPresetsModel.js";
-import { presetsStore, saveLibrary, capturePreset, presetDirty, presetPermissions, applyPreset, currentPresetState, loadPresetRosters, presetVersions } from "./loadoutPresetsState.js";
+import { presetsStore, saveLibrary, capturePreset, presetDirty, presetPermissions, presetPartLocked, presetPartsLocked, applyPreset, currentPresetState, loadPresetRosters, presetVersions } from "./loadoutPresetsState.js";
 import { toast } from "./toasts.js";
 
 const PARTS = [["skills", N_("技能选择")], ["modules", N_("模组选择")], ["potential", N_("潜能设置")], ["cultivate", N_("练度设置")],
   ["skins", N_("皮肤装扮")], ["skinRandom", N_("皮肤随机设置")], ["skinLocks", N_("皮肤锁定")], ["ownership", N_("干员持有")]];
-const gameplay = ["skills", "modules", "potential", "cultivate"];
 function errorText(code) {
   switch (code) {
     case "name": return t("预设名称须为 1–24 个字符，不能包含换行。");
@@ -45,7 +45,7 @@ function moveFocus(e) {
 }
 function summary(p) {
   const labels = PARTS.filter(([k]) => partsOf(p)[k]).map(([, name]) => t(name));
-  if (p.snapshot.scope) labels.unshift(t(p.snapshot.scope.mode === "exclusive" ? "版本独有干员" : "版本全部干员") + " · " + t("{n} 名干员", { n: p.snapshot.scope.charIds.length }));
+  if (p.snapshot.scope) labels.unshift((p.snapshot.scope.mode === "exclusive" ? t("版本独有干员") : t("版本全部干员")) + " · " + t("{n} 名干员", { n: p.snapshot.scope.charIds.length }));
   if (versionsOf(p).length) labels.push(t("自选编队 · {n} 个版本", { n: versionsOf(p).length }));
   return labels.join(" · ");
 }
@@ -77,6 +77,7 @@ export function useLoadoutPresets(ready) {
   useStore(s => s, undefined, loadoutStore);
   useStore(s => s.skins, undefined, skinsStore);
   useStore(s => s, undefined, skinRandomStore);
+  useStore(s => s.config.userControls, Object.is, clientPreferencePolicy);
   useStore(s => s.match);
   const [dialog, setDialog] = useState(null);
   const [message, setMessage] = useState(null);
@@ -144,9 +145,9 @@ export function useLoadoutPresets(ready) {
     setDialog({ ...dialog, versions: dialog.versions.includes(id) ? dialog.versions.filter(v => v !== id) : [...dialog.versions, id], dropped: null, skip: false });
   };
   const permissions = presetPermissions();
-  const partChoices = (values, onChange, applying = false) => html`<fieldset class="lp-parts"><legend>${t(applying ? "应用内容" : "保存内容")}</legend>
+  const partChoices = (values, onChange, applying = false) => html`<fieldset class="lp-parts"><legend>${applying ? t("应用内容") : t("保存内容")}</legend>
     ${PARTS.filter(([k]) => applying ? partsOf(dialog.item)[k] : !dialog.source || (k === 'ownership' ? dialog.source.ownership !== undefined : dialog.source.loadout.extension.sections[k])).map(([key, label]) => {
-      const locked = applying && (gameplay.includes(key) && !permissions.loadout || key === 'ownership' && !permissions.ownership);
+      const locked = applying && presetPartLocked(key, permissions);
       return html`<label key=${key}><input type="checkbox" data-preset-part=${key} checked=${!!values[key]}
         onChange=${e => onChange(key, e.currentTarget.checked)} /><span>${t(label)}${locked ? html` · ${t("本局已锁定")}` : ""}</span></label>`;
     })}</fieldset>`;
@@ -211,7 +212,7 @@ export function useLoadoutPresets(ready) {
       ${dialog.dropped ? html`<div class="lp-warning"><p>${t("以下自选项在目标版本不可用：")}</p>
         <ul>${dialog.dropped.map(d => html`<li>${t(VERSIONS.find(v => v.id === d.version)?.label)} · ${d.name} · ${d.slot}</li>`)}</ul>
         <label class="lp-check"><input type="checkbox" data-testid="preset-skip-invalid" checked=${dialog.skip} onChange=${e => setDialog({ ...dialog, skip: e.currentTarget.checked })} />${t("确认跳过以上自选项")}</label></div>` : null}`;
-    const blocked = (!permissions.loadout && gameplay.some(k => dialog.parts[k])) || (!permissions.diy && dialog.versions.length) || (!permissions.ownership && dialog.parts.ownership);
+    const blocked = presetPartsLocked(dialog.parts, permissions) || (!permissions.diy && dialog.versions.length);
     actions = html`${cancel}<${Button} variant="primary" data-testid="preset-apply-confirm" disabled=${busy || !ready || blocked || (!!dialog.dropped && !dialog.skip)} onClick=${apply}>${busy ? t("正在校验…") : t("应用预设")}<//>`;
   } else if (dialog?.mode === "manage") {
     title = t("管理调配预设");

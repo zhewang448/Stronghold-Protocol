@@ -441,3 +441,4 @@ describe('setLinePath', () => {
     assert.equal(fx._linePath, null);
   });
 });
+

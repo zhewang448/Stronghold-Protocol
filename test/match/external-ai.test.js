@@ -1,6 +1,5 @@
-import { llmIntegrationEnabledNow as v033DevAiEnabled } from '../../server/match/llmGate.js';
-const test = (...args) => { if (v033DevAiEnabled) return nativeTest(...args); const fn = args.pop(); const options = typeof args[1] === 'object' ? args.pop() : {}; return nativeTest(args[0], { ...options, skip: 'external AI deferred by extension rollout' }, fn); };
-import {  test as nativeTest  } from 'node:test';
+import { test } from 'node:test';
+import { externalHost } from './externalFixture.js';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -81,7 +80,7 @@ test('another official version\'s m.public / m.result name it (`version`, DESIGN
   assert.equal(buildResult(h.m, outcome).version, 'act1autochess@V1_1');
 });
 
-test('external intents share human schema, semantic errors, mutation and authorization boundaries', t => {
+test('external intents share human schema, semantic errors, mutation and authorization boundaries', externalHost, t => {
   const h = prep(t), { m } = h, ps = m.order[0];
   const funds = ps.funds;
   const bad = [{ t: 'g.buy', slot: -1 }, { t: 'g.move', uid: 999999, to: { area: 'hand', slot: 0 } },
@@ -108,7 +107,7 @@ test('external intents share human schema, semantic errors, mutation and authori
 });
 
 for (const failure of ['timeout', 'transport', 'malformed', 'not-ready', 'intent-cap']) {
-  test(`prep ${failure} resumes sliced legacy and reaches Ready`, t => {
+  test(`prep ${failure} resumes sliced legacy and reaches Ready`, externalHost, t => {
     const h = prep(t, { botSliceMs: 0.001, botRehearsal: 1, externalAI: { maxIntents: 2 } }), { m } = h, ps = m.order[0];
     const id = pending(m).id;
     if (failure === 'timeout') assert.ok(h.run(() => !m.externalAI.jobs.size));
@@ -124,7 +123,7 @@ for (const failure of ['timeout', 'transport', 'malformed', 'not-ready', 'intent
   });
 }
 
-test('three consecutive failures disable only that seat and log once; success resets the streak', t => {
+test('three consecutive failures disable only that seat and log once; success resets the streak', externalHost, t => {
   const h = prep(t), { m } = h, ps = m.order[0];
   const state = m.externalAI.states.get(ps.playerId);
   state.failures = 2;
@@ -142,7 +141,7 @@ test('three consecutive failures disable only that seat and log once; success re
   assert.equal(m.externalAI.jobs.size, 0); assert.equal(h.logs.warn.length, 1);
 });
 
-test('phase deadline bounds the adapter and late replies cannot mutate another phase', t => {
+test('phase deadline bounds the adapter and late replies cannot mutate another phase', externalHost, t => {
   const h = prep(t), { m } = h, ps = m.order[0];
   m.externalAI.close();
   m.deadline = m.sched.now() + 1000;
@@ -156,7 +155,7 @@ test('phase deadline bounds the adapter and late replies cannot mutate another p
   assert.equal(ps.funds, funds); assert.equal(m.externalAI.jobs.size, 0);
 });
 
-test('turn changes and manual takeover invalidate delayed decisions', t => {
+test('turn changes and manual takeover invalidate delayed decisions', externalHost, t => {
   const h = fixture(t), { m } = h, job = pending(m), ps = m.order[0];
   m._applyBand(ps, 'band_amiya');
   m.externalReply(job.id, { v: 'sp-ai/1', id: job.id, intents: [{ t: 'g.band', bandId: 'band_bldsk' }], done: true }, false);
@@ -170,7 +169,7 @@ test('turn changes and manual takeover invalidate delayed decisions', t => {
   assert.equal(p.ready, false);
 });
 
-test('personal choices and plugin offer refresh/pick use human intents', t => {
+test('personal choices and plugin offer refresh/pick use human intents', externalHost, t => {
   const h = prep(t), { m } = h, ps = m.order[0];
   const art = giveItem(m, ps, 'chess_item_6_03_m');
   reply(m, [{ t: 'g.art', itemUid: art.uid, row: 10, col: 5 }]);
@@ -195,7 +194,7 @@ test('personal choices and plugin offer refresh/pick use human intents', t => {
   assert.equal(ps.funds, funds + 3); assert.equal(w.closed, true);
 });
 
-test('journal replays accepted/rejected intents, transport fallback and sliced legacy without IO', t => {
+test('journal replays accepted/rejected intents, transport fallback and sliced legacy without IO', externalHost, t => {
   const entries = [];
   const h = prep(t, { test: true, botSliceMs: 0.001, botRehearsal: 1, log: { info(line) {
     if (line.startsWith('[test-input ')) entries.push(JSON.parse(line.slice(line.indexOf(']') + 2)));
@@ -217,7 +216,7 @@ test('journal replays accepted/rejected intents, transport fallback and sliced l
 });
 
 for (const transport of ['http', 'stdio']) {
-  test(`full real-sim bot match: one example ${transport} seat, legacy peer, offline journal replay`, async t => {
+  test(`full real-sim bot match: one example ${transport} seat, legacy peer, offline journal replay`, externalHost, async t => {
     const entries = [];
     let config;
     if (transport === 'http') {
@@ -248,7 +247,7 @@ for (const transport of ['http', 'stdio']) {
   });
 }
 
-test('band and common card decisions fall back without waiting for their phase deadline', t => {
+test('band and common card decisions fall back without waiting for their phase deadline', externalHost, t => {
   const h = fixture(t), { m } = h;
   m.externalReply(pending(m).id, null, true);
   assert.ok(m.order[0].bandId);
@@ -267,7 +266,7 @@ test('band and common card decisions fall back without waiting for their phase d
   assert.equal(m.externalAI.jobs.size, 0);
 });
 
-test('the intent cap is cumulative across replies and stops further IO', t => {
+test('the intent cap is cumulative across replies and stops further IO', externalHost, t => {
   const h = prep(t, { externalAI: { maxIntents: 2 } }), { m } = h;
   reply(m, [{ t: 'g.freeze' }]);
   assert.equal(pending(m).used, 1);
@@ -277,7 +276,7 @@ test('the intent cap is cumulative across replies and stops further IO', t => {
   assert.equal(m.externalAI.states.get('ai_0').failures, 1);
 });
 
-test('oversized batch rejects every action before falling back', t => {
+test('oversized batch rejects every action before falling back', externalHost, t => {
   const h = prep(t, { externalAI: { maxIntents: 1 } }), { m } = h;
   reply(m, [{ t: 'g.freeze' }, { t: 'g.ready', ready: true }], true);
   assert.equal(m.order[0].shop.frozen, false);
@@ -285,7 +284,7 @@ test('oversized batch rejects every action before falling back', t => {
   assert.ok(h.run(() => m.order[0].ready));
 });
 
-test('a phase deadline remains armed while an external decision waits', t => {
+test('a phase deadline remains armed while an external decision waits', externalHost, t => {
   const h = prep(t), { m } = h;
   const old = pending(m).id;
   m.setDeadline(0.01, () => m.prepDeadline());
@@ -296,7 +295,7 @@ test('a phase deadline remains armed while an external decision waits', t => {
   assert.equal(m.order[0].funds, funds);
 });
 
-test('an unfinished offer falls back to the existing default and releases its phase gate', t => {
+test('an unfinished offer falls back to the existing default and releases its phase gate', externalHost, t => {
   const h = prep(t), { m } = h, ps = m.order[0];
   m.externalAI.close();
   const raw = { offer: 1, id: 'fallback', when: { at: ['prep'], rounds: [1] }, windowSec: 30, quorum: 'all',
@@ -313,7 +312,7 @@ test('an unfinished offer falls back to the existing default and releases its ph
   assert.equal(m.externalAI.states.get(ps.playerId).failures, 1);
 });
 
-test('human intents and other seats keep running during asynchronous HTTP timeout', async t => {
+test('human intents and other seats keep running during asynchronous HTTP timeout', externalHost, async t => {
   const { default: http } = await import('node:http');
   const server = http.createServer(() => {});
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
