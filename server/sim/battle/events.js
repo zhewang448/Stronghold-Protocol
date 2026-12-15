@@ -137,7 +137,7 @@ export class BattleEvents {
       if (timers.length) (snap.bondTimers || (snap.bondTimers = [])).push([u.id, timers]);
       const v = elementView(u, this.time);
       if (v) (elem || (elem = [])).push([u.id, v[0], v[1], v[2], v[3]]);
-      const od = overdriveView(u);
+      const od = u.side === 'ally' ? overdriveView(u) : null;
       if (od != null) (snap.overdrive || (snap.overdrive = [])).push([u.id, od]);
       const am = ammoView(u);
       if (am) (ammo || (ammo = [])).push([u.id, am[0], am[1]]);
