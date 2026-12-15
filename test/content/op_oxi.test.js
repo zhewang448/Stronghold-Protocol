@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { overdriveView } from '../../server/sim/snapshot.js';
 import { diyPool } from '../../shared/diy.js';
 
 const BACKUPS = JSON.parse(readFileSync(new URL('../../data/backups.json', import.meta.url), 'utf8'));
@@ -262,17 +263,19 @@ test('S3 日冕重烈: ATK +, no attacks, 5 rows every 80 frames, 13 rows and 60
   assert.ok(sk.activate('manual'));
   assert.ok(u.s.flags.disarm, 'no attacks');
   approx(u.s.atk, base * (1 + bb.atk), 'ATK', 1e-3);
+  assert.equal(overdriveView(u), 0);
   const flames = () => h.b.projectiles.list.filter((p) => p.data?.oxiFlame === u);
   h.run(80 / 30 + 0.05);
   const first = flames();
   assert.ok(first.length >= 3 && first.length <= 5, 'at most 5 rows');
   assert.equal(new Set(first.map((p) => p.data.wave)).size, 1);
-  assert.ok(first.every((p) => p.data.atk > 0));
+  assert.ok(first.every((p) => p.data.wave.atk > 0));
   approx(first[0].speed, bb.wave_speed, 'speed');
   h.run(sk.duration / 2 - 80 / 30 + 0.2);
-  assert.ok(u.mem.oxi.fire.over, 'overload at half time');
+  assert.equal(overdriveView(u), 1, 'overload at half time');
   h.run(sk.timeLeft + 0.1);
   assert.equal(sk.active, false);
+  assert.equal(overdriveView(u), null);
   assert.ok(!u.s.flags.disarm);
   done(h);
 });
@@ -304,19 +307,32 @@ test('S3 簇火: touching an enemy it blasts arts with the ATK it was created wi
   fillSp(u);
   sk.activate('manual');
   const atk = u.s.atk;
-  const add = (wave, burn = false) => h.b.addProjectile({ from: { x: 7, y: 10 }, to: { x: 8, y: 10 }, speed: 2.3, visual: 'bolt', source: u, maxAge: 3, data: { oxiFlame: u, wave, atk: burn ? atk : atk } });
-  add(900);
+  const add = (wave) => h.b.addProjectile({ from: { x: 7, y: 10 }, to: { x: 8, y: 10 }, speed: 2.3, visual: 'bolt', source: u, maxAge: 3, data: { oxiFlame: u, wave } });
+  const wave = { atk, hit: new Set() };
+  add(wave);
   h.step();
-  add(900);
+  add(wave);
   h.step();
   const hits = hitsOf(h, u, 'oxi:flame');
   assert.equal(hits.length, 2);
   approx(hits[1].dmg.amount ?? hits[1].amount, (hits[0].dmg.amount ?? hits[0].amount) * bb.same_wave_repeat_damage_scale, 'repeat', 1e-3);
   h.b.dealElementDamage({ source: u, target: e, element: 'burn', amount: 1e6, tags: ['probe'] });
-  add(901);
+  add({ atk, hit: new Set() });
   h.step();
   const last = hitsOf(h, u, 'oxi:flame').at(-1);
   assert.equal(last.type, 'elemental');
+  done(h);
+});
+
+test('S3: a new cast hits the same enemy at full strength again', () => {
+  const { h, u } = field({ skill: 2, enemies: [{ key: 'enemy_dummy', pos: [10, 7] }] });
+  h.run(165);
+  assert.equal(u.skill.activations, 2);
+  const hits = hitsOf(h, u, 'oxi:flame');
+  assert.ok(hits.length > 2);
+  // Only the middle lane touches this stationary enemy. Every hit is a new wave.
+  const expected = formOf(5, true).stats.atk * (1 + bbOf(true, S3).atk) * bbOf(true, S3).heatwave_atk_scale;
+  for (const hit of hits) approx(hit.dmg.amount, expected, 'full wave damage', 1e-3);
   done(h);
 });
 

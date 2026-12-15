@@ -51,7 +51,7 @@ const TRAIL_SECONDS = 5;
 const FLAME_BACK = 11;
 const FLAME_GAP = 80 / 30, OVERLOAD_GAP = 60 / 30;
 const LAYERS = 'oxi:layers';
-const stateOf = (unit) => (unit.mem.oxi ??= { anger: 0, growAt: 0, castAt: -Infinity, layers: 0, source: null, fire: null });
+const stateOf = (unit) => (unit.mem.oxi ??= { anger: 0, growAt: 0, castAt: -Infinity, layers: 0, source: null, fire: null, waveSeq: 0 });
 const targetOf = (battle, unit) => battle.blockedTargets(unit, GROUND)[0]
   ?? enemiesInGrid(battle, unit, null, { n: 1, canHitFly: false, groundOnly: true })[0] ?? null;
 const isDot = (dmg) => dmg?.attackType === 'BUFF' || !!dmg?.tags?.includes('dot');
@@ -159,7 +159,10 @@ function installShelter(battle, unit, b2) {
 
 function fireWave(battle, unit, b3, f) {
   const [dr, dc] = dirVec(unit.dir), half = Math.floor(num(f.over ? b3.overload_half_width : b3.normal_half_width));
-  const speed = num(b3.wave_speed, 2.3), exit = num(b3.wave_exit_distance, 5), wave = ++f.wave;
+  const speed = num(b3.wave_speed, 2.3), exit = num(b3.wave_exit_distance, 5);
+  // A volley owns its hits for as long as any of its projectiles remain in flight.
+  const wave = { atk: unit.s.atk, hit: new Set() };
+  const seq = ++stateOf(unit).waveSeq;
   const on = (r, c) => battle.grid.inRect(r, c);
   for (let o = -half; o <= half; o++) {
     const r = unit.tileR + o * dc, c = unit.tileC + o * dr;
@@ -167,10 +170,10 @@ function fireWave(battle, unit, b3, f) {
     let back = FLAME_BACK, ahead = 0;
     while (back > 0 && !on(r - dr * back, c - dc * back)) back--; // loop-cap: FLAME_BACK
     while (on(r + dr * (ahead + 1), c + dc * (ahead + 1))) ahead++; // loop-cap: the board's edge
-    const reach = back + ahead + exit, flame = `${unit.id}:${wave}:${o}`;
+    const reach = back + ahead + exit, flame = `${unit.id}:${seq}:${o}`;
     const from = { x: c - dc * back, y: r - dr * back }, to = { x: c + dc * (ahead + exit), y: r + dr * (ahead + exit) };
     battle.addProjectile({ from, to, speed, visual: 'none', source: unit, maxAge: reach / speed + 1,
-      data: { oxiFlame: unit, wave, atk: unit.s.atk, flame } });
+      data: { oxiFlame: unit, wave, flame } });
     // the client draws it from this fx (FX_BINDINGS skchr_oxi_3): a projectile of the sim sends nothing to the view
     battle.fx('heatwave', { x: from.x, y: from.y, tx: to.x, ty: to.y, t: reach / speed, id: unit.id, flame });
   }
@@ -179,21 +182,20 @@ function fireWave(battle, unit, b3, f) {
 function installFlames(battle, unit, b3) {
   const m = stateOf(unit);
   const touch = num(b3.projectile_range, 0.5), blast = num(b3.range_radius, 1.5), scale = num(b3.heatwave_atk_scale);
-  const repeat = num(b3.same_wave_repeat_damage_scale), struck = new Map();
+  const repeat = num(b3.same_wave_repeat_damage_scale);
   battle.on('projectileStep', (ctx) => {
     const p = ctx.projectile, d = p.data;
     if (d?.oxiFlame !== unit) return;
     if (!battle.foesInColliderRadius(p.x, p.y, touch).some((e) => canTargetEnemy(unit, e, AIR))) return;
     ctx.cancel = true;
     battle.fx('heatwaveHit', { x: p.x, y: p.y, r: blast, id: unit.id, flame: d.flame });
-    if (!struck.has(d.wave)) struck.set(d.wave, new Set());
-    const seen = struck.get(d.wave);
+    const { atk, hit } = d.wave;
     for (const e of battle.foesInRadius(p.x, p.y, blast)) {
       if (!canTargetEnemy(unit, e, AIR)) continue;
       const burning = !!e.findBuff('burnBurst');
-      battle.dealDamage({ source: unit, target: e, amount: d.atk * scale * (seen.has(e) ? repeat : 1),
+      battle.dealDamage({ source: unit, target: e, amount: atk * scale * (hit.has(e) ? repeat : 1),
         type: burning ? 'elemental' : 'arts', ...(burning ? { element: 'burn' } : {}), isSkill: true, tags: ['skill', 'oxi:flame'] });
-      seen.add(e);
+      hit.add(e);
     }
   }, { owner: unit });
   battle.on('deploy', ({ unit: u }) => { if (u === unit) m.fire = null; }, { owner: unit });
@@ -242,7 +244,7 @@ export default {
           // feedback #124 (see the header): a selectable enemy anywhere on the field, not the basic strategy's enemy in range
           trigger: { rule: 'GDGLOW_SKILL_2' },
           onStart({ battle, unit }) {
-            stateOf(unit).fire = { next: battle.time + FLAME_GAP, over: false, wave: 0 };
+            stateOf(unit).fire = { next: battle.time + FLAME_GAP, over: false };
           },
           onTick({ battle, unit, skill }) {
             const f = stateOf(unit).fire;
