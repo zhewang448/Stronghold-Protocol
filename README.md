@@ -1,6 +1,6 @@
 # 卫戍协议：盟约 · Stronghold Protocol: Alliance
 
-![扩展源码版本](https://img.shields.io/badge/version-0.4.2--extended.8-blue)
+![扩展源码版本](https://img.shields.io/badge/version-0.4.2--extended.9-blue)
 ![基础游戏版本](https://img.shields.io/badge/version-0.4.2-2ea44f)
 ![许可](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
@@ -8,9 +8,9 @@
 
 **[打开项目展示页 · 改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/)** · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [和朋友一起玩](#和朋友一起玩) · [本库特色详解](#本库特色详解) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
 
-当前源码对应扩展版 **`v0.4.2-extended.8`**，基于上游 v0.4.2。该发布版跟进至第 112 轮。[本版改动与升级说明](docs/RELEASE-V0.4.2-EXTENDED.8.md) · [历次更新](docs/LOCAL-CHANGELOG.md)
+当前源码对应扩展版 **`v0.4.2-extended.9`**，基于上游 v0.4.2。该发布版跟进至第 116 轮。[本版改动与升级说明](docs/RELEASE-V0.4.2-EXTENDED.9.md) · [历次更新](docs/LOCAL-CHANGELOG.md)
 
-开发中的[第 113 至 116 轮改动](CHANGELOG.md#上游第-116-轮)包含同盟聊天浮窗、攻击与技能时序调整和渡桥援军修复，尚未发布。
+局内点左下角的灰色机器人「交流」，有未读消息先看聊天记录，平时直接选表情。本版还调整了攻击与技能时序，修复渡桥重复召车和商店收放后快捷键误选。
 
 A non-commercial fan remake of the Arknights mode *Stronghold Protocol: Alliance*, with online invitations, host tools, round statistics, replays, personal-data backups and optional cosmetics.
 
@@ -18,7 +18,7 @@ A non-commercial fan remake of the Arknights mode *Stronghold Protocol: Alliance
 
 ## Windows 启动器 1.4.3
 
-[下载 Windows 启动器 1.4.3（x64 ZIP）](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.8/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)。新版会在安装和复用便携 Node.js 时检查运行环境。已安装 1.4.2 的服主可以沿用现有实例。
+[下载 Windows 启动器 1.4.3（x64 ZIP）](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.9/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)。新版会在安装和复用便携 Node.js 时检查运行环境。已安装 1.4.2 的服主可以沿用现有实例。
 
 解压后双击 `StrongholdProtocolLauncher.exe`。选择空目录可自动安装游戏和便携 Node.js，也可导入已有实例。关闭窗口后游戏服务继续运行，停服请点「停止服务器」。下载代理、更新和实例管理见[启动器说明](launcher/README.md)。
 
@@ -37,7 +37,7 @@ Windows 服主可直接使用上方的[启动器](#windows-启动器-143)。手�
 | 附件 | 适合的情况 |
 | --- | --- |
 | `*-lite.zip` | 游戏代码与运行依赖。搭配三组基础素材分包组装新实例 |
-| `*-update.zip`、`*-update-index.json` | 本次仅支持从 `v0.4.2-extended.7` 直接增量升级。更早的版本请在控制台检查可用的升级路径 |
+| `*-update.zip`、`*-update-index.json` | 本次仅支持从 `v0.4.2-extended.8` 直接增量升级。更早的版本请在控制台检查可用的升级路径 |
 | `*-common-art.zip`、`*-local-art.zip`、`*-fx-art.zip` | 签名素材分包，由支持分包的更新器和启动器按需下载 |
 | `*-dynamic-art.zip` | 可选动态立绘包，启动器新建实例时按需勾选，之后可在控制台补装 |
 | `*-art-index.json` | 启动器和更新器据此校验素材并匹配分包 |
@@ -51,7 +51,7 @@ Windows 服主可直接使用上方的[启动器](#windows-启动器-143)。手�
 
 ### 升级
 
-**本次增量包仅支持从 `v0.4.2-extended.7` 直接升级至 `v0.4.2-extended.8`。** 请先结束对局、备份安装目录和存档，再在服主控制台检查更新。旧版休整期快照可能无法恢复，使用塔露拉三技能的旧回放也可能与原局有出入。更新后请重启服务，让所有玩家刷新页面。
+**本次增量包仅支持从 `v0.4.2-extended.8` 直接升级至 `v0.4.2-extended.9`。** 请先结束对局、备份安装目录和存档，再在服主控制台检查更新。旧版休整期快照可能无法恢复，旧回放按新版战斗时序重新推演时，结果可能与原局有出入。更新后请重启服务，让所有玩家刷新页面。
 
 更早版本可按控制台提示分步更新。若旧版控制台不支持更新，可用启动器在新目录安装本版，或停服后手动解压到新目录，再迁移旧目录 `logs/` 中需要的记录和设置。跨赛季升级见[部署说明](docs/DEPLOY.md#本库控制台的增量链与素材分包)。
 
@@ -232,7 +232,7 @@ winget install Cloudflare.cloudflared
 
 ![本机公告管理，演示组队通知的编辑和预览](docs/img/features/announcement-drafts.webp)
 
-房间文字聊天贯穿等待室与对局，保留最近 50 条消息，支持重连历史、未读提醒和草稿；每条最多 200 字，观战席只读。拖动聊天按钮或标题可调整位置，按浏览器、站点与玩家名保存。
+等待室与对局共用可拖动、可固定的聊天浮窗。在对局左下角点「交流」打开浮窗，用顶部按钮切换聊天记录和表情。两页都能输入文字，每条最多 200 字。保留最近 50 条消息，支持重连历史、未读提醒和草稿，观战席只读。点图钉固定后，点棋盘或发送表情仍会保留浮窗。
 
 控制台「聊天管理」可**向当前房间发送主机消息**，并清空聊天、禁言 / 解禁、踢出玩家或观战者；全站公告在「服务器」中单独管理。设置中的屏蔽词按普通文本、忽略大小写匹配，命中部分替换成 `***`，作用于之后发送的玩家和主机消息，保存后立即生效并跨重启保留。
 

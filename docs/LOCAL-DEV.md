@@ -2,7 +2,7 @@
 
 ## 1. 仓库与分支
 
-当前版本为 `v0.4.2-extended.8`。[本版说明](RELEASE-V0.4.2-EXTENDED.8.md)列出玩家可见的变化和升级路径。
+当前版本为 `v0.4.2-extended.9`。[本版说明](RELEASE-V0.4.2-EXTENDED.9.md)列出玩家可见的变化和升级路径。
 [维护入口](HANDOFF.md)记录本库跟进的上游提交。[历次发布](LOCAL-CHANGELOG.md)和[旧版笔记](https://github.com/zhewang448/Stronghold-Protocol/blob/f2582f02b1fb0ec57957e58227e9464ed0db67be/docs/LOCAL-DEV.md)保留早期方案、接口和验收记录。
 
 `origin/main` 是[扩展版](https://github.com/zhewang448/Stronghold-Protocol)的维护分支，`upstream` 指向[原项目](https://github.com/sganggs/Stronghold-Protocol)。上游的稳定版和开发线进度可能不同。跟进前按[贡献指南](../CONTRIBUTING.md#上游跟进与扩展维护)选定目标。下面以开发线为例，在已配置两个远端的仓库运行。

@@ -28,7 +28,7 @@
 
 安装目录建议使用固定、简短的路径，例如 `C:\Stronghold-Protocol`，并避开 OneDrive 同步目录。以下方式任选一种。
 
-1. **Windows 启动器（推荐）**。下载并解压 [StrongholdProtocolLauncher-v1.4.3-win-x64.zip](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.8/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，双击 EXE，在「新建实例」选择空目录并点击「下载并安装」。启动器会下载和验证所需分包，缺少 Node.js 时也会准备便携版本。选择开服方式后点击「启动服务器」。关闭启动器窗口会保留后台服务。 [Windows 启动器说明](../launcher/README.md)
+1. **Windows 启动器（推荐）**。下载并解压 [StrongholdProtocolLauncher-v1.4.3-win-x64.zip](https://github.com/zhewang448/Stronghold-Protocol/releases/download/v0.4.2-extended.9/StrongholdProtocolLauncher-v1.4.3-win-x64.zip)，双击 EXE，在「新建实例」选择空目录并点击「下载并安装」。启动器会下载和验证所需分包，缺少 Node.js 时也会准备便携版本。选择开服方式后点击「启动服务器」。关闭启动器窗口会保留后台服务。 [Windows 启动器说明](../launcher/README.md)
 2. **手动组装分包**。安装 Node.js 22 或更高版本，从[游戏正式发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)下载同版 `*-lite.zip`、`*-common-art.zip`、`*-local-art.zip` 和 `*-fx-art.zip`。将四个 ZIP 中的 `Stronghold-Protocol` 文件夹合并到同一安装目录。需要动态立绘时，再合并同版 `*-dynamic-art.zip`。双击实例内的 `scripts\start-windows.bat` 开服。
 3. **从源码运行**。安装 Node.js 22 或更高版本和 Git，再执行下面的命令。启动脚本会检查依赖和素材，缺失时会准备所需文件。下载中断后可再次运行以续传。
 
@@ -140,7 +140,7 @@ nssm start StrongholdProtocol
 
 从 1.3.0 起，Windows 启动器新建实例时会比较完整包和 Lite 加素材分包的下载量，核验发布签名和各文件。现有实例通过游戏控制台升级。启动器与游戏分别编号，游戏更新不一定附带新启动器。
 
-`v0.4.2-extended.8` 的增量包仅支持从 `v0.4.2-extended.7` 直接升级。更早的安装按控制台提示选择升级路径，直接升级范围以签名索引的 `fromTags` 为准。升级前请结束对局并备份安装目录和存档。塔露拉三技能的伤害修正可能影响旧版回放，休整期快照也可能无法跨版本恢复。更新后重启服务并请所有玩家刷新页面。
+`v0.4.2-extended.9` 的增量包仅支持从 `v0.4.2-extended.8` 直接升级。更早的安装按控制台提示选择升级路径，直接升级范围以签名索引的 `fromTags` 为准。升级前请结束对局并备份安装目录和存档。按新版战斗时序重新推演旧回放时，结果可能与原局有出入，休整期快照也可能无法跨版本恢复。更新后重启服务并请所有玩家刷新页面。
 
 从源码启动时，第三期下半的莫菲丝中日语音及战斗音效可用同版素材分包补齐，或用官方 Windows 客户端按[提取记录](history/0.4.0.md)准备。
 
