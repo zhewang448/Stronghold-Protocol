@@ -33,6 +33,8 @@ test('chat validates frames, Unicode lengths and control-only messages', () => {
   }
   assert.ok(S2C.includes('chat.message') && S2C.includes('chat.history'));
   assert.equal(cleanChatText(' \u0000你\u001b好\u0085 '), '你好');
+  assert.equal(cleanChatText('👩‍🔧'), '👩‍🔧');
+  for (const text of ['\u200d', '\u0300', '\u200b', 'abc\u202etxt', '\ud800', 'a\u2028b']) assert.equal(cleanChatText(text), null);
   assert.equal(cleanChatText('😀'.repeat(200)), '😀'.repeat(200));
   for (const text of ['😀'.repeat(201), '中'.repeat(201), ' \t\n\u0000', null]) assert.equal(cleanChatText(text), null);
 });

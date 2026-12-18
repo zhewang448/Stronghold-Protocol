@@ -122,12 +122,10 @@ test('终极 Final Assault vs 假想敌：胄 (seeded bot match): both players\'
   // DESIGN §20.10: one 奥术 instance per target (the strongest — PRTS 作战机制 同名buff, 巴哈姆特 12316 "共享型buff會跟對面搶");
   // 死亡集群's "最大生命值2%" = the leader's shown max HP, the pool (DRONE_LINK_BASE 'pool' [ASSUMED]): 288 000 at 终极
   // with 4 alive (14 400 000)
-  // the bots' boards follow every draw of the match (the elite-to-board merge, DESIGN §20.11, moved seed 7 to 12; the
-  // 战术决策 drawn with replacement moved 12 on; #121's teammate-bond yielding of 0.4.0 left 4, 6, 14 and 16 of seeds 1–32
-  // pairing two 奥术 players): the first of these seeds whose bots pair two 奥术 players
+  // Bot lineups change with match results. Use upstream's candidates for the two-奥术 field (seed 23 here after DESIGN §37.521).
   const pairOf = (m) => m.fields.filter((f) => f.battle).find((f) => f.players.length === 2 && f.players.every((pid) => f.battle.getPlayer(pid).bonds.arcaneShip?.active));
   let h = null;
-  for (const seed of [4, 6, 14, 16]) {
+  for (const seed of [17, 23, 24, 26, 30, 32]) {
     h = toFinalAssault({ difficulty: 'ABYSS', seed, bossId: 'boss_1' });
     if (pairOf(h.m)) break;
     h.m.dispose();

@@ -44,7 +44,7 @@ const ENEMIES = {
 /** Every 自选 form: [tier, elite, module]. */
 const FORMS_ALL = [[5, false, null], [6, false, null], ...[5, 6].flatMap((t) => [null, MAR_Y, MAR_X].map((m) => [t, true, m]))];
 const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
-const HOOKS = ['damaged', 'skillStart', 'skillEnd', 'statusApplied', 'deploy', 'spGain', 'attack', 'death'];
+const HOOKS = ['damaged', 'skillStart', 'skillEnd', 'ammoUsed', 'statusApplied', 'deploy', 'spGain', 'attack', 'death'];
 
 /** 灰烬 as uid 1 at (row, col) facing `dir` (RIGHT), plus `others`; `setup` runs before the battle starts. */
 function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col = 3, dir, others = [], enemies = [], seed = 5, flags = {}, flat, setup, step = true } = {}) {
@@ -238,14 +238,24 @@ test('灰烬 S2 突击战术: the flashbang at the cast, 31 bullets, attack inte
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.active, 3), `${label(f)}: cast with an enemy in range`);
     assert.deepEqual([loaded, u.skill.ammoMax], [[31], 31], '攻击装有31发子弹');
-    approx(u.s.interval, 0.2 * 100 / u.s.aspd, `${label(f)}: interval (MAR-Y: its ASPD +8 with the ground enemy in range)`);
+    approx(u.s.intervalExact, 0.2 * 100 / u.s.aspd, `${label(f)}: interval (MAR-Y: its ASPD +8 with the ground enemy in range)`);
+    const cycle = u.s.interval;
+    approx(cycle, 6 / 30, `${label(f)}: six frames even with MAR-Y`);
     const t = h.hooksOf('skillStart').find((c) => c.unit === u).t;
     const st = stunsBy(h, u);
     assert.ok(st.length === 1 && st[0].t === t && Math.abs(st[0].duration - t0.stun) < 1e-9, `${label(f)}: the flashbang at the cast`);
-    assert.ok(h.runUntil(() => !u.skill.active, 20));
+    assert.ok(h.runUntil(() => u.skill.cast?.tail, 20), `${label(f)}: ammo tail`);
+    assert.ok(u.skill.active && u.skill.ammoLeft === 0);
+    const spent = h.hooksOf('ammoUsed').filter((c) => c.unit === u);
+    assert.equal(spent.length, 31);
+    assert.equal(spent.at(-1).left, 0);
+    assert.ok(h.runUntil(() => !u.skill.active, 1));
     const end = h.hooksOf('skillEnd').find((c) => c.unit === u);
     assert.equal(end.reason, 'ammo');
-    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t >= t && c.t <= end.t).length, 31, 'ends with its 31st attack');
+    approx(end.t - spent.at(-1).t, cycle, `${label(f)}: one last cycle at zero ammo`);
+    const attacks = h.hooksOf('attack').filter((c) => c.attacker === u && c.t >= t);
+    assert.equal(attacks.filter((c) => c.t < end.t).length, 31, '31 shots and no extra attack during the tail');
+    assert.equal(attacks[31]?.t, end.t, 'a normal attack on the frame the tail ends');
     const mark = t0.damage_scale ?? 1;
     const hits = hitsBy(h, u, (c) => c.dmg.isAttack && c.t > t && c.t < t + t0.stun - 0.05 && c.t <= end.t);
     assert.ok(hits.length >= 15, `${label(f)}: ${hits.length} hits on the stunned enemy`);
@@ -286,7 +296,10 @@ test('灰烬 S2: ×atk_scale only on 晕眩 (not 冻结 / 浮空, not an unstunn
   assert.ok(h.runUntil(() => u.skill.active, 3));
   assert.deepEqual(loaded, [[31, 31], [30, 31]], 'the second cast: 30 of 31');
   assert.ok(h.runUntil(() => !u.skill.active, 10));
-  assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t >= starts[1] - 1e-9).length, 30, '30 attacks');
+  const secondEnd = h.hooksOf('skillEnd').filter((c) => c.unit === u)[1];
+  assert.equal(secondEnd.reason, 'ammo');
+  assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t >= starts[1] && c.t < secondEnd.t).length, 30, '30 attacks');
+  assert.equal(h.hooksOf('ammoUsed').filter((c) => c.unit === u && c.t >= starts[1] - 1e-9).length, 30, '30 bullets spent on the second cast');
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => u.skill.active, 3));
   assert.deepEqual(loaded[2], [30, 31], 'again 30 (not 29)');
@@ -298,10 +311,11 @@ test('灰烬 S2: ×atk_scale only on 晕眩 (not 冻结 / 浮空, not an unstunn
   done(h);
 });
 
-test('灰烬 S2: every bullet of the magazine carries ×atk_scale — the ones still flying when the 31st shot ends the skill included (settled at the launch)', () => {
-  for (const [tier, elite, col] of [[6, true, 6], [5, false, 6], [6, true, 4]]) {
+test('灰烬 S2: every bullet carries ×atk_scale at launch, even if it lands after the last attack cycle', () => {
+  for (const [tier, elite, col, haste = 0] of [[6, true, 6], [5, false, 6], [6, true, 4], [6, true, 6, 200]]) {
     const sc = skillOf(tier, elite, S2).bb['ash_s_2[atk_scale].atk_scale'];
     const { h, u } = field({ tier, elite, skill: 1, enemies: [{ key: 'enemy_nostun', pos: [10, col] }] });
+    if (haste) h.b.addBuff(u, { key: 'test:fast', mods: { aspd: haste } });
     const e = h.enemy('enemy_nostun');
     const ids = [];
     h.b.on('attack', (c) => { if (c.attacker === u && u.skill.active) ids.push(c.attackId); });
@@ -316,7 +330,8 @@ test('灰烬 S2: every bullet of the magazine carries ×atk_scale — the ones s
     assert.equal(ids.length, 31, `T${tier}: 31 bullets`);
     const hits = hitsBy(h, u, (c) => c.dmg.isAttack && ids.includes(c.dmg.attackId));
     assert.equal(hits.length, 31, `T${tier}: every bullet landed`);
-    assert.ok(hits.some((c) => c.t > end.t), `T${tier} at ${col - 3} tiles: a bullet lands after the skill ended`);
+    // At three tiles the last bullet flies for six frames. With ASPD +200 the tail lasts only two.
+    assert.equal(hits.at(-1).t > end.t, haste > 0, `T${tier} at ${col - 3} tiles: only the accelerated shot outlasts the tail`);
     for (const c of hits) approx(c.amount, A * sc, `T${tier} bullet ${ids.indexOf(c.dmg.attackId) + 1} at t=${c.t.toFixed(3)} (end ${end.t.toFixed(3)})`);
     // her next attack, launched after the skill: ×1 on the same stunned enemy
     h.run(2);

@@ -135,7 +135,7 @@
 .ebubble__icon { position: absolute; left: .26rem; top: .12rem; width: .68rem; height: .70rem; display: grid; place-items: center; }
 .ebubble .eart { width: 100%; height: 100%; }
 
-/* Left view switcher; emotes/history share one content area above a persistent composer. */
+/* Standalone emotes remain available in rooms with text disabled. */
 .ewheel__dialog {
   position: absolute; left: -.15rem; bottom: calc(100% + .02rem); z-index: 5;
   width: 3.13rem;
@@ -144,35 +144,40 @@
 .ewheel__dialog[data-hud-docked] { position: fixed; bottom: auto; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .ewheel__dialog[data-hud-docked] .ewheel__panel { scale: 1; }
 .ewheel__dialog.has-chat {
-  --ewheel-cell-size: 44px;
-  display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: stretch;
-  width: 260px; max-width: calc(100vw - .4rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+  --ewheel-cell-size: 32px;
+  --echat-control-size: 32px;
+  --echat-input-size: 32px;
+  --echat-padding: 8px;
+  --echat-content-size: calc(2 * var(--ewheel-cell-size) + 36px + 2 * var(--echat-padding));
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-items: stretch;
+  width: 288px; max-width: calc(100vw - .4rem - env(safe-area-inset-left) - env(safe-area-inset-right));
   max-height: calc(100vh - 1.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
-  border: 1px solid var(--line-2); border-radius: .06rem; background: #131918;
-  box-shadow: 0 .04rem .16rem rgba(0, 0, 0, .5);
+  border: 1px solid var(--line-2); border-radius: 0; background: var(--bg-1, #101513);
+  border-left: 2px solid var(--mint-600);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
 }
-.ewheel__compose { min-width: 0; }
+.ewheel__compose { min-width: 0; min-height: 0; overflow: auto; }
+.ewheel__dialog.has-chat .ewheel__compose { height: var(--echat-content-size); max-height: 100%; }
 .echat__tabs {
-  display: flex; flex-direction: column; gap: 4px; padding: 4px 2px;
-  border-right: 1px solid #35423b;
+  display: flex; gap: 6px; padding: var(--echat-padding);
+  border-bottom: 1px solid var(--line-2);
 }
 .echat__tab {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  flex: none; min-height: 32px; padding: 3px 0; border: 1px solid #63766d; border-radius: 3px;
-  background: #17241e; color: #e9fff2; font-size: 12px; line-height: 18px;
+  display: flex; align-items: center; justify-content: center;
+  flex: none; box-sizing: border-box; width: var(--echat-control-size); height: var(--echat-control-size); padding: 0; border: 1px solid var(--line-2); border-radius: 0;
+  background: rgba(0, 0, 0, .25); color: var(--text-md); font-size: 12px; line-height: 18px;
 }
 .echat__tab .icon { width: 18px; height: 18px; pointer-events: none; }
-.echat__tab.is-on { background: #345744; border-color: #83e5bc; }
-.echat__tab-count { display: block; font-size: 10px; line-height: 12px; color: #c0d0c7; }
+.echat__tab.is-on { background: var(--mint-a10); border-color: var(--mint-600); color: var(--mint-400); }
 .ewheel__dialog.has-chat .ewheel__panel {
-  display: grid; grid-template-rows: auto 24px; row-gap: 4px;
-  scale: 1; width: 100%; height: auto; padding: 6px; background: none;
+  display: grid; grid-template-columns: 28px 1fr 28px; grid-template-rows: auto 24px; row-gap: 8px;
+  scale: 1; width: 100%; height: auto; padding: var(--echat-padding); background: none;
 }
 .ewheel__dialog.has-chat .ewheel__panel[hidden] { display: none; }
 .ewheel__dialog.has-chat .ewheel__panel::before { content: none; }
-.ewheel__dialog.has-chat .ewheel__viewport { position: relative; left: auto; top: auto; width: 100%; height: auto; min-height: 0; }
+.ewheel__dialog.has-chat .ewheel__viewport { grid-column: 1 / -1; position: relative; left: auto; top: auto; width: 100%; height: auto; min-height: 0; }
 .ewheel__dialog.has-chat .ewheel__page {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(2, var(--ewheel-cell-size)); grid-auto-rows: var(--ewheel-cell-size);
@@ -183,7 +188,11 @@
   width: 100%; height: var(--ewheel-cell-size); padding: 4px; overflow: hidden;
 }
 .ewheel__dialog.has-chat .ewheel__item .eart { min-width: 0; min-height: 0; max-height: 100%; object-fit: contain; }
-.ewheel__dialog.has-chat .ewheel__pager { display: flex; align-items: center; gap: 4px; height: 24px; }
+.ewheel__dialog.has-chat .ewheel__compose.is-emotes .ewheel__panel { height: 100%; grid-template-rows: minmax(0, 1fr) 24px; }
+.ewheel__dialog.has-chat .ewheel__compose.is-emotes .ewheel__viewport { height: 100%; }
+.ewheel__dialog.has-chat .ewheel__compose.is-emotes .ewheel__page { height: 100%; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.ewheel__dialog.has-chat .ewheel__compose.is-emotes .ewheel__item { height: 100%; }
+.ewheel__dialog.has-chat .ewheel__pager { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; height: 24px; }
 .ewheel__dialog.has-chat .ewheel__count {
   position: relative; flex: 1; top: auto; bottom: auto; left: auto; right: auto; width: auto; height: 24px;
   display: flex; align-items: center; justify-content: center;
@@ -194,60 +203,88 @@
 .ewheel__dialog.has-chat .ewheel__nav .icon { width: 16px; height: 16px; }
 .ewheel__dialog.has-chat .ewheel__panel .ewheel__nav.is-prev::before,
 .ewheel__dialog.has-chat .ewheel__panel .ewheel__nav.is-next::before { inset: 0; width: auto; height: auto; transform: none; }
-.echat { grid-column: 1 / -1; padding: 2px 4px; border-top: 1px solid #35423b; font-size: 12px; color: #eff7f3; }
-.echat__form { display: flex; align-items: center; gap: 2px; }
+.echat { padding: var(--echat-padding); border-top: 1px solid var(--line-2); font-size: 12px; color: var(--text-hi); }
+.echat__form { display: flex; align-items: center; gap: 6px; }
+.echat__field { position: relative; flex: 1; min-width: 0; }
 .echat__input {
-  flex: 1; min-width: 0; height: 24px; min-height: 24px; box-sizing: border-box; padding: 1px 3px;
-  background: #080e0c; border: 1px solid #63766d; border-radius: 3px; color: #fff; font: inherit; line-height: 20px;
+  display: block; width: 100%; min-width: 0; height: var(--echat-input-size); box-sizing: border-box; padding: 3px 56px 3px 10px;
+  background: rgba(0, 0, 0, .4); border: 1px solid var(--line-2); border-radius: 0; color: var(--text-hi); font: inherit; line-height: 20px;
   user-select: text; touch-action: auto;
 }
-.echat__count { flex: none; color: #c0d0c7; font-size: 10px; }
+/* Match the field theme without the global offset outline crowding adjacent controls. */
+.echat__input:focus { border-color: var(--mint-500); box-shadow: inset 0 0 0 1px var(--mint-a35); }
+.echat__input:focus-visible { outline: none; }
+.echat__tab:hover, .echat__send:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--mint-400); }
+.echat__tab:focus-visible, .echat__send:focus-visible { outline: 1px solid var(--mint-400); outline-offset: -3px; }
+@media (forced-colors: active) {
+  .echat__input:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+.echat__count { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; font-variant-numeric: tabular-nums; text-align: right; color: var(--text-lo); font-size: 10px; line-height: 1; }
 .echat__send {
-  height: 24px; min-height: 24px; box-sizing: border-box; padding: 1px 4px; border: 1px solid #63766d; border-radius: 3px;
-  background: #24392f; color: #e9fff2; font: inherit; font-size: 11px; line-height: 20px; cursor: var(--sp-cursor-pointer, pointer);
+  flex: none; height: var(--echat-input-size); box-sizing: border-box; padding: 3px 10px; border: 1px solid var(--mint-600); border-radius: 0;
+  background: var(--mint-500); color: var(--text-on-mint); font: inherit; font-size: 12px; font-weight: 700; line-height: 20px; cursor: var(--sp-cursor-pointer, pointer);
 }
 .echat__send:disabled, .echat__send[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .echat__history-pane {
   display: flex; flex-direction: column; min-width: 0; min-height: 0;
-  box-sizing: border-box; height: calc(var(--ewheel-cell-size) * 2 + 44px); padding: 4px 6px;
-  font-size: 12px; color: #eff7f3;
+  box-sizing: border-box; height: 100%; padding: var(--echat-padding);
+  font-size: 12px; color: var(--text-hi);
 }
 .echat__history {
   flex: 1; height: 0; min-height: 0; overflow-y: auto;
   overscroll-behavior: contain; touch-action: pan-y; user-select: text;
 }
-.echat__entry { padding: 3px 0; border-bottom: 1px solid #35423b; }
-.echat__meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; color: #c0d0c7; font-size: 10px; }
+.echat__entry { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.echat__meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; color: var(--text-lo); font-size: 10px; }
 .echat__meta span { min-width: 0; overflow-wrap: anywhere; }
 .echat__meta time { flex: none; }
-.echat__entry.is-self .echat__meta span { color: #83e5bc; }
+.echat__entry.is-self .echat__meta span { color: var(--mint-400); }
 .echat__text { margin-top: 3px; overflow-wrap: anywhere; line-height: 1.5; }
-.echat__empty { padding: 10px 0; color: #c0d0c7; }
+.echat__empty { padding: 10px 0; color: var(--text-lo); }
 .ebubble.ebubble--chat {
-  width: max-content; max-width: min(3.2rem, 55vw); height: auto; padding: max(.08rem, 6px) max(.12rem, 8px);
-  border-radius: 6px; background: #17241e; border: 1px solid #638a75; color: #f2fff6;
+  width: max-content; max-width: min(3.2rem, 55vw); height: auto; padding: max(.08rem, calc(6px * var(--sp-ui, 1))) max(.12rem, calc(8px * var(--sp-ui, 1)));
+  border-radius: 0; background: var(--bg-1, #101513); border: 1px solid var(--mint-700); color: var(--text-hi);
   font-size: max(.15rem, 12px); line-height: 1.5; overflow-wrap: anywhere; white-space: normal;
 }
 .ebubble.ebubble--chat::before, .ebubble.ebubble--chat::after { content: none; }
 
 @media (max-width: 600px), (max-width: 1100px) and (any-pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
-  /* Default emote view shows all six cells; history uses the same height, not a second column. */
-  .ewheel__dialog.has-chat { --ewheel-cell-size: 32px; width: 220px; }
+  /* Keep all six emotes in one compact grid on touch screens. */
+  .ewheel__dialog.has-chat { width: 220px; --echat-padding: 4px; --echat-content-size: 100px; }
+  .ewheel__dialog.has-chat .ewheel__panel { row-gap: 4px; }
+  .echat__entry { padding: 3px 0; }
   .ewheel__dialog.has-chat .ewheel__item { padding: 3px; }
   .echat__input { font-size: 16px; }
 }
 
-
-/* Fork-only states; the normal layout above matches the live reference source. */
-.echat__form { flex-wrap: wrap; }
-.echat__notice, .echat__error { flex-basis: 100%; margin: 2px 0; font-size: 11px; overflow-wrap: anywhere; }
-.echat__error { color: var(--red-premium); }
-.echat__notice { color: #c0d0c7; }
-.echat__input { caret-color: #83e5bc; }
-.echat__input::placeholder { color: #c0d0c7; }
-.echat__unread { position: absolute; top: -4px; right: -4px; min-width: 16px; padding: 1px 3px; background: #83e5bc; color: #080e0c; font: 11px/1.2 var(--font-num); }
+/* Chat is modeless. z-index 54: above the screens and the
+   in-match banners (40), below 干员调配 / 统计数据 / 主题 (.lo / .st / .tscr, 55), the pause and away overlays (65 / 70),
+   modals (80) and the guide (84), which cover it — no :has() (Safari 15 / Firefox ESR 115, test/client-static.test.js). */
+.echat-layer { --ui-unit:1rem; --utility-text:var(--t); position:fixed; inset:0; z-index:54; pointer-events:none; padding:max(8px,var(--sa-t,0px)) max(8px,var(--sa-r,0px)) max(8px,var(--sa-b,0px)) max(8px,var(--sa-l,0px)); }
+.echat-layer .echat-window { position:fixed; inset:auto; left:0; top:0; margin:0; max-width:none; pointer-events:auto; visibility:hidden; }
+/* Screen-local dialogs have their own stacking contexts: keep chat behind their interaction. */
+.echat__drag { align-self:stretch; flex:1; min-width:18px; display:grid; place-items:center; padding:4px; border:0; background:none; color:var(--text-dim); cursor:grab; touch-action:none; user-select:none; }
+.echat__drag svg { display:block; width:16px; height:16px; fill:currentColor; }
+.echat__drag:hover { color:var(--mint-400); }
+.echat-window.is-dragging, .echat-window.is-dragging .echat__drag { cursor:grabbing; }
+.echat__close { flex:none; display:grid; place-items:center; width:var(--echat-control-size); height:var(--echat-control-size); padding:5px; border:1px solid var(--line-2); background:none; color:var(--text-lo); }
+.echat__close .icon { width:18px; height:18px; }
+.echat__close:hover { color:var(--mint-400); border-color:var(--mint-600); }
+.echat__tab.is-unread { position: relative; }
+.echat__tab.is-unread::after {
+  content: ''; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; background: var(--mint-400);
+}
+.echat-layer .chat__body { visibility: visible; }
+.echat__notice, .echat__error { margin: 0 0 4px; font-size: 11px; overflow-wrap: anywhere; }
+.echat__error, .echat__input[aria-invalid="true"] + .echat__count { color: var(--red-premium); }
+.echat__notice { color: var(--text-md); }
+.echat__entry.chat__message--system { background: var(--mint-a10); padding-inline: 6px; }
+.echat__entry.chat__message--system .echat__meta span { color: var(--mint-400); }
+.echat__input { caret-color: var(--mint-400); }
+.echat__unread { position: absolute; top: -4px; right: -4px; min-width: 16px; padding: 0 3px; background: #83e5bc; color: #080e0c; font: 11px/12px var(--font-num); letter-spacing: normal; }
+/* The sprite label is centred at 41% of the plate. Keep even a wide counter above its text. */
+.ewheel__btn.has-sprite .echat__unread { top: min(-4px, calc(41% - 18px)); }
 .echat__history { scrollbar-color: #638a75 #131918; }
-.echat :focus-visible, .echat__tabs :focus-visible { outline: 2px solid #83e5bc; outline-offset: -2px; }
 .ebubble__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 
 @keyframes emo-panel-in { from { opacity: 0; transform: translateY(.06rem) scale(.96); } }
@@ -259,6 +296,11 @@
 
 @media (pointer: coarse) {
   .ewheel__btn.has-sprite { --ewb-w: max(1.51rem, 32px, calc(96px * var(--sp-ui, 1))); }
+  /* Reserve the full touch target in the dock so the signal tools clear the unread badge. */
+  .ewheel.has-chat { display: flex; align-items: center; min-height: var(--tap-min, 44px); }
+  .ewheel.has-chat .ewheel__btn.has-sprite { margin-block: 4px; }
+  .ewheel.has-chat .ewheel__btn:not(.has-sprite) { min-height: var(--tap-min, 44px); font-size: max(.18rem, 12px); }
+  .ewheel__btn:not(.has-sprite) .echat__unread { top: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

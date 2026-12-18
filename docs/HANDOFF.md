@@ -1,6 +1,6 @@
 # 扩展版维护入口
 
-`origin/main` 跟进到 [上游 dev 第 112 轮](history/0.4.0.md#本库跟进上游第-112-轮)（`8772b8fc7`）。当前版本为 `v0.4.2-extended.8`，基础游戏 0.4.2，Windows 启动器 1.4.3。
+开发线从上游 `8772b8fc7` 跟进到[第 116 轮](history/0.4.0.md#本库跟进上游第-116-轮)（`7c8cb5db6`），尚未发布。当前版本为 `v0.4.2-extended.8`，基础游戏 0.4.2，Windows 启动器 1.4.3。
 [本版改动与升级路径](RELEASE-V0.4.2-EXTENDED.8.md) · [发布附件](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [历次扩展更新](LOCAL-CHANGELOG.md)
 
 | 要做的事 | 从这里开始 |

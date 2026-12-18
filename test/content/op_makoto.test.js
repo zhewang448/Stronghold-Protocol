@@ -151,7 +151,9 @@ test('T1 不羁之力 / PUM-Y as the <替身>: ATK +atk, HP +max_hp_t1 (+ the mo
       approx(u.s.atk, st.atk * (1 + t0.atk), `${label(f)} S${skill + 1}: ATK +${t0.atk * 100} %`);
       approx(u.s.maxHp, st.maxHp * (1 + t0.max_hp_t1 + (tb.max_hp ?? 0)), `${label(f)} S${skill + 1}: HP`);
       approx(u.hp, u.s.maxHp, `${label(f)} S${skill + 1}: at full HP`);
-      approx(u.s.interval, (1.2 + t0.base_attack_time) * 100 / aspd, `${label(f)} S${skill + 1}: interval`);
+      const interval = (1.2 + t0.base_attack_time) * 100 / aspd;
+      approx(u.s.intervalExact, interval, `${label(f)} S${skill + 1}: interval`);
+      approx(u.s.interval, Math.round(interval * 30) / 30, `${label(f)} S${skill + 1}: whole-frame interval`);
       assert.deepEqual([u.s.blockCnt, u.liveRangeGrid, u.profile.dmgType], [0, X1, 'arts'], `${label(f)} S${skill + 1}: block 0, x-1, arts`);
       const slow = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'sluggish');
       assert.deepEqual(slow.map((c) => c.target).sort((a, b) => a.id - b.id), [near, fly].sort((a, b) => a.id - b.id), `${label(f)} S${skill + 1}: 停顿 on x-1, flyers too`);

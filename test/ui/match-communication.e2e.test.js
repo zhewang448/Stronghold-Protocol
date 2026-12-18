@@ -6,8 +6,9 @@ import { CHROME, hasChrome, OUT } from '../e2e/client.mjs';
 import { StubMatch } from '../../server/match/StubMatch.js';
 import { TestClient } from '../helpers/wsClient.js';
 import { setBlockedWords } from '../../server/chat.js';
+import { ALL_EMOTE_THEMES } from '../../shared/constants.js';
 
-test('reference communication: exact compact proportions, drafts, IME, history, avatar bubbles and read-only spectators', {
+test('floating communication: toolbar, mobile fit, drafts, IME, history, avatar bubbles and read-only spectators', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 90000,
 }, async () => {
   const server = await startServer({ port: 0, host: '127.0.0.1', quiet: true, recovery: false });
@@ -54,11 +55,11 @@ test('reference communication: exact compact proportions, drafts, IME, history, 
         const r = el.getBoundingClientRect(), tabs = el.querySelector('.echat__tabs').getBoundingClientRect();
         const input = el.querySelector('.echat__input').getBoundingClientRect();
         const mobile = innerWidth < 1100;
-        return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && Math.abs(r.width - (mobile ? 220 : 260)) < 1
-          && Math.abs(tabs.width - 40) < 1 && input.height === 24 && el.querySelector('input[type="text"]')
+        return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && Math.abs(r.width - (mobile ? 220 : 288)) < 1
+          && tabs.width >= r.width - 4 && tabs.bottom <= input.top && input.height === 32 && el.querySelector('input[type="text"]')
           && [...el.querySelectorAll('.ewheel__item')].length === 6
-          && [...el.querySelectorAll('.ewheel__item')].every(e => Math.abs(e.getBoundingClientRect().height - (mobile ? 32 : 44)) < 1);
-      }), `${width}: reference dimensions and single-line composer`);
+          && [...el.querySelectorAll('.ewheel__item')].every(e => e.getBoundingClientRect().height >= 29 && e.getBoundingClientRect().bottom <= input.top);
+      }), `${width}: horizontal toolbar, visible emote grid and single-line composer`);
       await page.evaluate(async () => {
         await Promise.all([...document.querySelectorAll('.ewheel__item img')].map(img => img.decode().catch(() => {})));
         await Promise.all([...document.querySelector('.ewheel__page').getAnimations()].map(a => a.finished.catch(() => {})));
@@ -81,7 +82,13 @@ test('reference communication: exact compact proportions, drafts, IME, history, 
       await page.screenshot({ path: `${OUT}/reference-communication-bubble-${width}.png` });
       assert.ok(await page.$eval('.ebubble--chat', el => {
         const style = getComputedStyle(el);
-        return style.borderRadius === '6px' && style.backgroundColor === 'rgb(23, 36, 30)'
+        const palette = document.createElement('span');
+        palette.style.cssText = 'background:var(--bg-1, #101513);color:var(--mint-700)';
+        el.append(palette);
+        const expected = getComputedStyle(palette);
+        const themeMatches = style.backgroundColor === expected.backgroundColor && style.borderLeftColor === expected.color;
+        palette.remove();
+        return themeMatches && style.borderRadius === '0px' && style.borderLeftWidth === '1px'
           && getComputedStyle(el, '::after').content === 'none' && el.closest('.team__messages') && !el.closest('.team__list');
       }));
       await page.click('.ewheel__btn');
@@ -131,6 +138,123 @@ test('reference communication: exact compact proportions, drafts, IME, history, 
     }
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await server.close(); }
+});
+
+test('floating chat: unread priority, pinning, keyboard placement and the complete extended emote catalog', {
+  skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 60000,
+}, async t => {
+  const server = await startServer({ port: 0, host: '127.0.0.1', quiet: true, recovery: false, assetIndex: false });
+  const browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+  t.after(async () => { await browser.close(); await server.close(); });
+  const page = await browser.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewport({ width: 844, height: 390, hasTouch: true, isMobile: true, isLandscape: true });
+  await page.goto(server.url + '/dev/game-mock.html?phase=PREP&render=fallback&shot=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.gm__corner');
+  await page.evaluate(async () => {
+    const { store } = await import('/js/store.js');
+    const { emptyChat, mergeChat } = await import('/js/ui/chatStore.js');
+    const code = store.get().room.code;
+    store.patch('room', { textChat: true });
+    store.set({ chat: emptyChat(code) });
+    globalThis.receive = id => store.set(s => ({ chat: mergeChat(s.chat,
+      { code, id, playerId: 'p3', name: 'Peer', text: 'message ' + id, at: Date.now() }, false, s.me.playerId) }));
+    globalThis.receive(1);
+  });
+  await page.waitForSelector('.echat__unread');
+  const button = '.gm__corner .ewheel__btn';
+  const sprite = await page.evaluate(async () => {
+    const { data } = await import('/js/data.js');
+    const { emoteUiSprite } = await import('/js/ui/emotes.js');
+    await data.load('local');
+    return emoteUiSprite('emoji_btn');
+  });
+  if (sprite) {
+    await page.waitForSelector(button + '.has-sprite');
+    assert.ok(await page.$eval(button, (el, url) => getComputedStyle(el).backgroundImage.includes(url), sprite),
+      'text chat retains the original battle communication sprite');
+  } else {
+    assert.ok(await page.$(button + ' svg.icon'), 'the emote glyph works without the local atlas');
+  }
+  // A long unread count extends over the label horizontally even if one digit would fit beside it.
+  await page.evaluate(async () => (await import('/js/store.js')).store.patch('chat', { unread: 123 }));
+  await page.waitForFunction(() => document.querySelector('.echat__unread')?.textContent === '123');
+  assert.ok(await page.$eval(button, el => {
+    const badge = el.querySelector('.echat__unread').getBoundingClientRect();
+    const text = el.querySelector('.ewheel__label');
+    const label = text.getBoundingClientRect();
+    const textTop = label.top + (label.height - parseFloat(getComputedStyle(text).fontSize)) / 2;
+    const target = getComputedStyle(el, '::before');
+    const corner = el.closest('.gm__corner').getBoundingClientRect();
+    return !el.disabled && badge.top >= corner.top && badge.bottom <= innerHeight && label.right <= innerWidth
+      && (badge.left >= label.right || badge.bottom <= textTop + 0.1)
+      && Math.max(el.offsetHeight, parseFloat(target.height) || 0) >= 44;
+  }), 'the unread badge clears the signal tools and label, and the phone keeps a full touch target');
+  await page.tap(button);
+  await page.waitForSelector('.echat__entry');
+  assert.equal(await page.$('.echat__unread'), null);
+  const position = () => page.$eval('.echat-window', panel => {
+    const { left, top, bottom, right } = panel.getBoundingClientRect();
+    const clear = [...document.querySelectorAll('.team__btn, .gm__corner, .shopbar__row')].every(el => {
+      const r = el.getBoundingClientRect();
+      return !r.width || !r.height || left >= r.right || right <= r.left || top >= r.bottom || bottom <= r.top;
+    });
+    return { left, top, clear };
+  });
+  const original = await position();
+  assert.ok(original.clear, 'default compact dock leaves the avatars, corner and shop clear');
+  await page.click('.echat__pin');
+  await page.mouse.click(475, 165);
+  await page.waitForSelector('.echat__pin.is-on');
+  await page.focus('.echat__drag');
+  await page.keyboard.press('ArrowRight');
+  assert.ok(Math.abs((await position()).left - original.left - 10) < 1);
+  await page.type('.echat__input', 'draft');
+  // A mobile keyboard can shrink and pan the visual viewport without changing innerHeight.
+  const moved = await position();
+  await page.evaluate(() => {
+    Object.defineProperties(visualViewport, {
+      offsetTop: { value: 38, configurable: true },
+      height: { value: 152, configurable: true },
+    });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('.echat-window').getBoundingClientRect();
+    const input = document.querySelector('.echat__input').getBoundingClientRect();
+    return panel.top >= visualViewport.offsetTop && panel.bottom <= visualViewport.offsetTop + visualViewport.height
+      && input.top >= panel.top && input.bottom <= panel.bottom;
+  });
+  assert.ok(await page.$eval('.echat__input', el => document.activeElement === el && el.value === 'draft'));
+  await page.evaluate(() => {
+    delete visualViewport.offsetTop;
+    delete visualViewport.height;
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await page.waitForFunction(top => Math.abs(document.querySelector('.echat-window').getBoundingClientRect().top - top) < 1, {}, moved.top);
+  await page.click('.echat__tabs [aria-label="表情"]');
+  await page.evaluate(() => globalThis.receive(2));
+  await page.waitForSelector('.echat__tab.is-unread');
+  assert.equal(ALL_EMOTE_THEMES.length, 12);
+  for (const [index, theme] of ALL_EMOTE_THEMES.entries()) {
+    if (index) await page.click('.ewheel__nav.is-next');
+    await page.waitForFunction(id => document.querySelector('.ewheel__page')?.dataset.theme === id, {}, theme.themeId);
+    const ids = await page.$$eval('.echat-window .ewheel__item', items => items.map(item => item.dataset.emote));
+    assert.deepEqual(ids, theme.emotes.map(e => e.id));
+  }
+  await page.click('.echat__close');
+  await page.waitForSelector('.echat__unread');
+  await page.click('.ewheel__btn');
+  await page.waitForSelector('.echat__entry');
+  assert.equal(await page.$eval('.echat__input', el => el.value), 'draft');
+  assert.equal(await page.$$('.echat__entry').then(els => els.length), 2);
+  assert.ok(Math.abs((await position()).left - original.left - 10) < 1, 'saved position survives reopening');
+  await page.focus('.echat__drag');
+  await page.keyboard.press('Home');
+  assert.deepEqual(await position(), original);
+  await page.mouse.click(475, 165);
+  await page.waitForSelector('.echat-window', { hidden: true });
+  assert.deepEqual(errors, []);
 });
 
 test('reference chat uses real room transport, moderation and 200-character drafts', {

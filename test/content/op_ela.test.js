@@ -56,7 +56,7 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, pieces = [], dp
   pieces.forEach(([r, c], i) => units.push({ uid: 2 + i, kind: 'token', tokenId: MINE, ownerUid: 1, row: r, col: c }));
   const h = makeBattle({
     defs: { enemies: ENEMIES }, timeLimit: 900, autoFinish: false, seed,
-    flags: { dpPerSec: 0, dpMax: 999, dpInit: dp }, hooks: ['damaged', 'skillStart', 'skillEnd', 'statusApplied', 'deploy', 'death'], captureNoisy: true,
+    flags: { dpPerSec: 0, dpMax: 999, dpInit: dp }, hooks: ['damaged', 'skillStart', 'skillEnd', 'ammoUsed', 'statusApplied', 'deploy', 'death'], captureNoisy: true,
     units, ...(setup ? { setup } : {}),
   });
   h.step();
@@ -401,8 +401,10 @@ test('S3 “博萨克风暴”: ATK +45 % / +60 %, base attack time −0.35 s, 4
     E(u).stock = 1;
     assert.ok(h.runUntil(() => !u.skill.active, 40), `${label(f)}: the bullets run out`);
     assert.equal(h.hooksOf('skillEnd').find((c) => c.unit === u)?.reason, 'ammo');
+    assert.equal(h.hooksOf('ammoUsed').filter((c) => c.unit === u).length, 40, `${label(f)}: 40 bullets spent`);
     assert.equal(E(u).stock, 3, `${label(f)}: +2 mines`);
-    approx(u.s.interval, 0.85, `${label(f)}: interval back`);
+    approx(u.s.intervalExact, 0.85, `${label(f)}: interval back`);
+    approx(u.s.interval, 26 / 30, `${label(f)}: 25.5 frames round up to 26`);
     done(h);
   }
 });

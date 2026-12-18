@@ -48,6 +48,8 @@ const cx = (...parts) => parts.flat().filter(Boolean).join(' ');
 
 /** 24×24 glyph paths (original, simple geometric shapes). `eo` = even-odd fill rule. */
 export const ICONS = {
+  pin: { d: 'M7 2h10v2h-1v6l4 4v2h-7v6h-2v-6H4v-2l4-4V4H7z' },
+  message: { d: 'M3 3h18v14H9l-6 5zm2 2v12.2L8.2 15H19V5zm2 3h10v2H7zm0 4h7v2H7z', eo: true },
   grid: { d: 'M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h8v8h-8zm2 2v4h4v-4z', eo: true },
   download: { d: 'M11 3h2v10l3-3 1.4 1.4-5.4 5.4-5.4-5.4L8 10l3 3zM3 17h2v3h14v-3h2v5H3z' },
   upload: { d: 'm12 2 5.4 5.4L16 8.8l-3-3V16h-2V5.8l-3 3-1.4-1.4zM3 17h2v3h14v-3h2v5H3z' },

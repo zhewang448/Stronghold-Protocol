@@ -8,7 +8,9 @@
 
 **[打开项目展示页 · 改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/)** · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [和朋友一起玩](#和朋友一起玩) · [本库特色详解](#本库特色详解) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
 
-当前源码对应扩展版 **`v0.4.2-extended.8`**，基于上游 v0.4.2，跟进至[第 112 轮](CHANGELOG.md#上游第-112-轮)。本版修正了塔露拉三技能连续施放时的伤害，改进了房间恢复和干员调配预设。[本版改动与升级说明](docs/RELEASE-V0.4.2-EXTENDED.8.md) · [历次更新](docs/LOCAL-CHANGELOG.md)
+当前源码对应扩展版 **`v0.4.2-extended.8`**，基于上游 v0.4.2。该发布版跟进至第 112 轮。[本版改动与升级说明](docs/RELEASE-V0.4.2-EXTENDED.8.md) · [历次更新](docs/LOCAL-CHANGELOG.md)
+
+开发中的[第 113 至 116 轮改动](CHANGELOG.md#上游第-116-轮)包含同盟聊天浮窗、攻击与技能时序调整和渡桥援军修复，尚未发布。
 
 A non-commercial fan remake of the Arknights mode *Stronghold Protocol: Alliance*, with online invitations, host tools, round statistics, replays, personal-data backups and optional cosmetics.
 

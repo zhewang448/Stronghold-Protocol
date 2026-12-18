@@ -691,3 +691,5 @@ Preparation UnitInfo carries optional `garrisonTags: {garrisonId: number[]}` and
 | `g.speedVote { matchId, on }` | 本局在线存活真人设置意愿。`m.public.speedVote` 含 eligible、voters、passed 和 active，分别表示可投者、同意者、下次是否达到门槛及本轮是否已加速。战斗速度沿用 `b.start.speed`。 |
 | `room.like { matchId, playerId }` | 校验结算重放、席位身份和目标，重复请求幂等。 |
 | `room.likes` | 逐人下发 matchId、eligible、mine 和 totals。仅收赞者的实时帧带 from 名字，重连补发不会重放提示。 |
+| `room.chat { text, clientId }` | 服务端按当前席位验证身份、禁言与发送频率，同一会话重试相同 clientId 时去重。观战者只读。 |
+| `chat.message`、`chat.history` | 服务端生成消息编号、身份及时间。客户端按房间码和消息编号合并历史与实时消息，并遵守 clearedThrough 清理边界。 |

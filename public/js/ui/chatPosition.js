@@ -128,5 +128,5 @@ export function useHudPosition({ preferenceKey: key, active, open, floating = fa
     if (!suppress.current || e.detail === 0) return false;
     suppress.current = false; e.preventDefault(); e.stopPropagation(); return true;
   };
-  return { root, body, events, draggedClick, reset };
+  return { root, body, events, draggedClick, reset, layout };
 }

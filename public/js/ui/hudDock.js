@@ -138,24 +138,35 @@ export function usePingDock(ref, view, rect, prep, deps) {
   }, [view, rect, prep, ...deps], `.shopbar__row, .shopbar__tools, ${UPGRADE}`);
 }
 
-/** Bound a temporary panel above the entire corner, including wrapped rows, not only its own entry button. */
+/** Measure the trigger's HUD so a portal under body also clears the entire corner, including wrapped rows. */
+export function compactCommunicationSlot(trigger, panel, bounds = null) {
+  const corner = trigger?.closest('.gm__corner');
+  const hud = corner?.closest('.gm__hud');
+  const compact = innerWidth < 768 || document.documentElement.classList.contains('sp-coarse') && innerHeight <= 600;
+  if (!hud || !compact) return null;
+  const frame = hudFrame(corner), anchor = corner.getBoundingClientRect();
+  if (bounds) {
+    frame.left = Math.max(frame.left, bounds.x); frame.top = Math.max(frame.top, bounds.y);
+    frame.right = Math.min(frame.right, bounds.x + bounds.width);
+    frame.bottom = Math.min(frame.bottom, bounds.y + bounds.height);
+  }
+  panel.style.maxWidth = `${Math.max(0, frame.right - frame.left)}px`;
+  panel.style.maxHeight = `${Math.max(44, Math.min(frame.bottom, anchor.top - 8) - frame.top)}px`;
+  const rect = panel.getBoundingClientRect();
+  const obstacles = [...hud.querySelectorAll(BLOCKERS)]
+    .filter(node => !panel.contains(node) && node !== corner && node.getBoundingClientRect().width > 0)
+    .map(node => node.getBoundingClientRect());
+  return fitHudPanel({ frame: { ...frame, bottom: Math.min(frame.bottom, anchor.top - 8) },
+    anchor: { left: anchor.left, top: anchor.top - rect.height - 8 }, width: rect.width, height: rect.height, obstacles });
+}
+
 export function useCommunicationDock(ref, open) {
   useHudMeasure(ref, () => {
     const panel = ref.current;
     if (!panel) return;
-    const corner = panel.closest('.gm__corner');
-    const compact = innerWidth < 768 || document.documentElement.classList.contains('sp-coarse') && innerHeight <= 600;
-    if (!corner || !compact) { panel.removeAttribute('data-hud-docked'); panel.style.cssText = ''; return; }
-    const frame = hudFrame(panel), anchor = corner.getBoundingClientRect();
     panel.setAttribute('data-hud-docked', '');
-    panel.style.maxWidth = `${frame.right - frame.left}px`;
-    panel.style.maxHeight = `${Math.max(44, anchor.top - frame.top - 8)}px`;
-    const rect = panel.getBoundingClientRect();
-    const obstacles = [...corner.closest('.gm__hud').querySelectorAll(BLOCKERS)]
-      .filter(node => !panel.contains(node) && node !== corner && node.getBoundingClientRect().width > 0)
-      .map(node => node.getBoundingClientRect());
-    const slot = fitHudPanel({ frame: { ...frame, bottom: Math.min(frame.bottom, anchor.top - 8) },
-      anchor: { left: anchor.left, top: anchor.top - rect.height - 8 }, width: rect.width, height: rect.height, obstacles });
+    const slot = compactCommunicationSlot(panel, panel);
+    if (!slot) { panel.removeAttribute('data-hud-docked'); panel.style.cssText = ''; return; }
     panel.style.left = `${slot.left}px`; panel.style.top = `${slot.top}px`;
   }, [open]);
 }

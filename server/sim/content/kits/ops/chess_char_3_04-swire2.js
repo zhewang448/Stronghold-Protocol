@@ -154,8 +154,9 @@ export default {
       }
       return out;
     };
-    // (`bombHold`: a refused spawn — a tile freeTile let through — never holds her attack back for longer than one cycle)
-    const hasCoin = (battle, unit) => (unit.mem.coins ?? 0) >= coinCost && !(battle.time < (unit.mem.bombHold ?? -1));
+    // (`bombHold`: a refused spawn — a tile freeTile let through — never holds her attack back for longer than one cycle;
+    // within 1e-9 of it is over, as the attack countdown: her interval is whole frames, §37.521)
+    const hasCoin = (battle, unit) => (unit.mem.coins ?? 0) >= coinCost && !(battle.time < (unit.mem.bombHold ?? -1) - 1e-9);
     const throwDue = (battle, unit) => hasCoin(battle, unit) && bombTiles(battle, unit).length > 0;
     const installS2 = (battle, unit) => {
       const switchT = num(battle.tokenDef(tokenId, unit)?.skill?.bb?.duration_switch, 3);
@@ -174,6 +175,9 @@ export default {
         const bomb = battle.spawnToken(unit, tokenId, (key / COLS) | 0, key % COLS, { untargetable: true, kit: bombKit(unit, switchT) });
         if (!bomb) { unit.mem.bombHold = battle.time + unit.s.interval; return; }
         unit.mem.coins -= coinCost;
+        // the throw took her attack's turn: her next attack / throw one attack interval later (§37.520 — until round 115 a
+        // second throw could follow on the next tick; 方舟测评#28 4:29 charts the throw as one release of hers)
+        unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
         fx(battle, 'summon', bomb, { src: unit.id, token: tokenId, coins: unit.mem.coins });
       }, { owner: unit });
     };

@@ -234,6 +234,10 @@ P1b data plugins (DESIGN §32.5): kit lookup resolves the empty extension seam, 
 
 Profession traits (default behaviours implemented once in the engine, keyed by `subProfessionId`): e.g. `fastshot` (fly priority), `aoesniper`/`splashcaster` (splash 1.1 tiles around the target; 格雷伊 1.0), `bombarder` (ground splash 0.9 + aftershock), `chain` caster (bounce ×3, −15%, 1.7-tile jumps — PRTS 溅射半径一览, §21.19), `phalanx`/`blastcaster` (`rangeAoe`: every selectable enemy in range at once, instant; §21.18), `funnel`, `physician` (single heal), `ringhealer` (aoe heal), `bard` (aura heal, no attack), `slower` (slow on hit), `loopshooter` (回环射手: a boomerang out to the target and back, attacks again only once it is caught — §17.4), `underminer`, `instructor`, `lord` (ranged attack ×0.8 when not melee), `centurion`/`fighter`/`musha`/`swordmaster`/`reaper` etc., `protector`/`guardian`/`fortress`/`duelist`, `pioneer`/`charger`/`tactician`/`bearer`/`agent`, `executor`, `merchant`, `hookmaster`, `pusher`, `stalker`, `geek`, `dollkeeper`, `traper`, `craftsman`, `summoner` … (build-data provides the list of subprofessions present in the pool; the sim-core owner implements all present ones with simplified faithful behaviour).
 
+In 规程, 渡桥's **樱桃三号** is her single reinforcement. A placed piece selects the tactical point and carries the
+car's talent and skill effects. Without a piece the kit selects a tactical point. Wrecks are separate non-attacking
+remnants and never count as the active car.
+
 ---
 
 Unreleased funnel drones deal additional arts damage alongside the ordinary attack (PRTS 分支特性信息 驭械术师, §30.24).
@@ -588,3 +592,15 @@ The ANGER element uses the shared 1000 / leader 2000 thresholds and all-gauge bu
 ### 第三期伤害结算（上游第 103 轮）
 
 乌萨斯的减伤转生命流失只在六人档启用。灵巧涡轮手套在本次部署首次受到实际生命值伤害后停止叠层，重新部署恢复。骨刺刀附伤、忍冬追凶及薇薇安娜 AFT-D 对应命中使用 `ADDITION` 分类。
+
+### 战斗时序（上游第 116 轮）
+
+每秒 30 帧。干员、召唤物和敌人的攻击间隔按最近的整帧计算，半帧进一，最少一帧。`interval` 驱动攻击、动作和弹药收尾，`intervalExact` 供详情卡显示取整前的属性。塔露拉、贝洛内、号角一技能重置攻击计时时，同一帧最多递减一次。
+
+弹药技能默认在最后一发攻击后走完该次攻击周期。收尾期间的反击或额外攻击不消耗弹药。技能规格可以用 `ammoTail: 0` 指定立即结束。阻止自然回复技力的持续技能、施放动作和弹药收尾结束的当帧仍不回复，从下一帧开始回复。允许施放中回复的技能沿用原规则。
+
+凋亡损伤爆发后，第一次周期效果在下一帧结算。之后每秒一次，共 15 次。敌人受到元素伤害和虚弱，干员受到法术伤害并流失技力。证据和测试见[第 116 轮迁移记录](../history/0.4.0.md#本库跟进上游第-116-轮)。
+
+### 塔露拉三技能的联防与火线
+
+全场有可选目标时即可触发。联防双方的塔露拉各自引导。首波在第 2 帧发出，普通阶段每 80 帧一波。第 542 帧转入过载，第 543、602 帧发射，此后每 60 帧一波。边缘火线向场内平移，战场比覆盖宽度窄时铺满战场。同波对同一目标的重复命中按 15% 结算，下一波重新计算。快照根据实际过载标记显示阶段，每条火线和命中特效共享一个标识。

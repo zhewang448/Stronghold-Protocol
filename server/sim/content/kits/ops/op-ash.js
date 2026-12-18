@@ -40,8 +40,8 @@
 //   mark; no target ⇒ nothing). Attack interval +base_attack_time s (flat, batMod). ash_s_2[atk_scale] (ON_CALCULATE_DAMAGE,
 //   CheckAbnormalFlag STUNNED on the target, AtkScaleUp with no apply-way filter): while it runs, her damage to a 晕眩 enemy
 //   (the catalogue stun — not 冻结 / 沉睡 / 浮空) ×atk_scale before DEF — the 晕眩 checked as the bullet lands, the skill at
-//   its launch (every bullet of the magazine carries it, the last ones that land after the 31st shot ended it included). "期间可随时停止技能" is a manual stop: none in this
-//   mode. A cast that ran out of bullets leaves the next cast of the same deployment one bullet short (PRTS 备注 "变为30/31发
+//   its launch (even for a bullet landing after the final attack cycle). "期间可随时停止技能" is a manual stop: none in
+//   this mode. A cast that ran out of bullets leaves the next cast of the same deployment one bullet short (PRTS 备注 "变为30/31发
 //   弹药": the bar shows 30 of 31) — every cast here ends that way, so from the second cast of a deployment on she holds 30.
 // - S3 攻坚榴弹 (MANUAL, data SKILL_RANGE on its 技能范围 4-1: her tile and the 4 ahead): the grenade flies along her facing to
 //   the centre of the 4th tile ahead (the reach of the skill grid); leaving a LOW tile for a non-LOW one (高台) it bursts at
@@ -255,9 +255,8 @@ export default {
         // S2 ×atk_scale on a 晕眩 enemy while it runs; MAR-X flashbang mark ×damage_scale on her physical damage
         const s2Scale = picked === S2 ? num(b2['ash_s_2[atk_scale].atk_scale'], 1) : 1;
         const marks = num(t0.damage_scale, 1) !== 1 && num(t0.scale_duration) > 0;
-        // a bullet of the magazine keeps the skill's bonus when it lands after the skill ended (the 31st shot ends it in
-        // the engine; PRTS 突击战术 备注: the skill still runs at 0 ammo): settled at the launch by its attackId, the
-        // last S2_ROUNDS_KEPT launches (as 烛煌 S3 / 号角 S2 / 焰狐龙梓兰's 强击瓶专家)
+        // A bullet keeps the skill's bonus even if it lands after the last cycle at 0 ammo (§37.521, PRTS 突击战术 备注).
+        // Record the skill state by attackId for the last S2_ROUNDS_KEPT launches (as 烛煌 S3 / 号角 S2 / 焰狐龙梓兰's 强击瓶专家).
         const s2Shots = new Map();
         if (s2Scale !== 1) {
           battle.on('attack', (c) => {

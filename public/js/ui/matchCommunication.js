@@ -1,12 +1,12 @@
 // Adapt the reference site's communication UI to this fork's room.chat transport and moderation.
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
-import { EmoteWheel, EmoteBubble } from './emotes.js';
+import { CommunicationButton, EmoteWheel, EmoteBubble, ensureEmoteCss } from './emotes.js';
 import { store, useStore, shallowEqual } from '../store.js';
 import { net } from '../net.js';
 import { chatFacts, sendChat } from './chat.js';
 import { useSettings } from './settings.js';
-import { describeError } from './toasts.js';
+import { RoomChat } from './roomChat.js';
 import { useAvatarMessageDock } from './hudDock.js';
 
 export const TEXT_BUBBLE_MS = 3000;
@@ -46,28 +46,18 @@ export function AvatarMessage({ playerId, name, emote }) {
 export function MatchCommunication({ open, onToggle, onSend, disabled }) {
   const state = useStore(s => ({ chat: s.chat, room: s.room, me: s.me, connection: s.connection }), shallowEqual);
   const settings = useSettings(), chat = state.chat, facts = chatFacts(state);
-  const readingHistory = useRef(false);
+  const trigger = useRef(null);
+  useEffect(() => { ensureEmoteCss(); }, []);
   const available = facts.member && state.room?.textChat === true;
   useEffect(() => {
     if (!settings.chatBubbles && chat) {
       store.patch('chat', { bubbleDiscardedThrough: chat.lastId });
     }
   }, [settings.chatBubbles, chat?.lastId]);
-  useEffect(() => {
-    store.patch('chat', { open: false });
-    return () => { store.patch('chat', { open: false }); };
-  }, []);
-  const history = (chat?.messages || []).map(m => ({ ...m, seq: m.id, sentAt: m.at }));
-  const onReading = reading => {
-    if (!reading && !readingHistory.current) return;
-    readingHistory.current = reading;
-    if (available && (chat.open !== reading || reading && (chat.unread || chat.previewIds.length))) {
-      store.patch('chat', { open: reading, ...(reading ? { unread: 0, previewIds: [] } : {}) });
-    }
-  };
-  return html`<${EmoteWheel} open=${open} onToggle=${onToggle} onSend=${onSend} disabled=${disabled}
-    onChat=${available ? () => sendChat({ store, net }) : null} history=${history} myId=${state.me?.playerId}
-    chatState=${available ? { draft: chat.draft, sending: chat.sending, unread: chat.unread, readOnly: !facts.canSend,
-      reason: facts.reason, error: chat.error ? describeError(chat.error) : null,
-      onDraft: draft => store.patch('chat', { draft, error: null }), onReading } : null} />`;
+  if (!available) return html`<${EmoteWheel} open=${open} onToggle=${onToggle} onSend=${onSend} disabled=${disabled} />`;
+  return html`<div class="ewheel has-chat">
+    <${CommunicationButton} trigger=${trigger} open=${open} onToggle=${onToggle} unread=${chat.unread} />
+    ${open ? html`<${RoomChat} key=${chat.code} trigger=${trigger} chat=${chat} facts=${facts} myId=${state.me?.playerId}
+      onToggle=${onToggle} onChat=${() => sendChat({ store, net })} onSend=${onSend} disabled=${disabled} />` : null}
+  </div>`;
 }

@@ -1,277 +1,472 @@
-// server/sim/content/kits/ops/op-oxi.js — 塔露拉 (char_4247_oxi) 自选 operator kit: 6★ 本源近卫, an owned-6★ pick of the tier-5
-// and tier-6 自选 slots; every skill and both talents at every form. She has no module yet. Kit contract and the 自选 rules:
-// ../README.md ("How to add an operator (自选)").
+// server/sim/content/kits/ops/op-oxi.js — 塔露拉 (char_4247_oxi) 自选 operator kit: 6★ 本源近卫 (近卫), an owned-6★ pick of
+// the tier-5 and tier-6 自选 slots; every skill and both talents at every form (she has no module and no summons).
+// Kit contract and the 自选 rules: ../README.md ("How to add an operator (自选)").
 //
-// Sources: character_table / skill_table of ArknightsGameData 08ba2aea (client 2.7.91, 2026-11-01), as built into
-// backups.json, and PRTS 塔露拉 (2026-11-02, launch-day notes). The official mode never fielded her: she went on sale after
-// its last period, so her auto-cast rule is the data's default and everything below marked [ASSUMED] is a launch-day gap.
-// - 绝不妥协: her attack deals arts damage (the record's dmgType, officialUnitBuilder talentArtsAttack). Every arts
-//   hit adds ep_damage_ratio of the damage dealt as 灼燃损伤 [ASSUMED: the base, as 克莱门莎's ep_damage_ratio; PRTS prints
-//   "于每次成功造成伤害时产生"]. 怒火 (PRTS 备注): 0 at deployment, +1 every arcane_step_interval, at most arcane_max /
-//   arcane_step; a non-skill normal attack spends one and holds the growth for arcane_idle_delay. Her arts and 元素伤害 deal
-//   ×(1 + arcane_step × 怒火); a burst is 无来源 and takes none of it.
-// - 我即火焰: while she is on the field, an enemy that bursts 灼燃 leaves 足迹 for TRAIL_SECONDS (text only, no blackboard
-//   key) on the passable ground it stands on [ASSUMED: PRTS does not say whose steps]; a tile lasts field_duration, at most
-//   max_count tiles exist (a full set adds none [ASSUMED]), and each field_interval every ground enemy on one takes
-//   field_atk_scale × her live ATK as arts [ASSUMED: live ATK, ground only]. The tiles go when she leaves ("在场时").
-// - S1 照霎白夜 (AUTO): at once, every ground enemy on her target's tile takes atk_scale arts and 恐惧 [ASSUMED: no attack is
-//   replaced].
-// - S2 阂断骤雪 (AUTO, 5 charges, trigger NEVER: the kit casts it): ready and with no effect running, the first damage from an
-//   enemy or source-less attack (PRTS, §37.317: excludes DoT, terrain and allied credit) casts it before dodge resolves.
-//   Physical or arts damage falls to damage_remaining_scale.
-//   庇护 damage_resistance holds shelter_hold_duration, then fades linearly to 0 at skill_duration. The damage source, else a
-//   blocked unit, else a ground enemy of her range takes retaliate_atk_scale arts around it (ability_range_radius, the
-//   official blackboard; PRTS's 0.9 is the same circle by collider), healing her heal_ratio of the sum. Each cast adds one
-//   layer: ATK / DEF + per layer, her attacks strike every enemy she blocks; stack_duration refreshes on a gain, and on
-//   expiry one layer goes and the time refreshes (PRTS 备注).
-// - S3 日冕重烈 (MANUAL, data DEFAULT; cast like 荒芜拉普兰德's S3 — GDGLOW_SKILL_2, "全场存在可选目标时释放技能": feedback #124,
-//   planned by the owner on 2026-11-03 — players found that she only rained fire once an enemy reached her): ATK + for
-//   the duration, no attacks (the 怒火 fills meanwhile). Every 80 frames (PRTS:
-//   the 2.67 s is a rounding) a wave of 簇火 starts on normal_half_width rows either side of hers, each from the farthest
-//   tile up to FLAME_BACK behind her still on the map, and flies wave_speed ahead to wave_exit_distance past the map's edge.
-//   At half time it overloads: 60 frames, overload_half_width rows. A 簇火 (the client's projectile_chr_oxi_s_3_heatwave:
-//   not eliminatable, stops at its first hit, `_exceptFlyCharacter` 0 — air units too) that touches an enemy
-//   (projectile_range) is gone and blasts range_radius with the ATK it was created with
-//   × heatwave_atk_scale, arts, or 元素伤害 on a target in its 灼燃 burst; a later 簇火 of the same wave deals
-//   same_wave_repeat_damage_scale to a target already hit. The first wave comes one interval after the cast [ASSUMED]; 簇火
-//   in flight outlive the skill [ASSUMED, as 克莱门莎's shots]. The official single-doctor field permits one channel;
-//   [ASSUMED] cooperative instances here channel independently, as specified by this implementation plan.
-// Cooperative instances are independent [ASSUMED]; no extra bonds or ally-death layer rules.
+// Forms (data/backups.json units.char_4247_oxi, the DIY slot statuses): normal = E2 Lv1, skills at rank 4; elite = E2
+// Lv60, rank 7 — tier 5 and tier 6 alike (no module). The record's potential (default 6, the owner's decision of
+// 2026-10-08); both talents carry their lower-potential numbers.
+// Sources: character_table / skill_table (zh_CN, CN 2.7.91, as built into backups.json); PRTS 塔露拉
+// (https://prts.wiki/w/塔露拉, oldid 447323: the 备注 of 绝不妥协, S2 and S3); gamedata_const ba.overdrive 过载, ba.protect
+// 庇护, ba.fear 恐惧; the client's battle data of the local CN 2.7.91 install — charpack char_4247_oxi (the attack switcher
+// Attack / BuffedAttack, the talent abilities oxi_arcane and oxi_fire_break_aura, the common ability oxi_fire_field_lease
+// and its tile listeners), the skill prefabs skchr_oxi_1 / 2 / 3 (battle/prefabs/[uc]skills), projectile_chr_oxi_s_3_heatwave
+// ([uc]projectiles) and the buff templates oxi_t_1_arcane_manager / _arcane_stack / _attack_completed / _burning_damage,
+// oxi_t_2_fire_break_detector / _trail, oxi_shared_fire_field_damage, oxi_s_2_guard_manager, oxi_s_3_wave
+// (config/buff_template_holder; the event names: tools/local-extract/fx.py BUFF_EVENTS / ABILITY_EVENTS).
+// - Trait (本源近卫) "能够阻挡两个敌人，可以造成元素伤害": block 2 (the form's stats), melee, ground only.
+// - T1 绝不妥协 "攻击造成法术伤害；造成法术伤害时附带13%（+2%）的灼燃损伤；停止攻击3秒后法术和元素伤害逐渐提升（最高提升18%（+3%），
+//   每次攻击时衰减）": her attacks deal arts damage (the kit trait); every arts damage instance of hers that lands (PRTS "于每次
+//   成功造成伤害时产生灼燃损伤"; oxi_t_1_burning_damage: ON_AFTER_OUTPUT_DAMAGE, MAGICAL, not cancelled — her skills and 足迹
+//   too) carries ep_damage_ratio × that damage as 灼燃损伤. 【怒火】 (PRTS 备注; oxi_t_1_arcane_manager / _arcane_stack /
+//   _attack_completed): 0 at deployment, +1 every arcane_step_interval s up to round(arcane_max / arcane_step) (6), but not
+//   while the arcane_idle_delay s marker of her deployment or of her last normal attack runs (the manager creates it at its
+//   start, so the first layer comes 3 s after deployment); each normal attack (Attack / BuffedAttack, at its ON_SPELL_END —
+//   never a skill's attack) takes one layer and restarts the marker. At the output of each arts or 元素伤害 instance of hers
+//   (ON_OUTPUT_DAMAGE, DamageScale arcane_step per layer): ×(1 + arcane_step × layers) — PRTS "(100%+文本所述数值×【怒火层数】÷6)".
+//   An element fill (元素损伤) is no HP damage and is not raised.
+// - T2 我即火焰 "在场时，全场敌人灼燃损伤爆发后5秒内，于可通行地面留下持续4（+1）秒的“足迹”（最多25格），每0.3秒造成塔露拉攻击力15%
+//   （+3%）的法术伤害" (no PRTS 备注): while she is on the field every enemy carries her detector (oxi_fire_break_aura, air units
+//   too); at its 灼燃 burst (ON_BEFORE_EP_BREAK_START, FIRE — whoever filled the gauge) it gets her trail for TRAIL_DURATION s,
+//   which leases the tile it stands on at once, at each change of its tile (ON_OWNER_ROOT_TILE_CHANGED) and every
+//   field_interval s (the trail's ticks): the tiles it walks over (oxi_t_2_trail → RefreshTimedTileLease). A lease (the
+//   footprint) lasts field_duration s from its latest refresh, on passable low ground only (the lease selector's passable /
+//   height masks); with max_count tiles held a new tile is refused (_rejectNewWhenFull). A ground enemy standing on one of her
+//   footprints gets her oxi_shared_fire_field_damage (one per 塔露拉 whatever the number of tiles): every field_interval s,
+//   the first one interval after it came, while it still stands on one of them (oxi_fire_field_presence) it takes
+//   field_atk_scale × her current ATK arts damage (持续伤害: attackType BUFF; precomputed — AdvancedApplyDamage
+//   `_emitSourceOnCalculateDamage` false; none while it is 隐匿, 无法选中 or 无敌), and the buff lives FIELD_LIFETIME_RATIO
+//   intervals past the last such tick. Her footprints, trails and those buffs end when she leaves the field.
+// - S1 照霎白夜 (AUTO, data DEFAULT): her next attack hits every ground enemy on its target's tile (the skill's MeleeAttack
+//   selector: grid (0, 0) around the target, ground, no target cap) for atk_scale × ATK arts and `fear` s 恐惧 each.
+// - S2 阂断骤雪 (AUTO, maxChargeTime charges): never cast by the strategy (the prefab's NeverTrigger: kit trigger NEVER) —
+//   her oxi_s_2_guard_manager (ON_TAKE_DAMAGE, priority GUARD_PRIORITY: an injury effect ahead of every other) casts it at
+//   the first damage instance she takes while it is ready and its guard window (oxi_s_2_guard_window, skill_duration s) is
+//   not running, when that instance is physical, arts, true or 元素伤害 (oxi_s_2_guard_manager FilterDamageModifer
+//   `_damageMask` ANY_ATTACK; a gauge fill is type `element` and never reaches this pass), not 持续伤害
+//   (attackType BUFF), not 环境伤害 (the engine's 'terrain' tag), and not from her side (PRTS 备注 「来源非我方单位（可为
+//   无来源伤害）、且非“是由来源于我方单位的弹道造成的无来源伤害”」: a 无来源 instance credited to her side is left out,
+//   any other 无来源 one casts it; the engine has no projectile source apart from the credit) — a hit she then dodges
+//   casts it too (「未被取消（不包括原因为“闪避”或“未命中”的取消）」, FilterDamageCancellation accepting MISS /
+//   HIT_FAILED; her 闪避 buffs roll later in the pass as usual; a 未命中 is cancelled before the injury pass and does not
+//   reach the guard [ASSUMED]). Until round 84 (PRTS's earlier note) 无来源 and dodged hits cast nothing, and
+//   元素伤害 neither. If it is physical or arts that
+//   very instance falls to damage_remaining_scale (DamageScale `_damageMask` PHYSICAL_AND_MAGICAL — true damage and
+//   元素伤害 cast it and are not scaled). The cast: the guard window; 庇护
+//   damage_resistance held shelter_hold_duration s, then down to 0 at skill_duration s (PRTS; LinearDecayBuffToOwnerDuringAbility)
+//   — the shared 庇护 (holdProtect, 同名效果取最高), one application per tick of the decay queued at once, so each takes over
+//   as the stronger one before it ends; the instance that cast it is already past it and past every weaker 庇护 (PRTS:
+//   "此时施加的庇护还不能参与本次伤害的处理…后续处理的其他庇护会因为存在减伤倍率更高的庇护而失效" — the replaced shared buff is no
+//   longer on her when the injury pass reaches it); one layer of oxi_s_2_stack (ATK +atk, DEF +def per layer, max_stack_cnt
+//   layers, stack_duration s, every gain refreshing it; at its end one layer goes and the time starts again — PRTS); while
+//   she holds a layer her normal attacks hit up to her block count, the blocked first (BuffedAttack: the 强攻手 selector,
+//   attack@buffed_attack_atk_scale). Then (deferred to the end of that damage instance) retaliate_atk_scale × ATK arts to
+//   every enemy within RETALIATE_RADIUS of its centre — the damage source, else an enemy she blocks, else a ground enemy of
+//   her 1-1 (PRTS: 隐匿 ignored throughout, the source and the area may be airborne) — none without a centre. A sourced
+//   元素伤害 casts it and is not scaled. Each instance heals her heal_ratio × the HP it removed
+//   (ON_AFTER_OUTPUT_DAMAGE, AssignDamageValueToBlackboard real delta).
+// - S3 日冕重烈 (MANUAL, data DEFAULT, 36 s): ATK +atk; she stops attacking (the S3NoAttack mode) and channels: a volley of
+//   簇火 at the start (ON_SPELL_ON), then every normal_interval (80 frames — PRTS "发射间隔固定为80帧", the prefab's 2.6667);
+//   过载 (ba.overdrive "技能进行到一半时触发额外效果"): from half its duration a volley at once, then every overload_interval
+//   (60 frames), overload_half_width instead of normal_half_width. A volley: one 簇火 per lane — the rows across her facing
+//   (columns when she faces up / down) within the half width of her own, the window shifted inside the field at its edge
+//   (_shiftLaneWindowAtMapEdge) — from the tile centre up to WAVE_MAX_BACK tiles behind her (the farthest inside the field,
+//   PRTS "最远只会尝试在自身身后11格") in her facing at wave_speed, to wave_exit_distance tiles past the far edge (PRTS); the
+//   field is the battle's `rect` [ASSUMED, as 赤刃明霄陈's wave]. The first enemy its collider (projectile_range, PRTS "碰撞半径
+//   0.5": a collision test, foesInColliderRadius) touches (selectable, air too) makes it explode — heatwave_atk_scale × the
+//   ATK cached at the volley (PRTS "始终采用缓存攻击力"), within range_radius of that enemy, air too: 元素伤害 to an enemy in its
+//   灼燃 爆发冷却, else arts (普通伤害, applyWay RANGED, precomputed); an enemy the volley already damaged takes
+//   ×same_wave_repeat_damage_scale (PRTS: the attack scale × 15 %).
+//   Shared fields allow each player to channel independently (#133). No volley while she cannot act. The 簇火 in flight
+//   outlive the skill and her (`_useProjectileContextWhenSourceInvalid`). "该技能可随时主动关闭": the mode closes no skill by
+//   hand (PRTS 卫戍协议/帮助 技能操作; as 琳琅诗怀雅 S3 and 维什戴尔 S2) — it runs its full duration.
+// [ASSUMED] where no source settles it:
+// - S2's area radius: PRTS's 0.9, though the blackboard's ability_range_radius is 1 (the radius key of the client's
+//   CircleRange selectors — the area's and the input-target validator's); the damage source needs no distance (PRTS names
+//   none). A 无来源 instance credited to an enemy (or to nobody) counts as not from her side.
+// - S3's explosion radius is the blackboard's range_radius (1.5). The projectile's ForEachTargetInRange 0.5 is only the
+//   fallback beside that key; projectile_range is the collider. [ASSUMED] the 14号异常 units PRTS names (结晶, 废热喷口 …)
+//   are not in this mode; no volley on the frame the skill ends; while she is stunned the duration runs on
+//   (CastSkillWithSuspendable's suspension is not modelled).
+// - 我即火焰: every enemy carries the detector at once (the aura's 0.2 s refresh is not modelled); the damage buff that runs
+//   out on the frame of a tick ends first; an enemy that comes back before then keeps its tick phase.
+// - The skills' clips (§37.520, 方舟测评#78 BV1944q6YED8 frame charts): S1 (5:46: the 黄条 at the cast, the damage and
+//   恐惧 on frame 10, 37 frames, SP from frame 38) and S2 (6:42: the 黄条 and the panel at the cast, the damage on frame 5,
+//   40 frames, SP from frame 41) are cast clips (skills.js SkillSpec `cast`): no attack, no other cast and no SP until they end
+//   (her skeleton: Skill_1 36 frames with OnAttack at 10, Skill_2_Attack 42 frames with OnAttack at 5). S1's attack is made
+//   on frame 10 against the target her attack picks then (the attack it was cast before is not made); her attack cycle
+//   restarts at the cast [ASSUMED], so her next attack comes one interval after the cast or at the clip's end, whichever is
+//   later — also when a stun over frame 10 loses the hit; none then ⇒ the hit is lost. S2's guard window, 庇护 and layer come at the cast (变面板 on frame 0),
+//   the retaliation on frame 5 around the centre found then — the source that cast it if still a legal centre [ASSUMED:
+//   the cast's source, else the blocked / 1-1 enemy of that frame]. S3 (8:30: the 黄条 at the cast, seven fireballs from
+//   frame 2 every 80 frames, 过载 on frame 542, nine more on 543 and from 602 every 60): the volleys on frames 2 + 80k, 过载 from frame 542, its volleys on 543 and 602 + 60k.
 
-import { num, talentBb, skillRec, up, posKey, holdProtect, enemiesInGrid } from '../shared/tier1.js';
-import { canTargetEnemy } from '../../../targeting.js';
+import { num, talentBb, skillRec, up, holdProtect } from '../shared/tier1.js';
+import { absoluteRangeKeys, canTargetEnemy, enemyStealthed, sortEnemyTargets, tileKeyOf } from '../../../targeting.js';
+import { bodyDist, bodyInKeys, bodyInRange } from '../../../body.js';
 import { dirVec } from '../../../dir.js';
 import { COLS } from '../../../constants.js';
-import { hasHp } from '../../../attack.js';
+import { hasHp, isHpLoss, damageAttackType } from '../../../attack.js';
+import { acquireTargets, performAttack, restartAttackCycle } from '../../../ai.js';
+import { bbCap } from '../../../../../shared/plugins/officialBounds.js';
 
-const S1 = 'skchr_oxi_1', S2 = 'skchr_oxi_2', S3 = 'skchr_oxi_3';
+const S1 = 'skchr_oxi_1';
+const S2 = 'skchr_oxi_2';
+const S3 = 'skchr_oxi_3';
 const GROUND = Object.freeze({ canHitFly: false, groundOnly: true });
 const AIR = Object.freeze({ canHitFly: true });
-const TRAIL_SECONDS = 5;
-const FLAME_BACK = 11;
-const FLAME_GAP = 80 / 30, OVERLOAD_GAP = 60 / 30;
-const LAYERS = 'oxi:layers';
-const stateOf = (unit) => (unit.mem.oxi ??= { anger: 0, growAt: 0, castAt: -Infinity, layers: 0, source: null, fire: null, waveSeq: 0 });
-const targetOf = (battle, unit) => battle.blockedTargets(unit, GROUND)[0]
-  ?? enemiesInGrid(battle, unit, null, { n: 1, canHitFly: false, groundOnly: true })[0] ?? null;
-const isDot = (dmg) => dmg?.attackType === 'BUFF' || !!dmg?.tags?.includes('dot');
+/** S2 备注 "范围法术伤害半径0.9" (PRTS). The blackboard's ability_range_radius (1) is the radius key of the skill's CircleRange selectors. */
+const RETALIATE_RADIUS = 0.9;
+/** oxi_s_2_guard_manager: ON_TAKE_DAMAGE at onEventPriority 1000 (PRTS "优先级+1000"). */
+const GUARD_PRIORITY = 1000;
+/** oxi_t_2_fire_break_detector → oxi_t_2_trail: its own blackboard `duration` 5 (the talent text "爆发后5秒内"; no talent key). */
+const TRAIL_DURATION = 5;
+/** oxi_fire_field_lease: fire_field_damage_lifetime = interval × fire_field_damage_lifetime_ratio (the charpack's default 2). */
+const FIELD_LIFETIME_RATIO = 2;
+/** oxi_s_3_wave: _maxBackDistance 11 (the skill blackboard has no wave_max_back_distance); PRTS "最远只会尝试在自身身后11格". */
+const WAVE_MAX_BACK = 11;
+/** projectile_chr_oxi_s_3_heatwave: _lifeTime 25 (`_forceReachedWhenTimeup`). */
+const SHOT_LIFETIME = 25;
+const GUARD_KEY = 'skill:oxi:guard';
+const WINDOW_KEY = 'skill:oxi:guardWindow';
+const STACK_KEY = 'skill:oxi:stack';
+/**
+ * The skills' clips from 方舟测评#78 (BV1944q6YED8), header: S1 「命中造成伤害和恐惧 10帧 / 技能结束 37帧 / 回复sp 38帧」, S2
+ * 「进黄条变面板 0帧 / 命中造成伤害 5帧 / 可以回复sp 41帧」 — in the convention of 莫菲丝 S1 (op-morphs.js `S1_CAST`): the hit on
+ * the chart's frame, the clip over on the frame before 回复sp.
+ */
+export const S1_CAST = Object.freeze({ time: 37 / 30, hit: 10 / 30 });
+export const S2_CAST = Object.freeze({ time: 40 / 30, hit: 5 / 30 });
+/** S3's chart: the first 簇火 on frame 2, 过载 on frame 542 = half its duration + 2, its first volley one frame later. */
+export const S3_FIRST = 2;
 
-function installAnger(battle, unit, t0) {
-  const m = stateOf(unit);
-  const step = num(t0.arcane_step), every = num(t0.arcane_step_interval, 0.5), hold = num(t0.arcane_idle_delay, 3);
-  const cap = step > 0 ? Math.round(num(t0.arcane_max) / step) : 0;
-  m.growAt = every;
-  battle.on('deploy', ({ unit: u }) => { if (u === unit) { m.anger = 0; m.growAt = battle.time + every; } }, { owner: unit });
-  battle.on('tick', () => {
-    if (!up(unit) || m.anger >= cap || battle.time < m.growAt - 1e-9) return;
-    m.anger++;
-    m.growAt = battle.time + every;
-  }, { owner: unit });
-  battle.on('attack', ({ attacker, isSkill }) => {
-    if (attacker !== unit || isSkill) return;
-    m.anger = Math.max(0, m.anger - 1);
-    m.growAt = battle.time + hold;
-  }, { owner: unit });
-  battle.on('hit', ({ source, dmg }) => {
-    if (source === unit && m.anger > 0 && (dmg.type === 'arts' || dmg.type === 'elemental')) dmg.mul *= 1 + step * m.anger;
-  }, { owner: unit });
-  battle.on('damageApplied', ({ source, target, amount, dmg }) => {
-    if (source !== unit || dmg?.type !== 'arts' || !(amount > 0) || target?.side !== 'enemy') return;
-    battle.dealElementDamage({ source: unit, target, element: 'burn', amount: amount * num(t0.ep_damage_ratio), tags: ['oxi:burn'] });
-  }, { owner: unit });
-}
-
-function installFootprints(battle, unit, t1) {
-  const life = num(t1.field_duration), every = num(t1.field_interval, 0.3), scale = num(t1.field_atk_scale);
-  const cap = Math.floor(num(t1.max_count, 25));
-  const trails = new Map(), tiles = new Map();
-  let pulse = 0;
-  unit.mem.oxiTiles = tiles;
-  battle.on('elementBurst', ({ target, element }) => {
-    if (element === 'burn' && target?.side === 'enemy' && up(unit)) trails.set(target, battle.time + TRAIL_SECONDS);
-  }, { owner: unit });
-  battle.on('tick', ({ dt }) => {
-    if (!up(unit)) { trails.clear(); tiles.clear(); pulse = 0; return; }
-    for (const [key, until] of tiles) if (until <= battle.time + 1e-9) tiles.delete(key);
-    for (const [e, until] of trails) {
-      if (!e.alive || until < battle.time - 1e-9) { trails.delete(e); continue; }
-      const r = Math.round(e.y), c = Math.round(e.x), key = r * COLS + c;
-      if (e.isFlying || !battle.grid.groundPassable(r, c)) continue;
-      if (!tiles.has(key)) {
-        if (tiles.size >= cap) continue;
-        battle.fx('zone', { x: c, y: r, radius: 0.5, dur: life, id: unit.id, skill: 'oxi_field' });
-      }
-      tiles.set(key, battle.time + life);
-    }
-    if (!tiles.size) { pulse = 0; return; }
-    pulse += dt;
-    if (pulse < every - 1e-9) return;
-    pulse -= every;
-    for (const e of battle.enemiesOnTiles([...tiles.keys()], unit, GROUND)) {
-      battle.dealDamage({ source: unit, target: e, amount: unit.s.atk * scale, type: 'arts', canDodge: false, tags: ['dot', 'oxi:field'] });
-    }
-  }, { owner: unit });
-}
-
-/** The S2 layers: one buff whose mods carry the count, so an expiry can take one layer and restart the time. */
-function setLayers(battle, unit, b2) {
-  const m = stateOf(unit);
-  battle.removeBuff(unit, LAYERS);
-  if (m.layers <= 0) return;
-  battle.addBuff(unit, {
-    key: LAYERS, duration: num(b2.stack_duration, 5), visible: true, tags: ['skill'],
-    mods: { atkPct: num(b2.atk) * m.layers, defPct: num(b2.def) * m.layers },
-    onExpire() { m.layers--; setLayers(battle, unit, b2); },
-  });
-}
-
-function installShelter(battle, unit, b2) {
-  const m = stateOf(unit);
-  const value = num(b2.damage_resistance), hold = num(b2.shelter_hold_duration), life = num(b2.skill_duration, 1.3);
-  // an injury effect (PRTS 优先级 +1000): the hit that casts the skill is cut here, the 庇护 only reaches the later ones
-  battle.addBuff(unit, {
-    key: 'oxi:guard', persist: true, allowDead: true, injuryPriority: 1000,
-    injury(ev) {
-      const sk = unit.skill;
-      if (!sk?.ready || battle.time < m.castAt + life - 1e-9 || !unit.canAct || unit.s.flags.silence) return;
-      if (!['phys', 'arts', 'true', 'elemental'].includes(ev.type)) return;
-      const from = ev.source || ev.credit;
-      if (from?.side === unit.side || isDot(ev.dmg) || ev.dmg?.tags?.includes('terrain')) return;
-      m.castAt = battle.time;
-      if (ev.type === 'phys' || ev.type === 'arts') ev.amount *= num(b2.damage_remaining_scale, 0.1);
-      const source = ev.source;
-      ev.defer(() => { m.source = source; sk.activate('TAKE_DAMAGE'); });
-    },
-  });
-  battle.on('tick', ({ dt }) => {
-    const age = battle.time - m.castAt;
-    if (!up(unit) || !(age >= 0) || age >= life) return;
-    const left = age <= hold ? 1 : (life - age) / (life - hold);
-    holdProtect(battle, unit, value * left, dt * 2, unit);
-  }, { owner: unit });
-  // "攻击所有阻挡的敌人" while a layer lasts
-  battle.on('beforeAttack', (c) => {
-    if (c.attacker !== unit || !m.layers) return;
-    const held = battle.blockedTargets(unit, c.profile);
-    if (held.length) c.targets = held;
-  }, { owner: unit });
-}
-
-function fireWave(battle, unit, b3, f) {
-  const [dr, dc] = dirVec(unit.dir), half = Math.floor(num(f.over ? b3.overload_half_width : b3.normal_half_width));
-  const speed = num(b3.wave_speed, 2.3), exit = num(b3.wave_exit_distance, 5);
-  // A volley owns its hits for as long as any of its projectiles remain in flight.
-  const wave = { atk: unit.s.atk, hit: new Set() };
-  const seq = ++stateOf(unit).waveSeq;
-  const on = (r, c) => battle.grid.inRect(r, c);
-  for (let o = -half; o <= half; o++) {
-    const r = unit.tileR + o * dc, c = unit.tileC + o * dr;
-    if (!on(r, c)) continue;
-    let back = FLAME_BACK, ahead = 0;
-    while (back > 0 && !on(r - dr * back, c - dc * back)) back--; // loop-cap: FLAME_BACK
-    while (on(r + dr * (ahead + 1), c + dc * (ahead + 1))) ahead++; // loop-cap: the board's edge
-    const reach = back + ahead + exit, flame = `${unit.id}:${seq}:${o}`;
-    const from = { x: c - dc * back, y: r - dr * back }, to = { x: c + dc * (ahead + exit), y: r + dr * (ahead + exit) };
-    battle.addProjectile({ from, to, speed, visual: 'none', source: unit, maxAge: reach / speed + 1,
-      data: { oxiFlame: unit, wave, flame } });
-    // the client draws it from this fx (FX_BINDINGS skchr_oxi_3): a projectile of the sim sends nothing to the view
-    battle.fx('heatwave', { x: from.x, y: from.y, tx: to.x, ty: to.y, t: reach / speed, id: unit.id, flame });
-  }
-}
-
-function installFlames(battle, unit, b3) {
-  const m = stateOf(unit);
-  const touch = num(b3.projectile_range, 0.5), blast = num(b3.range_radius, 1.5), scale = num(b3.heatwave_atk_scale);
-  const repeat = num(b3.same_wave_repeat_damage_scale);
-  battle.on('projectileStep', (ctx) => {
-    const p = ctx.projectile, d = p.data;
-    if (d?.oxiFlame !== unit) return;
-    if (!battle.foesInColliderRadius(p.x, p.y, touch).some((e) => canTargetEnemy(unit, e, AIR))) return;
-    ctx.cancel = true;
-    battle.fx('heatwaveHit', { x: p.x, y: p.y, r: blast, id: unit.id, flame: d.flame });
-    const { atk, hit } = d.wave;
-    for (const e of battle.foesInRadius(p.x, p.y, blast)) {
-      if (!canTargetEnemy(unit, e, AIR)) continue;
-      const burning = !!e.findBuff('burnBurst');
-      battle.dealDamage({ source: unit, target: e, amount: atk * scale * (hit.has(e) ? repeat : 1),
-        type: burning ? 'elemental' : 'arts', ...(burning ? { element: 'burn' } : {}), isSkill: true, tags: ['skill', 'oxi:flame'] });
-      hit.add(e);
-    }
-  }, { owner: unit });
-  battle.on('deploy', ({ unit: u }) => { if (u === unit) m.fire = null; }, { owner: unit });
-}
+const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
+const tileOf = (key) => [Math.floor(key / COLS), key % COLS];
+/** S2 selects with 隐匿 ignored (PRTS; `_onlyIgnoreSomeOfTargetFreeCase`): a living enemy no 无法选中 or 沉睡 keeps out. */
+const retaliable = (e) => !!e && e.alive && e.deployed && !e.hidden && e.side === 'enemy' && !e.s.flags.untargetable && !e.s.flags.sleep;
 
 export default {
-  char_4247_oxi: (bb, raw) => {
-    const t0 = talentBb(raw, 0), t1 = talentBb(raw, 1);
-    const b1 = skillRec(raw, S1)?.bb ?? {}, b2 = skillRec(raw, S2)?.bb ?? {}, b3 = skillRec(raw, S3)?.bb ?? {};
+  char_4247_oxi: (bb, chess, def) => {
+    const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
+    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const ownGrid = def?.rangeGrid ?? chess?.rangeGrid ?? [[0, 0], [0, 1]];
+
+    // ---- S2 阂断骤雪 -------------------------------------------------------------------------------------------------
+    /** One oxi_s_2_stack layer count `n` for stack_duration s; at its end one layer goes and the time starts again. */
+    const setStack = (battle, unit, n) => {
+      const dur = num(b2.stack_duration);
+      if (!(n > 0) || !(dur > 0)) { battle.removeBuff(unit, STACK_KEY); return; }
+      battle.addBuff(unit, {
+        key: STACK_KEY, duration: dur, stacks: n, maxStacks: n, mods: { atkPct: num(b2.atk), defPct: num(b2.def) }, tags: ['skill'],
+        onExpire: ({ battle: b, unit: u, buff }) => { if (u.alive && buff.stacks > 1) setStack(b, u, buff.stacks - 1); },
+      });
+    };
+    /** 庇护 damage_resistance for shelter_hold_duration s, then linearly to 0 at skill_duration s: one shared application per tick. */
+    const shelter = (battle, unit) => {
+      const v0 = num(b2.damage_resistance), dt = battle.dt;
+      const total = Math.round(Math.min(num(b2.skill_duration), bbCap('skill_duration')) / dt);
+      const hold = Math.min(total, Math.round(num(b2.shelter_hold_duration) / dt));
+      if (!(v0 > 0) || !(total > 0)) return;
+      // each application is in force through tick `m` after the cast and gone at the next one (its +0.5 tick)
+      holdProtect(battle, unit, v0, (hold + 0.5) * dt, unit);
+      for (let m = hold + 1; m < total; m++) holdProtect(battle, unit, (v0 * (total - m)) / (total - hold), (m + 0.5) * dt, unit);
+    };
+    /** S2's centre: the damage source, else an enemy she blocks, else a ground enemy of her 1-1 (隐匿 ignored). */
+    const centreOf = (battle, unit, src) => {
+      if (retaliable(src)) return src;
+      const blocked = unit.blocking.filter((e) => retaliable(e) && !e.isFlying);
+      if (blocked.length) return sortEnemyTargets(battle, unit, blocked, null)[0];
+      const keys = new Set(absoluteRangeKeys(ownGrid, unit.tileR, unit.tileC, unit.dir, 0));
+      const near = battle.enemies.filter((e) => retaliable(e) && !e.isFlying && bodyInRange(e, keys));
+      return near.length ? sortEnemyTargets(battle, unit, near, null)[0] : null;
+    };
+    const retaliate = (battle, unit, src) => {
+      if (!up(unit)) return;
+      const centre = centreOf(battle, unit, src);
+      if (!centre) return;
+      const amount = unit.s.atk * num(b2.retaliate_atk_scale, 1), ratio = num(b2.heal_ratio);
+      const foes = [centre, ...battle.enemiesInRadius(centre.x, centre.y, RETALIATE_RADIUS).filter((e) => e !== centre && retaliable(e))];
+      battle.fx('blast', { x: centre.x, y: centre.y, r: RETALIATE_RADIUS, id: unit.id, element: 'burn', skill: 'oxi:retaliate' });
+      for (const e of foes) {
+        if (!e.alive) continue;
+        const removed = battle.dealDamage({ source: unit, target: e, amount, type: 'arts', isSkill: true, applyWay: 'MELEE', tags: ['skill', 'oxi:retaliate'] });
+        if (removed > 0 && ratio > 0 && up(unit)) battle.heal(unit, unit, removed * ratio, { self: true });
+      }
+    };
+
+    // ---- S3 日冕重烈 -------------------------------------------------------------------------------------------------
+    /** A volley of 簇火 (EmitDirectionalMapEdgeProjectileVolley); `half` = the lanes on each side of hers. */
+    const volley = (battle, unit, half) => {
+      if (!unit.canAct) return;
+      const [fr, fc] = dirVec(unit.dir), R = battle.rect;
+      const across = fr === 0;   // facing left / right: the lanes are rows
+      const lo = across ? R.r0 : R.c0, hi = across ? R.r1 : R.c1, mine = across ? unit.tileR : unit.tileC;
+      let a = mine - half, b = mine + half;
+      if (hi - lo < b - a) { a = lo; b = hi; } else if (a < lo) { b += lo - a; a = lo; } else if (b > hi) { a -= b - hi; b = hi; }
+      const sign = across ? fc : fr, at = across ? unit.tileC : unit.tileR;
+      const back = sign > 0 ? (across ? R.c0 : R.r0) : (across ? R.c1 : R.r1), edge = sign > 0 ? (across ? R.c1 : R.r1) : (across ? R.c0 : R.r0);
+      const from = sign > 0 ? Math.max(back, at - WAVE_MAX_BACK) : Math.min(back, at + WAVE_MAX_BACK);
+      const to = edge + sign * num(b3.wave_exit_distance);
+      const wave = { atk: unit.s.atk, hit: new Set() };
+      const delay = num(b3.random_birth_delay);
+      const seq = unit.mem.oxiWaveSeq = (unit.mem.oxiWaveSeq ?? 0) + 1;
+      const shots = unit.mem.oxiShots ?? (unit.mem.oxiShots = []);
+      for (let lane = a; lane <= b; lane++) {
+        shots.push({ x: across ? from : lane, y: across ? lane : from, dx: across ? sign : 0, dy: across ? 0 : sign,
+          flame: `${unit.id}:${seq}:${lane}`, left: Math.abs(to - from), age: 0, wait: delay > 0 ? battle.rng.range(0, delay) : 0, wave });
+      }
+    };
+    /** A 簇火 meets `target`: the explosion around it (cached ATK; 元素伤害 in a 灼燃 爆发冷却; ×same_wave_repeat on a repeat). */
+    const explode = (battle, unit, s, target) => {
+      const r = num(b3.range_radius), base = num(b3.heatwave_atk_scale), again = num(b3.same_wave_repeat_damage_scale, 1);
+      const foes = [target, ...battle.foesInRadius(target.x, target.y, r).filter((e) => e !== target && canTargetEnemy(unit, e, AIR))];
+      battle.fx('heatwaveHit', { x: target.x, y: target.y, r, id: unit.id, flame: s.flame });
+      for (const e of foes) {
+        if (!e.alive) continue;
+        const burst = !!e.findBuff('burnBurst');
+        battle.dealDamage({ source: unit, target: e, amount: s.wave.atk * base * (s.wave.hit.has(e) ? again : 1),
+          type: burst ? 'elemental' : 'arts', ...(burst ? { element: 'burn' } : null), isSkill: true, applyWay: 'RANGED',
+          calculation: 'precomputed', tags: ['skill', 'oxi:heatwave'] });
+        s.wave.hit.add(e);
+      }
+    };
+    const flyShots = (battle, unit, dt) => {
+      const shots = unit.mem.oxiShots;
+      if (!shots || !shots.length) return;
+      const speed = num(b3.wave_speed), reach = num(b3.projectile_range);
+      for (const s of shots) {
+        if (s.done) continue;
+        if (s.wait > 0) { s.wait -= dt; continue; }
+        // The renderer tracks each real shot, including shifted edge lanes and fires still in flight after a recast.
+        if (s.age === 0 && speed > 0) battle.fx('heatwave', { x: s.x, y: s.y, tx: s.x + s.dx * s.left, ty: s.y + s.dy * s.left,
+          t: s.left / speed, id: unit.id, flame: s.flame });
+        const step = Math.min(speed * dt, s.left);
+        s.x += s.dx * step; s.y += s.dy * step; s.left -= step; s.age += dt;
+        let hit = null, best = Infinity;
+        for (const e of battle.foesInColliderRadius(s.x, s.y, reach)) {
+          if (!canTargetEnemy(unit, e, AIR)) continue;
+          const d = bodyDist(e, s.x, s.y);
+          if (d < best - 1e-9 || (Math.abs(d - best) <= 1e-9 && e.spawnSeq < hit.spawnSeq)) { best = d; hit = e; }
+        }
+        if (hit) { s.done = true; explode(battle, unit, s, hit); } else if (s.left <= 1e-9 || s.age >= SHOT_LIFETIME - 1e-9) s.done = true;
+      }
+      unit.mem.oxiShots = unit.mem.oxiShots.filter((s) => !s.done);
+    };
+
+    /** S1's 恐惧 on each enemy its attack hits. */
+    const s1Fear = ({ battle, unit, target }) => {
+      if (target && target.alive && target.side === 'enemy') battle.applyStatus(target, 'fear', { duration: num(b1.fear), source: unit });
+    };
     return {
+      trait: { dmgType: 'arts' },   // 绝不妥协 "攻击造成法术伤害"
       skills: {
         [S1]: {
           kind: 'instant',
-          onStart({ battle, unit }) {
-            const t = targetOf(battle, unit);
-            if (!t) return;
-            battle.fx('aoe', { x: t.x, y: t.y, radius: 0.6, id: unit.id, dmgType: 'arts', skill: 'oxi_1' });
-            for (const e of battle.enemiesOnTiles([posKey(t)], unit, GROUND)) {
-              battle.dealDamage({ source: unit, target: e, amount: unit.s.atk * num(b1.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'oxi:s1'] });
-              if (hasHp(e)) battle.applyStatus(e, 'fear', { duration: num(b1.fear), source: unit });
-            }
+          cast: S1_CAST,
+          // her attack cycle restarts at the cast [ASSUMED], as for an attack made then (its interval then; ai.js sets an
+          // attack's cooldown when it is made), whether or not the hit lands — a stun over the hit frame loses the hit only;
+          onStart({ battle, unit }) { restartAttackCycle(battle, unit); },
+          // the skill's attack on the hit frame (header): her attack's target then, every ground enemy on its tile
+          onCast({ battle, unit }) {
+            const prof = { ...unit.profile, isSkill: true, atkScale: num(b1.atk_scale, 1), dmgType: 'arts', heal: null, skillOnEachHit: s1Fear };
+            const targets = acquireTargets(battle, unit, prof);
+            if (targets.length) performAttack(battle, unit, prof, targets);
           },
         },
         [S2]: {
-          kind: 'charges', charges: Math.floor(num(b2.max_stack_cnt, 5)), trigger: { rule: 'NEVER' },
+          kind: 'charges', trigger: 'NEVER',   // NeverTrigger: the guard manager casts it (install)
+          cast: S2_CAST,
           onStart({ battle, unit }) {
-            const m = stateOf(unit), src = m.source;
-            m.source = null;
-            const t = src?.alive && !src.hidden ? src : targetOf(battle, unit);
-            let dealt = 0;
-            if (t) {
-              const r = num(b2.ability_range_radius, 1);
-              battle.fx('aoe', { x: t.x, y: t.y, radius: r, id: unit.id, dmgType: 'arts', skill: 'oxi_2' });
-              const hit = battle.foesInRadius(t.x, t.y, r).filter((e) => canTargetEnemy(unit, e, AIR));
-              if (!hit.includes(t)) hit.unshift(t);
-              for (const e of hit) dealt += battle.dealDamage({ source: unit, target: e, amount: unit.s.atk * num(b2.retaliate_atk_scale),
-                type: 'arts', isSkill: true, tags: ['skill', 'oxi:s2'] });
-            }
-            if (dealt > 0) battle.heal({ source: unit, target: unit, amount: dealt * num(b2.heal_ratio) });
-            m.layers = Math.min(Math.floor(num(b2.max_stack_cnt, 5)), m.layers + 1);
-            setLayers(battle, unit, b2);
+            const cast = unit.mem.oxiS2Cast;
+            battle.addBuff(unit, { key: WINDOW_KEY, duration: num(b2.skill_duration), tags: ['skill'] });
+            shelter(battle, unit);
+            setStack(battle, unit, Math.min(Math.max(1, Math.floor(num(b2.max_stack_cnt, 1))), (unit.findBuff(STACK_KEY)?.stacks ?? 0) + 1));
+            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
+            unit.mem.oxiS2Src = cast ? cast.source : null;   // the retaliation's centre comes on the hit frame (onCast)
+          },
+          onCast({ battle, unit }) {
+            const src = unit.mem.oxiS2Src;
+            unit.mem.oxiS2Src = null;
+            retaliate(battle, unit, src);
           },
         },
         [S3]: {
-          kind: 'duration', mods: { atkPct: num(b3.atk) }, flags: { disarm: true },
-          // feedback #124 (see the header): a selectable enemy anywhere on the field, not the basic strategy's enemy in range
-          trigger: { rule: 'GDGLOW_SKILL_2' },
-          onStart({ battle, unit }) {
-            stateOf(unit).fire = { next: battle.time + FLAME_GAP, over: false };
+          kind: 'duration', trigger: { rule: 'GDGLOW_SKILL_2' },   // #124: any selectable enemy on the field
+          mods: { atkPct: num(b3.atk) },
+          attack: { noAttack: true },
+          onStart({ battle, unit, skill }) {
+            const dt = battle.dt;
+            unit.mem.oxiRain = {
+              n: 0, next: 0, over: false, total: Math.round(skill.duration / dt), half: Math.round(skill.duration / 2 / dt),
+              normal: Math.max(1, Math.round(num(b3.normal_interval) / dt)), overload: Math.max(1, Math.round(num(b3.overload_interval) / dt)),
+            };
+            unit.mem.oxiRain.next = S3_FIRST;   // the first volley on frame 2 (header)
           },
-          onTick({ battle, unit, skill }) {
-            const f = stateOf(unit).fire;
-            if (!f || !unit.canAct) return;
-            if (!f.over && skill.timeLeft <= skill.duration / 2 + 1e-9) {
-              f.over = true;
-              f.next = Math.min(f.next, battle.time + OVERLOAD_GAP);
+          onTick({ battle, unit }) {
+            const r = unit.mem.oxiRain;
+            if (!r) return;
+            r.n++;
+            if (!r.over && r.n >= r.half + S3_FIRST) {   // 过载 on frame 542: its volleys replace the normal ones
+              r.over = true;
+              r.next = r.n + 1;                        // the first one on frame 543, then 602 + 60k (header)
+              r.overAt = r.n;
               battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
             }
-            if (battle.time < f.next - 1e-9) return;
-            f.next = battle.time + (f.over ? OVERLOAD_GAP : FLAME_GAP);
-            fireWave(battle, unit, b3, f);
+            if (r.n < r.next || r.n >= r.total) return;
+            volley(battle, unit, Math.max(0, Math.floor(num(r.over ? b3.overload_half_width : b3.normal_half_width))));
+            r.next = r.over ? r.overAt + r.overload * (Math.floor((r.n - r.overAt) / r.overload) + 1) : r.n + r.normal;
           },
-          onEnd({ unit }) {
-            stateOf(unit).fire = null;
-          },
+          onEnd({ unit }) { unit.mem.oxiRain = null; },
         },
       },
       talents: [
-        { install(battle, unit) { installAnger(battle, unit, t0); } },
-        { install(battle, unit) { installFootprints(battle, unit, t1); } },
+        { install(battle, unit) { // 绝不妥协: 灼燃损伤 on her arts damage; 【怒火】
+          const ep = num(t0.ep_damage_ratio), step = num(t0.arcane_step);
+          const max = step > 0 ? Math.round(Math.abs(num(t0.arcane_max) / step)) : 0;
+          const every = num(t0.arcane_step_interval), idle = num(t0.arcane_idle_delay);
+          const rage = () => unit.mem.oxiRage ?? (unit.mem.oxiRage = { n: 0, quietTo: 0, next: Infinity });
+          const deployed = () => { const r = rage(); r.n = 0; r.quietTo = battle.time + idle; r.next = every > 0 ? battle.time + every : Infinity; };
+          if (up(unit)) deployed();
+          battle.on('deploy', (c) => { if (c.unit === unit) deployed(); }, { owner: unit });
+          battle.on('tick', () => {
+            if (!up(unit)) return;
+            const r = rage();
+            let guard = 0;
+            while (battle.time >= r.next - 1e-9 && guard++ < 8) { // loop-cap: one step per arcane_step_interval, 8 per tick
+              r.next += every;
+              if (battle.time >= r.quietTo - 1e-9 && r.n < max) r.n++;
+            }
+          }, { owner: unit });
+          battle.on('attack', (c) => {
+            if (c.attacker !== unit || c.isSkill) return;
+            const r = rage();
+            r.n = Math.max(0, r.n - 1);
+            r.quietTo = battle.time + idle;
+          }, { owner: unit });
+          // (both on her buffs: none for a 簇火 still in flight once she left the field)
+          battle.on('damageOutput', (c) => {
+            if (c.source !== unit || !up(unit) || !c.dmg || (c.dmg.type !== 'arts' && c.dmg.type !== 'elemental')) return;
+            const n = unit.mem.oxiRage?.n ?? 0;
+            if (n > 0 && step > 0) c.amount *= 1 + step * n;
+          }, { owner: unit });
+          if (!(ep > 0)) return;
+          battle.on('damaged', (c) => {
+            const t = c.target;
+            if (c.source !== unit || !up(unit) || c.type !== 'arts' || !(c.amount > 0) || isHpLoss(c.dmg) || !t || t.side !== 'enemy' || !hasHp(t)) return;
+            battle.dealElementDamage({ source: unit, target: t, element: 'burn', amount: c.amount * ep, tags: ['talent', 'oxi:burn'] });
+          }, { owner: unit });
+        } },
+        { install(battle, unit) { // 我即火焰: footprints after 灼燃 bursts
+          const dur = num(t1.field_duration), every = num(t1.field_interval), scale = num(t1.field_atk_scale);
+          const cap = Math.max(0, Math.floor(num(t1.max_count))), life = every * FIELD_LIFETIME_RATIO;
+          if (!(dur > 0) || !(every > 0)) return;
+          const field = () => unit.mem.oxiField ?? (unit.mem.oxiField = { tiles: new Map(), trails: new Map(), burning: new Map() });
+          /** RefreshTimedTileLease: the tile `e` stands on, renewed for field_duration s; a new one only below max_count. */
+          const lease = (f, e) => {
+            const key = tileKeyOf(e);
+            if (key < 0) return;
+            const [r, c] = tileOf(key);
+            if (!battle.grid.groundPassable(r, c, true) || !battle.grid.isLow(r, c)) return;
+            const fresh = !f.tiles.has(key);
+            if (fresh && f.tiles.size >= cap) return;
+            f.tiles.set(key, battle.time + dur);
+            if (fresh) battle.fx('zone', { x: c, y: r, radius: 0.5, dur, id: unit.id, skill: 'oxi:footprint' });
+          };
+          /** Her footprints, trails and their ticks end with the deployment that made them (the abilities detach). */
+          const clear = () => { const f = unit.mem.oxiField; if (f) { f.tiles.clear(); f.trails.clear(); f.burning.clear(); } };
+          // every deployment starts without them — a revive inside the knock-out's `death` hooks (命结之秘, M3茧甲)
+          // comes back before her next tick
+          battle.on('deploy', (c) => { if (c.unit === unit) clear(); }, { owner: unit });
+          battle.on('elementBurst', (c) => {
+            const e = c.target;
+            if (c.element !== 'burn' || !e || e.side !== 'enemy' || !up(unit)) return;
+            const f = field();
+            f.trails.set(e, { until: battle.time + TRAIL_DURATION, tile: tileKeyOf(e), next: battle.time + every });
+            lease(f, e);
+          }, { owner: unit });
+          battle.on('tick', () => {
+            const f = unit.mem.oxiField;
+            if (!f) return;
+            if (!up(unit)) { clear(); return; }   // a knock-out or retreat with no revive
+            const now = battle.time;
+            for (const [key, until] of f.tiles) if (now >= until - 1e-9) f.tiles.delete(key);
+            for (const [e, tr] of f.trails) {
+              if (!e.alive || now >= tr.until - 1e-9) { f.trails.delete(e); continue; }
+              if (e.hidden) continue;
+              const key = tileKeyOf(e);
+              if (key !== tr.tile) { tr.tile = key; lease(f, e); }
+              let guard = 0;
+              while (now >= tr.next - 1e-9 && guard++ < 8) { tr.next += every; lease(f, e); } // loop-cap: field_interval steps, 8 per tick
+            }
+            for (const [e, st] of f.burning) if (!e.alive || now >= st.until - 1e-9) f.burning.delete(e);
+            if (!f.tiles.size && !f.burning.size) return;
+            for (const e of battle.enemies) {
+              if (!e.alive || !e.deployed || e.hidden || e.isFlying) continue;
+              const on = f.tiles.size > 0 && bodyInKeys(e, f.tiles);
+              const st = f.burning.get(e);
+              if (!st) { if (on) f.burning.set(e, { next: now + every, until: now + life }); continue; }
+              if (now < st.next - 1e-9) continue;
+              st.next += every;
+              if (!on) continue;
+              st.until = now + life;
+              const fl = e.s.flags;
+              if (fl.untargetable || fl.invulnerable || (fl.stealth && enemyStealthed(e))) continue;
+              battle.dealDamage({ source: unit, target: e, amount: unit.s.atk * scale, type: 'arts', attackType: 'BUFF', applyWay: 'NONE',
+                calculation: 'precomputed', tags: ['talent', 'dot', 'oxi:footprint'] });
+            }
+          }, { owner: unit });
+        } },
       ],
       install(battle, unit) {
-        const m = stateOf(unit);
-        battle.on('deploy', ({ unit: u }) => { if (u === unit) { m.layers = 0; m.castAt = -Infinity; } }, { owner: unit });
-        if (unit.skill?.id === S2) installShelter(battle, unit, b2);
-        if (unit.skill?.id === S3) installFlames(battle, unit, b3);
+        const sid = unit.skill?.id;
+        // S1: the clip's attack (onCast) takes every ground enemy on its target's tile
+        if (sid === S1) {
+          battle.on('beforeAttack', (c) => {
+            const sk = unit.skill;
+            if (c.attacker !== unit || !c.isSkill || !sk || sk.id !== S1 || !sk.cast) return;
+            const main = c.targets.find((t) => t && t.alive && t.side === 'enemy');
+            const key = main ? tileKeyOf(main) : -1;
+            if (key < 0) return;
+            c.targets = [main, ...battle.enemiesOnTiles([key], unit, GROUND).filter((e) => e !== main)];
+          }, { owner: unit });
+        }
+        if (sid === S2) {
+          // oxi_s_2_guard_manager: held while S2 is her skill (an injury effect at priority 1000, ahead of every other)
+          battle.addBuff(unit, {
+            key: GUARD_KEY, persist: true, allowDead: true, injuryPriority: GUARD_PRIORITY, tags: ['skill'],
+            injury(ev) {
+              const sk = unit.skill, d = ev.dmg, src = ev.source, t = ev.type;
+              // ANY_ATTACK: phys, arts, true, and elemental HP damage. Gauge fills (type 'element') do not reach injury.
+              if (!sk || sk.id !== S2 || !up(unit) || !d || !(t === 'phys' || t === 'arts' || t === 'true' || t === 'elemental')) return;
+              // PRTS 备注: 来源非我方单位（可为无来源伤害）、且非「由来源于我方单位的弹道造成的无来源伤害」 — the template's
+              // IfConditions drops only "no modifier source and a projectile from her side"; the engine has no projectile
+              // source, so a 无来源 instance credited to her side is left out and any other 无来源 one casts it.
+              const from = src || ev.credit || null;
+              if (damageAttackType(d) === 'BUFF' || d.tags?.includes('terrain') || (from && from.side === unit.side)) return;
+              if (unit.findBuff(WINDOW_KEY) || !sk.ready || !unit.canAct || unit.s.flags.silence) return;
+              // 「未被取消（不包括原因为“闪避”或“未命中”的取消）」 (FilterDamageCancellation accepts MISS / HIT_FAILED): a hit
+              // she then dodges still casts it — her 闪避 buffs roll later in this pass as usual. [ASSUMED] a 未命中, cancelled
+              // before the injury pass, does not reach the guard.
+              unit.mem.oxiS2Cast = { source: src, defer: ev.defer };   // read by the cast (onStart)
+              const cast = sk.activate('TAKE_DAMAGE');
+              unit.mem.oxiS2Cast = null;
+              if (cast && (t === 'phys' || t === 'arts')) ev.amount *= num(b2.damage_remaining_scale, 1);
+            },
+          });
+          // BuffedAttack: while she holds a layer, her normal attacks hit up to her block count, the blocked first
+          battle.on('beforeAttack', (c) => {
+            if (c.attacker !== unit || c.isSkill || !c.profile || !unit.findBuff(STACK_KEY)) return;
+            const all = acquireTargets(battle, unit, { ...c.profile, hitAllBlocked: true });
+            if (all.length) c.targets = all;
+          }, { owner: unit });
+          const buffed = num(b2['attack@buffed_attack_atk_scale'], 1);
+          if (buffed !== 1) {
+            battle.on('hit', (c) => {
+              if (c.source === unit && c.dmg && c.dmg.isAttack && !c.dmg.isSkill && unit.findBuff(STACK_KEY)) c.dmg.amount *= buffed;
+            }, { owner: unit });
+          }
+        }
+        // S3: the 簇火 in flight (they outlive the skill and her)
+        if (sid === S3) battle.on('tick', ({ dt }) => flyShots(battle, unit, dt), { owner: unit });
       },
     };
   },

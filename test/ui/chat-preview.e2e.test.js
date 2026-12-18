@@ -43,6 +43,10 @@ test('chat previews: recent messages, expiry, hover/focus pause, opening and res
   assert.equal(await page.$$eval('.chat__preview-message', els => els.length), 2);
   assert.equal(await page.$('.chat__preview img'), null, 'preview renders user text safely');
   assert.match(await page.$eval('.chat__preview-hint', el => el.textContent), /还有 1 条新消息/);
+  assert.ok(await page.$eval('.chat__preview-message .chat__name', el =>
+    getComputedStyle(el).textOverflow === 'ellipsis' && getComputedStyle(el).whiteSpace === 'nowrap'
+    && el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right),
+  'long names stay on one line inside the preview');
   assert.ok(await page.$eval('.chat__preview-text', el => getComputedStyle(el).webkitLineClamp === '3'));
   await page.hover('.chat__preview-open');
   mkdirSync('test/e2e/out', { recursive: true });

@@ -1448,3 +1448,9 @@ ranking as recorded by PRTS. The existing covenant 余 strategy still skips `noS
 开局前在同盟设置的便利设置中启用手动卡池分组或联机投票加速，改动后其他真人需要重新准备。这两种设置均不参与公开搜寻。分组编辑器可拖放或依次点选两个不同组的席位，关闭手动分组恢复自动。对局中加速按钮显示当前同意票和所需总票，已投票时再次点击撤回。结算页按四席翻页，奖杯旁可给真人队友点赞，按钮数字为该队友本局获赞总数。
 
 实现入口为 `server/lobby.js`、`server/match/pool.js` 的 `createMatchPools` 和 `server/match/match/combat.js` 的 `speedVoteView`。开局重抽、禁用盟约切换与正常初始化共用库存构建器。客户端按[扩展消息](design/network.md#扩展版同盟的可选消息)识别服务端支持，具体规则见[同盟分池与战斗速度](design/match.md#扩展版同盟的卡池与战斗速度)。
+
+### 房间文字聊天
+
+房间的 `textChat` 表示客户端可使用文字聊天。服务端按服主设置决定是否接收玩家发送的 `room.chat { text, clientId }`。默认开启，每人间隔可设为 0.5 至 10 秒，全房间每秒最多 10 条。当前房间在内存保留最近 10 至 50 条消息。观战者可以接收消息和补发记录。
+
+收发两端共用 `shared/chat.js`。先去掉 C0、C1 控制字符及首尾空白，再限制为 200 个 Unicode 码点。服务端另校验 UTF-8 字节数。拒绝双向控制字符、无效代理项以及仅有空白、连接符或组合标记的消息，保留组合表情需要的零宽连接符。消息的去重、禁言和屏蔽词处理见 `server/chat.js` 与 `server/lobby.js`。

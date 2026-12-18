@@ -202,7 +202,11 @@ describe('official emotes in the browser', { skip: !ENABLED && 'set SP_E2E=1 (an
     // hover over an official cell (emoji_cell_bkg: rounded, transparent corners) brightens it, never fills its square box
     const cell = await (await page.$('#emo-stage .ewheel__item:nth-child(2)')).boundingBox();
     await page.mouse.move(cell.x + cell.width / 2, cell.y + cell.height / 2);
-    await sleep(200);
+    // A slow frame can delay the start of the hover transition past the pointer event.
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#emo-stage .ewheel__item:nth-child(2):hover');
+      return el && !el.getAnimations().some(a => a.playState === 'running');
+    }, { timeout: 3000 });
     const hover = await page.$eval('#emo-stage .ewheel__item:nth-child(2)', (el) => ({
       sprite: el.closest('.ewheel__panel').classList.contains('has-cell'), bg: getComputedStyle(el).backgroundColor, filter: getComputedStyle(el).filter,
     }));
@@ -323,28 +327,33 @@ describe('official emotes in the browser', { skip: !ENABLED && 'set SP_E2E=1 (an
   test('in-match mock: bubbles beside the senders\' avatars, wheel above 交流', { skip: !HAS_ART && 'no official emote art (neither the local extraction nor the fetched copies)' }, async () => {
     const { page, problems } = await open('/dev/game-mock.html?shot=1&render=fallback&phase=PREP&variant=emote', { w: 1920, h: 1080 });
     await page.waitForFunction(() => !!document.querySelector('.screen:not(.gload)'), { timeout: 15000 });
-    await page.waitForSelector('.team__bubble');
     await page.waitForSelector('.ewheel__panel');
     await sleep(700);
     const s = await wheelState(page);
     assert.equal(s.items, 6);
     assert.equal(s.imgs, 6);
     assert.match(s.panelText, /^\d+\/12$/);
-    // Network-idle and the new entrance may outlast the fixture's initial 3 s bubble. Emit a fresh mock event.
-    await page.evaluate(() => [...document.querySelectorAll('#mockbar button')].find(b => b.textContent === '队友表情').click());
-    await page.waitForSelector('.team__bubble');
-    await sleep(300);
-    const geo = await page.$$eval('.team__row', (rows) => rows.filter((r) => r.querySelector('.team__bubble')).map((r) => {
+    // Emit a fresh event for a known sender after the initial bubbles may have expired.
+    await page.evaluate(() => {
+      const now = Date.now();
+      globalThis.__MOCK__.store.set({ emotes: [{ seq: now, playerId: 'p3', id: 'custom_battle_kaguya_cheer', at: now }] });
+    });
+    await page.waitForFunction(() => {
+      const img = document.querySelector('.team__message[data-player-id="p3"] .team__bubble[data-emote="custom_battle_kaguya_cheer"] img');
+      return img?.naturalWidth && !img.closest('.team__bubble').getAnimations().some(a => a.animationName === 'emo-bubble-pop' && a.playState === 'running');
+    });
+    // The fork docks bubbles in a sibling layer so scrolling the roster cannot clip them.
+    const geo = await page.$$eval('.team__messages .team__message', (messages) => messages.map((message) => {
+      const r = [...message.closest('.team').querySelectorAll('.team__row')].find(row => row.dataset.playerId === message.dataset.playerId);
       const row = r.getBoundingClientRect();
-      const a = r.querySelector('.pavatar, .team__btn').getBoundingClientRect();
-      const b = r.querySelector('.team__bubble').getBoundingClientRect();
-      const bubble = r.querySelector('.team__bubble');
+      const a = r.querySelector('.team__btn').getBoundingClientRect();
+      const bubble = message.querySelector('.team__bubble'), b = bubble.getBoundingClientRect();
       return {
         beside: b.left >= a.right && b.left - row.right >= 0 && b.left - row.right <= 24, // just right of the sender's row
         centred: Math.abs((b.top + b.bottom) / 2 - (a.top + a.bottom) / 2) <= 14,     // at the avatar's height
-        absolute: getComputedStyle(bubble).position === 'absolute',                     // does not push the row
+        absolute: getComputedStyle(message).position === 'absolute' && !message.closest('.team__list'),
         text: bubble.textContent.trim(),
-        img: [...r.querySelectorAll('.team__bubble img')].some((i) => i.complete && i.naturalWidth > 0),
+        img: [...bubble.querySelectorAll('img')].some((i) => i.complete && i.naturalWidth > 0),
       };
     }));
     assert.ok(geo.length >= 1, 'a teammate bubble is shown');

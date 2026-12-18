@@ -4927,5 +4927,10 @@
   "复制兼容码 (SPREP0)": "Copy Compatible Code (SPREP0)",
   "无法保存到本机存储（空间不足或不可用），仅本次临时播放": "Could not save to local storage (quota full or unavailable); playing temporarily for this session only",
   "无法播放战斗回放": "Unable to Play Battle Replay",
-  "此回放需要以下内容集，本地未加载该内容集，无法模拟：": "This replay requires the following content set, which is not loaded locally and cannot be simulated:"
+  "此回放需要以下内容集，本地未加载该内容集，无法模拟：": "This replay requires the following content set, which is not loaded locally and cannot be simulated:",
+  "关闭交流框": "Close communication window",
+  "取消固定交流框": "Unpin chat",
+  "固定交流框": "Pin chat",
+  "拖动交流框；方向键移动，双击或 Home 恢复默认位置": "Drag to move the communication window. Use arrow keys to move; double-click or press Home to reset its position.",
+  "移动交流框": "Move communication window"
 }

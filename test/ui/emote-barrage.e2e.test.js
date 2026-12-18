@@ -24,6 +24,8 @@ test('barrage sends selected bursts and settings fit short landscape screens', {
   await page.click('.gbar__x');
   for (const [width, height] of [[844, 390], [640, 360]]) {
     await page.setViewport({ width, height, isMobile: true, hasTouch: true, isLandscape: true });
+    // Switching touch emulation on reloads the document. Wait for the rebuilt HUD.
+    await page.waitForSelector('.gm__ping-btn--barrage-settings', { visible: true });
     await page.click('.gm__ping-btn--barrage-settings');
     await page.waitForSelector('.gbar__panel');
     const fits = await page.$eval('.gbar__panel', panel => { const r = panel.getBoundingClientRect();

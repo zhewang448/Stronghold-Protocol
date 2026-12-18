@@ -1,6 +1,7 @@
 // Adapted from RyantArgnisan/Stronghold-Protocol a649d92 (GPL-3.0-or-later); see NOTICE.md.
 // Room-scoped, in-memory text chat. Identity and timestamps are exclusively server-authored.
-import { CHAT_MAX_CHARS, CHAT_HISTORY_LIMIT, CHAT_COOLDOWN_MS } from '../shared/constants.js';
+import { normalizeChatText, validChatText } from '../shared/chat.js';
+import { CHAT_HISTORY_LIMIT, CHAT_COOLDOWN_MS } from '../shared/constants.js';
 
 export const DEFAULT_CHAT_SETTINGS = Object.freeze({ enabled: true, cooldownMs: CHAT_COOLDOWN_MS, historyLimit: CHAT_HISTORY_LIMIT });
 let chatSettings = DEFAULT_CHAT_SETTINGS;
@@ -44,8 +45,8 @@ export function filterChatText(text) { return blockedPattern ? text.replace(bloc
 /** Strip C0/C1 controls, trim, then enforce both character and UTF-8 byte limits. Never truncate. */
 export function cleanChatText(value) {
   if (typeof value !== 'string') return null;
-  const text = value.replace(/[\u0000-\u001f\u007f-\u009f]/gu, '').trim();
-  if (!text || [...text].length > CHAT_MAX_CHARS || Buffer.byteLength(text, 'utf8') > 1024) return null;
+  const text = normalizeChatText(value);
+  if (!validChatText(text) || Buffer.byteLength(text, 'utf8') > 1024) return null;
   return text;
 }
 

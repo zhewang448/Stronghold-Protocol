@@ -758,7 +758,7 @@ test('白面鸮 S2: BAT −1.8 s and a larger range; T1 SP aura +0.3/s on every 
   a.hp = 3000;
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.active, 5));
-  approx(u.s.interval, u.base.bat + bb.base_attack_time, 1e-6);
+  approx(u.s.intervalExact, u.base.bat + bb.base_attack_time, 1e-6);
   assert.ok(u.rangeKeys.length > u.baseRangeKeys.length);
   clean(h);
 });
@@ -960,8 +960,11 @@ test('妮芙 S2: 270 % ATK + equal splash, fear, apoptosis = 18 % of damage; T1 
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => h.hooksOf('damaged').some((c) => c.source === u && c.dmg.isSkill && c.type === 'arts'), 5));
   h.step();
+  assert.ok(!h.hooksOf('damaged').some((c) => c.source === u && c.dmg.isSplash), 'the splash waits 10 frames (方舟测评#42, §37.520)');
+  h.step(10);
   const sk = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.isSkill && c.type === 'arts');
   const main = sk.find((c) => !c.dmg.isSplash), splash = sk.find((c) => c.dmg.isSplash);
+  assert.equal(Math.round((splash.t - main.t) * 30), 10, 'the splash 10 frames after the impact');
   approx(main.amount, u.s.atk * bb.atk_scale, 1e-6);
   approx(splash.amount, main.amount, 1e-6, 'equal splash');
   assert.ok(main.target.findBuff('fear'));

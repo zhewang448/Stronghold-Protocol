@@ -12,13 +12,13 @@ const BOSS = GEO.BOSS_RECT;       // rows 0…5, columns 0…20
 const ends = (lanes) => lanes.map((L) => [L.x0, L.y0, L.x1, L.y1]);
 
 describe('heatwaveLanes: the volley\'s paths from the one fx', () => {
-  test('the defaults mirror the kit and the data (op-oxi.js FLAME_BACK, 塔露拉 S3 wave_exit_distance / wave_speed)', () => {
+  test('the defaults mirror the kit and the data (op-oxi.js WAVE_MAX_BACK, 塔露拉 S3 wave_exit_distance / wave_speed)', () => {
     const b = JSON.parse(readFileSync(new URL('../../data/backups.json', import.meta.url), 'utf8')).units.char_4247_oxi.forms['2/60/7/3']
       .skills.find((s) => s.skillId === 'skchr_oxi_3').bb;
     assert.equal(LANE_EXIT, b.wave_exit_distance);
     assert.equal(LANE_SPEED, b.wave_speed);
     const kit = readFileSync(new URL('../../server/sim/content/kits/ops/op-oxi.js', import.meta.url), 'utf8');
-    assert.equal(Number(/const FLAME_BACK = (\d+);/.exec(kit)?.[1]), LANE_BACK);
+    assert.equal(Number(/const WAVE_MAX_BACK = (\d+);/.exec(kit)?.[1]), LANE_BACK);
   });
 
   test('facing right: the rows around hers, from the field\'s back edge (or 11 tiles behind her) to 5 past the far edge', () => {
@@ -64,7 +64,7 @@ describe('live heatwave events carry the kit’s actual shots', () => {
     const out = [];
     const fx = h.b.fx.bind(h.b);
     h.b.fx = (k, p) => {
-      if (k === 'heatwave') out.push({ ...p, wave: u.mem.oxi.waveSeq, over: u.mem.oxi.fire.over });
+      if (k === 'heatwave') out.push({ ...p, wave: u.mem.oxiWaveSeq, over: u.mem.oxiRain.over });
       return fx(k, p);
     };
     h.b.on('tick', () => { if (!u.skill.active && !out.length) { u.skill.gainSp(999); u.skill.activate('test'); } });
@@ -79,11 +79,11 @@ describe('live heatwave events carry the kit’s actual shots', () => {
     for (const p of out) assert.ok(Math.abs(p.t - Math.hypot(p.tx - p.x, p.ty - p.y) / LANE_SPEED) < 1e-9);
   };
 
-  test('a normal field clips lanes at the edge in all four directions', () => {
+  test('a normal field shifts lanes at the edge in all four directions', () => {
     check({ row: 10, col: 3, dir: 'RIGHT' }, [9, 10, 11, 12].map(r => [0, r, 15, r]));
-    check({ row: 11, col: 8, dir: 'LEFT' }, [12, 11, 10, 9].map(r => [10, r, -5, r]));
-    check({ row: 12, col: 1, dir: 'UP' }, [0, 1, 2, 3].map(c => [c, 9, c, 17]));
-    check({ row: 9, col: 10, dir: 'DOWN' }, [10, 9, 8].map(c => [c, 12, c, 4]));
+    check({ row: 11, col: 8, dir: 'LEFT' }, [9, 10, 11, 12].map(r => [10, r, -5, r]));
+    check({ row: 12, col: 1, dir: 'UP' }, [0, 1, 2, 3, 4].map(c => [c, 9, c, 17]));
+    check({ row: 9, col: 10, dir: 'DOWN' }, [6, 7, 8, 9, 10].map(c => [c, 12, c, 4]));
   });
 
   test('a boss field: the 11-tile back limit, 过载\'s 13 lanes', () => {

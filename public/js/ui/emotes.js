@@ -26,6 +26,7 @@
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { ALL_EMOTE_THEMES, EMOTE_COOLDOWN_MS, EMOTE_BUBBLE_MS, emoteInfo, emoteArtGroup, emoteArtPath } from '../../../shared/constants.js';
+import { validChatText } from '../../../shared/chat.js';
 import { assetUrl } from '../../../shared/cdn.js';
 import { html } from './components.js';
 import { useCommunicationDock } from './hudDock.js';
@@ -34,10 +35,6 @@ import { data, useData, localAsset, artUrls, nextArtUrl } from '../data.js';
 import { ASSETS_CDN } from '../asset-cdn.js';
 import { loadPref, savePref } from '../store.js';
 import { t } from '../../../shared/i18n.js';
-import { CHAT_MAX_CHARS } from '../../../shared/constants.js';
-const CHAT_MAX_LENGTH = CHAT_MAX_CHARS;
-const chatLength = text => Array.from(text).length;
-const validChatText = text => typeof text === 'string' && text.trim().length > 0 && chatLength(text) <= CHAT_MAX_LENGTH;
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
@@ -216,7 +213,7 @@ export function EmoteBubble({ id, text, class: cls, ttl = EMOTE_BUBBLE_MS, at })
   const e = emoteInfo(id);
   const style = [`--ebubble-ttl:${life}ms`, age && `--ebubble-age:${Math.round(age)}ms`, bg && `--ebubble-bg:url("${bg}")`].filter(Boolean).join(';');
   if (validChatText(text)) return html`<div class=${cx('ebubble', 'ebubble--chat', cls)} style=${style} role="status">
-    <span class="ebubble__text" title=${text}>${text}</span>
+    <span class="ebubble__text" dir="auto" title=${text}>${text}</span>
   </div>`;
   return html`<div class=${cx('ebubble', bg && 'has-sprite', cls)} style=${style} role="img"
     aria-label=${e ? t(e.label) : t('表情')} data-emote=${e ? e.id : ''}>
@@ -224,38 +221,37 @@ export function EmoteBubble({ id, text, class: cls, ttl = EMOTE_BUBBLE_MS, at })
   </div>`;
 }
 
+/** Use the original battle HUD button for both chat and the standalone emote wheel. */
+export function CommunicationButton({ trigger, open, onToggle, unread = 0, disabled = false, cooling = false }) {
+  useData('local');
+  const sprite = emoteUiSprite(disabled || cooling ? 'emoji_btn_disable' : 'emoji_btn');
+  return html`<button ref=${trigger} type="button" class=${cx('ewheel__btn', sprite && 'has-sprite', open && 'is-on', cooling && 'is-cooling')}
+    style=${sprite ? `--ewheel-btn:url("${sprite}")` : ''} onClick=${() => onToggle(!open)}
+    title=${t('交流')} aria-label=${t('交流')} aria-expanded=${open ? 'true' : 'false'} aria-haspopup="dialog" disabled=${disabled || cooling}>
+    ${sprite ? null : html`<${GIcon} name="emote" />`}<span class="ewheel__label">${t('交流')}</span>
+    ${unread ? html`<span class="echat__unread">${unread}</span>` : null}
+  </button>`;
+}
+
 /**
  * 交流 button + emote panel.
  * @param {{ onSend: (id:string)=>void, open: boolean, onToggle: (open:boolean)=>void, disabled?: boolean,
- *   chatState?: any, cooldownMs?: number, onChat?: (text:string)=>Promise<boolean>, history?: any[], myId?: string }} props
+ *   cooldownMs?: number, embedded?: boolean }} props
  */
-export function EmoteWheel({ onSend, onChat, chatState = null, history = [], myId, open, onToggle, disabled = false, cooldownMs = EMOTE_COOLDOWN_MS }) {
+export function EmoteWheel({ onSend, open, onToggle, embedded = false, disabled = false, cooldownMs = EMOTE_COOLDOWN_MS }) {
   useData('local');
   useEffect(() => { ensureEmoteCss(); }, []);
   const [page, setPage] = useState(lastThemeIndex);
   const [dir, setDir] = useState(0);          // direction of the last page change (slide-in animation)
   const [dx, setDx] = useState(0);            // live drag offset (px)
   const [cooling, setCooling] = useState(() => cooldownLeft(lastSentAt, Date.now(), cooldownMs) > 0);
-  const draft = chatState?.draft || '';
-  const sending = !!chatState?.sending;
-  const setDraft = value => chatState?.onDraft(value);
-  const [chatView, setChatView] = useState('emotes');
-  const composing = useRef(false);
-  const pendingChat = useRef(false);
-  const entry = useRef(null), wasOpen = useRef(false);
   const dialog = useRef(null);
-  useCommunicationDock(dialog, open);
-  useEffect(() => {
-    if (wasOpen.current && !open) entry.current?.focus({ preventScroll: true });
-    wasOpen.current = open;
-  }, [open]);
-  useEffect(() => { chatState?.onReading(open && chatView === 'history'); }, [open, chatView, history]);
-  const chatInput = useRef(null);
+  useCommunicationDock(dialog, open && !embedded);
   const drag = useRef(null);                  // { id, x0, moved }
   const swallowClick = useRef(false);
   const wheelAcc = useRef({ x: 0, t: -Infinity, spent: false });
   const live = useRef({});
-  live.current = { page, onToggle, chatView };
+  live.current = { page, onToggle };
 
   const go = (to) => {
     const next = clampPage(to);
@@ -266,9 +262,7 @@ export function EmoteWheel({ onSend, onChat, chatState = null, history = [], myI
   };
 
   // reopen on the last used theme
-  useEffect(() => {
-    if (open) { setPage(lastThemeIndex()); setDir(0); setDx(0); setChatView('emotes'); }
-  }, [open]);
+  useEffect(() => { if (open) { setPage(lastThemeIndex()); setDir(0); setDx(0); } }, [open]);
 
   // cooldown: the button is greyed for chatCD after a send (from the send time, so a remounted wheel keeps it)
   useEffect(() => {
@@ -282,7 +276,6 @@ export function EmoteWheel({ onSend, onChat, chatState = null, history = [], myI
     if (!open) return undefined;
     const onDown = (e) => { if (!(e.target instanceof Element) || !e.target.closest('.ewheel')) live.current.onToggle(false); };
     const onKey = (e) => {
-      if (live.current.chatView === 'history') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target;
       if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
@@ -291,30 +284,21 @@ export function EmoteWheel({ onSend, onChat, chatState = null, history = [], myI
         go(live.current.page + (e.key === 'ArrowRight' ? 1 : -1));
       }
     };
-    window.addEventListener('pointerdown', onDown, true);
+    if (!embedded) window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('pointerdown', onDown, true); window.removeEventListener('keydown', onKey); };
-  }, [open]);
+  }, [open, embedded]);
 
   const send = (id) => {
     if (swallowClick.current) { swallowClick.current = false; return; }
     const e = emoteInfo(id);
     const now = Date.now();
-    if (!e || cooling || disabled || pendingChat.current || cooldownLeft(lastSentAt, now, cooldownMs) > 0) return;
+    if (!e || cooling || disabled || cooldownLeft(lastSentAt, now, cooldownMs) > 0) return;
     lastSentAt = now;
     rememberTheme(e.themeId);
     setCooling(true);
     onSend(id);
     onToggle(false);
-  };
-
-  const sendChat = async (event) => {
-    event.preventDefault();
-    if (!disabled && !composing.current) chatInput.current?.focus({ preventScroll: true });
-    if (!onChat || composing.current || pendingChat.current || sending || disabled || chatState?.readOnly || !validChatText(draft)) return;
-    pendingChat.current = true;
-    try { await onChat(draft); }
-    finally { pendingChat.current = false; }
   };
 
   // swipe / drag (touch, pen and mouse)
@@ -352,40 +336,16 @@ export function EmoteWheel({ onSend, onChat, chatState = null, history = [], myI
   };
 
   const theme = ALL_EMOTE_THEMES[clampPage(page)];
-  const btnSprite = emoteUiSprite(disabled || cooling ? 'emoji_btn_disable' : 'emoji_btn');
   const panelBg = emoteUiSprite('emoji_bkg');
   const cellBg = emoteUiSprite('emoji_cell_bkg');
   const panelStyle = [panelBg && `--ewheel-bg:url("${panelBg}")`, cellBg && `--ewheel-cell:url("${cellBg}")`].filter(Boolean).join(';');
-  return html`<div class="ewheel">
-    <button ref=${entry} type="button" class=${cx('ewheel__btn', btnSprite && 'has-sprite', open && 'is-on', cooling && 'is-cooling')}
-      style=${btnSprite ? `--ewheel-btn:url("${btnSprite}")` : ''} onClick=${() => onToggle(!open)}
-      aria-expanded=${open ? 'true' : 'false'} aria-haspopup="dialog" disabled=${!onChat && (disabled || cooling)}>
-      ${btnSprite ? null : html`<${GIcon} name="emote" />`}<span class="ewheel__label">${t('交流')}</span>
-      ${chatState?.unread ? html`<span class="echat__unread">${chatState.unread}</span>` : null}
-    </button>
-    ${open ? html`<div ref=${dialog} class=${cx('ewheel__dialog', onChat && 'has-chat')} role="dialog" aria-label=${t('交流')}
-      onKeyDown=${e => { if (e.key === 'Escape' && !composing.current && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); onToggle(false); } }}>
-    ${onChat ? html`<nav class="echat__tabs" aria-label=${t('交流内容')}>
-      <button type="button" class=${cx('echat__tab', chatView === 'emotes' && 'is-on')}
-        aria-label=${t('表情')} title=${t('表情')}
-        aria-pressed=${chatView === 'emotes' ? 'true' : 'false'} onClick=${() => setChatView('emotes')}>
-        <${GIcon} name="emote" />
-      </button>
-      <button type="button" class=${cx('echat__tab', chatView === 'history' && 'is-on')}
-        aria-label=${t('聊天历史')} title=${t('聊天历史')}
-        aria-pressed=${chatView === 'history' ? 'true' : 'false'} onClick=${() => setChatView('history')}>
-        <${GIcon} name="history" /><span class="echat__tab-count">${history.length}</span>
-      </button>
-    </nav>` : null}
-    <div class="ewheel__compose">
-    <div class=${cx('ewheel__panel', panelBg && 'has-sprite', cellBg && 'has-cell')} style=${panelStyle}
-      hidden=${!!onChat && chatView !== 'emotes'}>
+  const panel = open ? html`<div class=${cx('ewheel__panel', panelBg && 'has-sprite', cellBg && 'has-cell')} style=${panelStyle} role=${embedded ? 'group' : 'dialog'} aria-label=${t('交流')}>
       <div class="ewheel__viewport" onPointerDown=${onPointerDown} onPointerMove=${onPointerMove}
         onPointerUp=${(e) => endDrag(e, false)} onPointerCancel=${(e) => endDrag(e, true)} onWheel=${onWheel}>
         <div key=${theme.themeId} class=${cx('ewheel__page', dir > 0 && 'is-from-right', dir < 0 && 'is-from-left', dx !== 0 && 'is-dragging')}
           style=${dx ? `transform:translateX(${dx}px)` : ''} role="group" aria-label=${t(theme.name)} data-theme=${theme.themeId}>
           ${theme.emotes.map((e) => html`<button key=${e.id} type="button" class="ewheel__item" data-emote=${e.id} aria-label=${t(e.label)}
-              disabled=${cooling || disabled || sending} onClick=${() => send(e.id)}>
+              disabled=${cooling || disabled} onClick=${() => send(e.id)}>
             <${EmoteArt} id=${e.id} />
           </button>`)}
         </div>
@@ -395,55 +355,10 @@ export function EmoteWheel({ onSend, onChat, chatState = null, history = [], myI
       <span class="ewheel__count" role="status" aria-label=${`${t(theme.name)} ${page + 1}/${ALL_EMOTE_THEMES.length}`}>${page + 1}/${ALL_EMOTE_THEMES.length}</span>
       <button type="button" class="ewheel__nav is-next" aria-label=${t('下一组表情')} disabled=${page >= ALL_EMOTE_THEMES.length - 1} onClick=${() => go(page + 1)}><${GIcon} name="chevronRight" /></button>
       </div>
-    </div>
-    ${onChat && chatView === 'history' ? html`<section class="echat__history-pane" aria-label=${t('聊天历史')}>
-      <${ChatHistory} history=${history} myId=${myId} />
-    </section>` : null}
-    </div>
-    ${onChat ? html`<div class="echat">
-      <form class="echat__form" onSubmit=${sendChat}>
-        ${chatState?.reason ? html`<p class="echat__notice" role="status">${chatState.reason}</p>` : null}
-        ${chatState?.error ? html`<p class="echat__error" role="alert">${chatState.error}</p>` : null}
-        <input type="text" class="echat__input" ref=${chatInput} value=${draft} placeholder=${t('聊天消息')}
-          aria-label=${t('聊天消息')} disabled=${disabled || chatState?.readOnly}
-          onCompositionStart=${() => { composing.current = true; }}
-          onCompositionEnd=${(e) => {
-            composing.current = false;
-            setDraft(e.currentTarget.value);
-          }}
-          onInput=${(e) => {
-            setDraft(e.currentTarget.value);
-          }}
-          onKeyDown=${(e) => {
-            if (e.key === 'Enter' && (e.isComposing || composing.current || e.keyCode === 229)) e.preventDefault();
-            if (e.key !== 'Escape' || composing.current || e.isComposing || e.keyCode === 229) e.stopPropagation();
-          }} />
-        <span class="echat__count">${chatLength(draft)}/${CHAT_MAX_LENGTH}</span>
-        <button type="submit" class="echat__send" disabled=${disabled || chatState?.readOnly}
-          aria-disabled=${sending || !validChatText(draft) ? 'true' : 'false'}
-          onPointerDown=${(e) => {
-            // A pointer press must not blur the input (or dismiss the mobile keyboard).
-            if (!disabled) e.preventDefault();
-          }}>${sending ? t('发送中…') : t('发送')}</button>
-      </form>
-    </div>` : null}
-    </div>` : null}
-  </div>`;
-}
-
-/** Page-local text messages. Only move to the newest row on open, or if already following the bottom. */
-function ChatHistory({ history, myId }) {
-  const list = useRef(null);
-  const follow = useRef(true);
-  useEffect(() => {
-    if (follow.current && list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [history]);
-  return html`<div class="echat__history" ref=${list} role="log" aria-label=${t('聊天历史')} aria-live="polite"
-    onScroll=${(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; }}>
-    ${history.length ? history.map((entry) => html`<div key=${entry.seq} class=${cx('echat__entry', entry.playerId === myId && 'is-self')}>
-      <div class="echat__meta"><span>${entry.role === 'system' ? t('主机消息') : entry.name}${entry.playerId === myId ? ` (${t('你')})` : ''}</span>
-        ${Number.isFinite(entry.sentAt) ? html`<time>${new Date(entry.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>` : null}</div>
-      <div class="echat__text">${entry.text}</div>
-    </div>`) : html`<div class="echat__empty">${t('暂无聊天记录')}</div>`}
+    </div>` : null;
+  if (embedded) return panel;
+  return html`<div class="ewheel">
+    <${CommunicationButton} open=${open} onToggle=${onToggle} disabled=${disabled} cooling=${cooling} />
+    ${open ? html`<div ref=${dialog} class="ewheel__dialog">${panel}</div>` : null}
   </div>`;
 }

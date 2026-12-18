@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool } from '../../shared/diy.js';
+import { S1_CAST, S2_CAST, S3_WINDUP } from '../../server/sim/content/kits/ops/op-tocka.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -69,10 +70,23 @@ function done(h) {
 }
 const eff = (kind, u) => `tocka:${kind}:${u.id}`;
 const BARRIER = 'tocka:s1:barrier';
-/** Fill her SP and let her cast again (the kit casts the AUTO skills from its tick hook). */
+/** Fill her SP, let her cast again (the kit casts the AUTO skills from its tick hook) and run to the clip's hit frame. */
 function castNow(h, u, n) {
   u.skill.gainSp(999, 'init');
   assert.ok(h.runUntil(() => u.skill.activations >= n, 5), `cast #${n}`);
+  hitLanded(h, u);
+}
+/** S1 / S2 are cast clips (§37.519): the effects are placed on the hit frame — run to it (nothing to wait once past). */
+function hitLanded(h, u) {
+  assert.ok(h.runUntil(() => !u.skill.cast || u.skill.cast.next > 0, 3), 'the hit frame');
+}
+/** Run to the end of her clip: no SP of any kind until then (a 夜的哑然 refund too). */
+function clipOver(h, u) {
+  assert.ok(h.runUntil(() => !u.skill.cast, 3), 'the clip ends');
+}
+/** S3 has a 前摇 (§37.520): run to its 黄条 (frame 24 of the cast) — its start effect comes then. */
+function s3Bar(h, u) {
+  assert.ok(h.runUntil(() => u.skill.active, 2), 'the S3 黄条');
 }
 const stunsOn = (h, e) => h.hooksOf('statusApplied').filter((c) => c.status === 'stun' && c.target === e);
 
@@ -121,10 +135,13 @@ test('S1 一无所有之人 (AUTO): at full SP — no enemy needed — the effec
     assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `${label(f)}: cast at full SP, no enemy on the field`);
     assert.equal(h.enemies().length, 0);
     const holds = (x) => !!x.findBuff(eff('s1', u));
+    assert.ok([a, e, b, c, u].every((x) => !holds(x)), `${label(f)}: nothing at the press`);
+    hitLanded(h, u);
     // 50 % (uid 2), then of the two at 80 % the later one (uid 5); never uid 4 (out of her range: 10 % HP)
     assert.deepEqual([a, e, b, c, u].map(holds), [true, true, false, false, false], `${label(f)}: max_target ${sk.bb.max_target}`);
-    h.run(sk.spCost + 0.1);
+    h.run(S1_CAST.time - S1_CAST.hit + sk.spCost + 0.1); // the rest of the clip (no SP), then a full bar
     assert.equal(u.skill.activations, 2);
+    hitLanded(h, u);
     assert.deepEqual([a, e, b, c, u].map(holds), [true, true, true, false, true], `${label(f)}: the next two (she is one)`);
     h.run(2 * sk.spCost);
     assert.deepEqual([u.skill.activations, u.skill.ready], [2, true], `${label(f)}: every operator of her range holds it: she waits full`);
@@ -132,7 +149,36 @@ test('S1 一无所有之人 (AUTO): at full SP — no enemy needed — the effec
     h.b.dealDamage({ source: null, target: a, amount: 1, type: 'true' });
     assert.ok(!holds(a));
     assert.ok(h.runUntil(() => u.skill.activations === 3, 0.2), `${label(f)}: recast for the free operator`);
+    hitLanded(h, u);
     assert.ok(holds(a));
+    done(h);
+  }
+});
+
+test('S1 / S2 are cast clips (方舟测评#79 frame charts, §37.519): the effect placed on frame 12 / 24 of the clip, which ends on frame 36 / 65 — no attack and no SP inside it', () => {
+  for (const [skill, kind, hitF, endF] of [[0, 's1', 12, 36], [1, 's2', 24, 65]]) {
+    assert.deepEqual([(skill ? S2_CAST : S1_CAST).hit * 30, (skill ? S2_CAST : S1_CAST).time * 30].map(Math.round), [hitF, endF]);
+    const { h, u } = field({ skill, others: [{ uid: 2, chessId: skill ? 'ally_s' : 'ally_m', row: 11, col: 5 }] });
+    const m = h.unit(2);
+    m.hp = m.s.maxHp * 0.5;
+    h.spawn('dummy', { pos: [10, 7] }); // in her range: an attack would be made were she free
+    u.skill.gainSp(999, 'init');
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 2), `S${skill + 1}: cast`);
+    const t0 = h.hooksOf('skillStart').find((c) => c.unit === u).t;
+    // the clip's frame the last step ran (the clock advances at the end of a step: Battle.js tick order)
+    const frame = () => Math.round((h.b.time - t0) * 30) - 1;
+    const [attacks0, sp0] = [u.stats.attacks, u.skill.sp];
+    assert.ok(!m.findBuff(eff(kind, u)), `S${skill + 1}: nothing at the press`);
+    assert.ok(h.runUntil(() => !!m.findBuff(eff(kind, u)), 3));
+    assert.equal(frame(), hitF, `S${skill + 1}: the effect on frame ${hitF}`);
+    assert.ok(u.findBuff('tocka:snow'), `S${skill + 1}: 雪的印痕 armed with it`);
+    assert.ok(h.runUntil(() => frame() >= endF - 1, 3));
+    assert.ok(u.skill.cast && u.skill.active, `S${skill + 1}: still casting on frame ${endF - 1}`);
+    assert.deepEqual([u.stats.attacks, u.skill.sp], [attacks0, sp0], `S${skill + 1}: no attack, no SP inside the clip`);
+    h.step();
+    assert.equal(frame(), endF);
+    assert.deepEqual([u.skill.cast, u.skill.active], [null, false], `S${skill + 1}: over on frame ${endF}`);
+    assert.ok(h.runUntil(() => u.stats.attacks > attacks0, 3), `S${skill + 1}: she attacks again`);
     done(h);
   }
 });
@@ -255,6 +301,7 @@ test('T1 夜的哑然: each firing gives her `sp` SP and heals heal_scale × her
     const [a, b, c] = [2, 3, 4].map((id) => h.unit(id));
     a.hp = a.s.maxHp * 0.4; b.hp = b.s.maxHp * 0.3; c.hp = c.s.maxHp * 0.1;
     castNow(h, u, 1);
+    clipOver(h, u);
     const [sp0, hb, hc] = [u.skill.sp, b.hp, c.hp];
     h.b.dealDamage({ source: null, target: a, amount: 1, type: 'true' });
     approx(u.skill.sp - sp0, t0.sp, `潜能 ${potential}: +${t0.sp} SP`);
@@ -312,6 +359,7 @@ test('S2 意欲呼啸之心 (AUTO): at full SP the effect goes on the latest cre
     h.run(sk.spCost - sk.initSp - 0.5);
     assert.equal(u.skill.activations, 0);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `${label(f)}: cast at full SP (${sk.spCost} s), no enemy`);
+    hitLanded(h, u);
     assert.deepEqual([m2, m1, p, n, u].map(holds), [true, false, false, false, false], `${label(f)}: the latest created (uid 5), anywhere`);
     castNow(h, u, 2);
     assert.deepEqual([m2, m1, p, n, u].map(holds), [true, true, false, false, false], `${label(f)}: then uid 2`);
@@ -356,7 +404,8 @@ test('S2 effect: once its holder\'s skill can open — SP ready and its own targ
     // an enemy in its range: the target condition of its DEFAULT cast is met — it fires, and its charges go on its next
     // attacks, one an attack: no operation cooldown between them
     const e = h.spawn('dummy', { pos: [11, 7] });
-    assert.ok(h.runUntil(() => !m.findBuff(eff('s2', u)), 0.2 + 1e-6), `${label(f)}: fired within 0.2 s of an enemy entering its range`);
+    // the 0.2 s check, then its open 0.2 s later (方舟测评#79 「检测通过后延迟0.2秒」, §37.520) — or its own cast first
+    assert.ok(h.runUntil(() => !m.findBuff(eff('s2', u)), 0.4 + 1e-6), `${label(f)}: fired within 0.2 s + 0.2 s of an enemy entering its range`);
     const buff = m.findBuff(`tocka:s2:aspd:${u.id}`);
     assert.deepEqual(buff.mods, { aspd: bb.attack_speed });
     approx(buff.timeLeft, bb.buff_duration, `${label(f)}: ${bb.buff_duration} s`, 0.01);
@@ -402,7 +451,7 @@ test('S2 effect: "不需要目标/满足目标条件" by its holder skill\'s rul
     h.run(1);
     assert.ok(m.skill.ready && m.findBuff(eff('s2', u)), `${rule}: ready, the enemy outside its condition: it waits`);
     h.spawn('dummy', { pos: inside });
-    assert.ok(h.runUntil(() => !m.findBuff(eff('s2', u)), 0.2 + 1e-6), `${rule}: fired within 0.2 s`);
+    assert.ok(h.runUntil(() => !m.findBuff(eff('s2', u)), 0.4 + 1e-6), `${rule}: fired within 0.2 s + 0.2 s`);
     assert.ok(m.findBuff(`tocka:s2:aspd:${u.id}`) && !m.skill.manual, `${rule}: ASPD and the auto-open`);
     if (rule !== 'TAKE_DAMAGE') {
       assert.ok(h.runUntil(() => m.skill.activations === 1, 1.5), `${rule}: cast once the operation cooldown is lifted`);
@@ -420,6 +469,7 @@ test('S2 effect: its holder opening its skill fires it at once (T1: her `sp` SP)
   const { h, u } = field({ skill: 1, others: [{ uid: 2, chessId: 'ally_m', row: 11, col: 6 }] });
   const m = h.unit(2);
   castNow(h, u, 1);
+  clipOver(h, u);
   const sp0 = u.skill.sp;
   m.skill.gainSp(10, 'init');
   assert.ok(m.skill.activate('test'));
@@ -436,6 +486,8 @@ test('S2 effect: its holder opening its skill fires it at once (T1: her `sp` SP)
   t1.skill.gainSp(999, 'init');
   t2.skill.gainSp(999, 'init');
   assert.ok(two.h.runUntil(() => t1.skill.activations === 1 && t2.skill.activations === 1, 1));
+  hitLanded(two.h, t1);
+  hitLanded(two.h, t2);
   assert.ok(m2.findBuff(eff('s2', t1)) && m2.findBuff(eff('s2', t2)), 'both on uid 3');
   two.h.spawn('dummy', { pos: [11, 7] }); // in uid 3's range: its target condition
   m2.skill.gainSp(10, 'init');
@@ -503,7 +555,8 @@ test('S3 effect: at its start it goes on the ally operator of her range with the
     const holder = () => h.allies().filter((x) => x.findBuff(eff('s3', u)));
     u.skill.gainSp(999, 'init');
     assert.ok(u.skill.activate('test'));
-    assert.deepEqual(holder(), [b], `${label(f)}: uid 3 (0.8)`);
+    s3Bar(h, u);
+    assert.deepEqual(holder(), [b], `${label(f)}: uid 3 (0.8 at the cast, 0.88 at the 黄条)`);
     assert.ok(u.findBuff('tocka:snow'), `${label(f)}: placed: her next attack armed`);
     b.skill.gainSp(5, 'init');
     assert.ok(b.skill.activate('test'));
@@ -522,6 +575,7 @@ test('S3 effect: at its start it goes on the ally operator of her range with the
     assert.deepEqual(holder(), [a]);
     u.skill.gainSp(999, 'init');
     assert.ok(u.skill.activate('test'));
+    s3Bar(h, u);
     assert.deepEqual(a.findBuff(`tocka:s3:atk:${u.id}`)?.mods, { atkPct: bb.bonus_init_atk }, `${label(f)}: fired at her S3 start`);
     // uids 3 and 5 are both full again (ratio 1): the latest created of the two (uid 3: col 5 deploys bottom row first)
     assert.deepEqual([b, d].map((x) => x.skill.spTotal / (x.skill.maxCharges * x.skill.spCost)), [1, 1]);
@@ -534,10 +588,37 @@ test('S3 effect: at its start it goes on the ally operator of her range with the
   const b = h.unit(2);
   u.skill.gainSp(999, 'init');
   u.skill.activate('test');
+  s3Bar(h, u);
   assert.ok(b.findBuff(eff('s3', u)));
   b.skill.gainSp(10, 'init');
   b.skill.activate('test');
   assert.ok(b.findBuff(`tocka:s3:atk:${u.id}`));
   assert.equal(h.allies().filter((x) => x.findBuff(eff('s3', u))).length, 0, 'uid 3 is outside her range: none left');
+  done(h);
+});
+
+test('S3 前摇 (方舟测评#79 8:14 「三技能按下后有23帧的前摇，在第24帧进入黄条」, §37.520): the cast spends her SP; the 黄条, the ASPD and the start effect come on frame 24 — no attack and no effect before; the 20 s count from there', () => {
+  assert.equal(Math.round(S3_WINDUP * 30), 24);
+  const { h, u } = field({ skill: 2, others: [{ uid: 2, chessId: 'ally_m', row: 9, col: 5 }] });
+  const a = h.unit(2);
+  h.spawn('dummy', { pos: [10, 7] });
+  u.skill.gainSp(999, 'init');
+  assert.ok(u.skill.activate('test'));
+  const t0 = u.skill.lastStart;
+  assert.ok(u.skill.cast && u.skill.cast.windup && !u.skill.active, 'the 前摇 runs');
+  assert.equal(u.skill.sp, 0, 'the SP spent at the cast');
+  const dmg = () => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.isAttack);
+  const n0 = dmg().length;
+  h.run(23 / 30);
+  assert.ok(!u.skill.active && !a.findBuff(eff('s3', u)), 'nothing before frame 24');
+  assert.equal(dmg().length, n0, 'no attack in the 前摇');
+  approx(u.s.aspd, 100, 'no ASPD yet');
+  s3Bar(h, u);
+  const t1 = u.skill.lastStart;
+  assert.equal(Math.round((t1 - t0) * 30), 24, 'the 黄条 on frame 24');
+  assert.ok(a.findBuff(eff('s3', u)), 'the effect placed at the 黄条');
+  approx(u.s.aspd, 100 + skillOf(6, true, S3).bb.attack_speed, 'ASPD on');
+  assert.ok(h.runUntil(() => !u.skill.active, 25));
+  assert.equal(Math.round((h.b.time - t1) * 30) - 1, Math.round(skillOf(6, true, S3).duration * 30), 'the duration from the 黄条');
   done(h);
 });

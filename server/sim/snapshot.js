@@ -42,7 +42,8 @@ export function unitInfo(u) {
     name: u.name,
     tier: d.tier ?? (d.rank === 'BOSS' ? 3 : d.rank === 'ELITE' ? 2 : 1),
     golden: !!d.golden,
-    // The unit's OWN attack interval in game seconds (units.js `s.interval`: bat × batPct × 100 / aspd, i.e. with the buffs
+    // The unit's OWN attack interval in game seconds (units.js `s.interval`: bat × batPct × 100 / aspd in whole frames —
+    // the attacks' real rhythm, DESIGN §37.521 — i.e. with the buffs
     // this record carries). The renderer stretches the attack clip over it (render/attackRate.js): without it a view started
     // from the operator's base-record guess and swung in slow motion until two attacks had been measured.
     atkInterval,
@@ -166,7 +167,7 @@ export function overdriveView(u) {
   if (sk.id === 'skchr_horn_3') return u.mem.overload ? 1 : 0;
   if (sk.id === 'skchr_wisdel_2') return u.mem.wisdelOverload ? 1 : 0;
   if (sk.id === 'skchr_rockr_2') return u.mem.rockOver ? 1 : 0;
-  if (sk.id === 'skchr_oxi_3') return u.mem.oxi?.fire?.over ? 1 : 0;
+  if (sk.id === 'skchr_oxi_3') return u.mem.oxiRain?.over ? 1 : 0;
   return null;
 }
 

@@ -162,6 +162,8 @@ node --test test/diy-collabs-build.test.js test/content/kits_layout.test.js test
 
 ### 聊天消息预览与爱心标点
 
+`public/js/ui/roomChat.js` 负责共用的顶部工具栏、消息记录和输入框，`chatWindow.js` 挂载浮窗。`chat.js` 保留等待室的按名定位和发送逻辑，`matchCommunication.js` 负责局内入口与头像气泡。局内定位通过 `hudDock.js` 读取触发按钮所在的 HUD。扩展表情的顺序以 `shared/constants.js` 的 `EMOTE_PAGE_ORDER` 为准。
+
 `server/chat.js` 维护房间消息。气泡只提示收起后收到的新消息，淡出后保留未读数。历史同步和本人消息不重复提示。新增标点类型同时检查 `shared/constants.js` 的 `PING_KINDS` 和客户端显示。见 `test/admin-chat.test.js` 和 `test/ui/admin-chat.e2e.test.js`。
 
 ### 统计、监控与公告
