@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { WebSocket } from 'ws';
+import { tlsPaths, probeTlsOptions } from './http/config.js';
 import { computeBuildTag } from './http/buildTag.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -43,8 +44,8 @@ async function freePort() {
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   const port = server.address().port; await new Promise((resolve) => server.close(resolve)); return port;
 }
-async function socketCheck(address) {
-  const ws = new WebSocket(`ws://${address}/ws`, { handshakeTimeout: 2000 });
+async function socketCheck(address, tls) {
+  const ws = new WebSocket(`${tls ? 'wss' : 'ws'}://${address}/ws`, { handshakeTimeout: 2000, ...tls });
   try {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('WebSocket 心跳验证超时')), 2500);
@@ -57,13 +58,24 @@ async function socketCheck(address) {
   } finally { ws.terminate(); }
 }
 export async function waitReleaseHealth(root, port, { app, host, timeout = 30000, exited = () => false } = {}) {
+  const paths = tlsPaths(root);
+  const tls = paths && probeTlsOptions(paths.cert);
+  const dispatcher = tls ? new (await import('undici')).Agent({ connect: tls }) : undefined;
+  try {
+    return await checkService(root, port, { app, host, timeout, exited, tls, dispatcher });
+  } finally {
+    await dispatcher?.close();
+  }
+}
+
+async function checkService(root, port, { app, host, timeout, exited, tls, dispatcher }) {
   const target = !host || host === '::' || host === '0.0.0.0' ? '127.0.0.1' : host;
   const address = `${net.isIPv6(target) ? `[${target}]` : target}:${port}`;
   const until = Date.now() + timeout;
   let last = '服务尚未就绪', identity, previous;
   while (Date.now() < until && !exited()) {
     try {
-      const get = (rel) => fetch(`http://${address}${rel}`, { signal: AbortSignal.timeout(1500), redirect: 'error' });
+      const get = (rel) => fetch(`${tls ? 'https' : 'http'}://${address}${rel}`, { dispatcher, signal: AbortSignal.timeout(1500), redirect: 'error' });
       const response = await get('/healthz');
       if (!response.ok) throw new Error('健康接口未就绪');
       const h = await response.json();
@@ -78,7 +90,7 @@ export async function waitReleaseHealth(root, port, { app, host, timeout = 30000
       if (h.ok !== true || h.app !== app || h.build !== build) throw new Error('服务版本或构建指纹与目标不一致');
       const page = await get('/'), script = await get('/js/main.js');
       if (!page.ok || !/<html[\s>]/i.test(await page.text()) || !script.ok || !(await script.text()).trim()) throw new Error('关键前端资源验证失败');
-      await socketCheck(address);
+      await socketCheck(address, tls);
       return { app, build };
     } catch (e) { last = e.message; await sleep(150); }
   }

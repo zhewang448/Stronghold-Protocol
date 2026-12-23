@@ -716,3 +716,296 @@ The six corpora live under `<versionSlug>/`; root JSON files remain the default.
 | 单位、事件或快照 | `diy` | `diy-074`、`diy-076`、`diy-077`、`diy-082`、`diy-083`、`diy-085`、`diy-086`、`diy-088` |
 
 </details>
+
+## 本库第 117 至 119 轮 golden 变化
+
+以本库 `3e4f8a772` 和上游 `7c8cb5db6` 为旧基线，目标为上游 [`cdd0bffd7`](https://github.com/sganggs/Stronghold-Protocol/commit/cdd0bffd7)。按版本、场景组、编号比较除 `about` 与 `fast` 外的全部字段。本库场景、说明、种子和快速测试标记保持不变，未记录引擎错误。
+
+[§37.522 至 §37.529](../../docs/history/0.4.0.md#本库跟进上游第-117-至-119-轮) 改变了干员、召唤物和敌人的出伤顺序，进而影响技力、控制、伤害、随机数消耗与后续回合。第一期和第三期还涉及圆号手，第三期有投弹、冲锋和范围减伤，第二期下半及第三期有妮芙模组修正。整局摘要包含后续回合的连锁变化。
+
+| 版本 | 本库总数 | 本库变化 | 上游总数 | 上游变化 | 新结果相同 | 新增差异 | 恢复一致 | 本库独有且变化 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| act1autochess | 231 | 231 | 220 | 220 | 207 | 0 | 28 | 11 |
+| act1autochess-v1_1 | 229 | 229 | 218 | 218 | 205 | 0 | 32 | 11 |
+| act2autochess | 303 | 303 | 291 | 291 | 265 | 3 | 0 | 12 |
+| act2autochess-v2_1 | 280 | 280 | 269 | 269 | 257 | 0 | 1 | 11 |
+| act3autochess-v3_1 | 268 | 268 | 256 | 256 | 227 | 0 | 0 | 12 |
+| act3autochess-v3_1_1 | 269 | 269 | 258 | 258 | 227 | 0 | 0 | 11 |
+| 合计 | 1580 | 1580 | 1512 | 1512 | 1388 | 3 | 61 | 68 |
+
+“新增差异”指旧基线上两边摘要一致、这次不再相同的场景。“恢复一致”则相反。联动自选池会影响阵容，同编号不保证使用相同干员。下列清单按发生变化的字段分组，每场只列一次。
+
+第二期下半新增差异为 `solo-HARD-2`、`coop2-HARD-4`、`coop2-NORMAL-5-coverage-diy`。逐回合比较棋盘、手牌与商店，三场首次布阵差异均在第 10 回合。保持本库比赛逻辑、换用目标上游战斗引擎时，三场都复现了本库摘要。保持本库全部实现、仅将 `Match` 的 `botRehearsal` 从默认 3 指定为 6 时，三场全部复现上游摘要。正式回归沿用扩展版默认值。
+
+<details>
+<summary>act1autochess · 231 场</summary>
+
+| 变化字段 | 场景组 | 编号 |
+| --- | --- | --- |
+| 战斗时长 | `bonds` | `bond-deputShip-low`、`bond-deputShip-high`、`bond-egirShip-low`、`bond-egirShip-high`、`bond-emptyShip-low`、`bond-emptyShip-high`、`bond-indomShip-low`、`bond-indomShip-high`、`bond-investShip-low`、`bond-investShip-high` |
+| 战斗时长 | `bonds` | `bond-kjeragShip-low`、`bond-kjeragShip-high`、`bond-lateranoShip-low`、`bond-lateranoShip-high`、`bond-maniShip-low`、`bond-miraShip-low`、`bond-miraShip-high`、`bond-preciShip-low`、`bond-preciShip-high`、`bond-raidShip-high` |
+| 战斗时长 | `bonds` | `bond-sargonShip-low`、`bond-sargonShip-high`、`bond-skillfulShip-low`、`bond-skillfulShip-high`、`bond-steadShip-low`、`bond-steadShip-high`、`bond-swiftShip-low`、`bond-swiftShip-high`、`bond-victoriaShip-low`、`bond-victoriaShip-high` |
+| 战斗时长 | `bonds` | `bond-visiShip-low`、`bond-yanShip-low`、`bond-yanShip-high` |
+| 击杀、首领血量或结局 | `bonds` | `bond-maniShip-high`、`bond-visiShip-high` |
+| 战斗事件或单位统计 | `bonds` | `bond-raidShip-low` |
+| 击杀、首领血量或结局 | `diy` | `diy-001`、`diy-002`、`diy-003`、`diy-004`、`diy-005`、`diy-006`、`diy-008`、`diy-014`、`diy-017`、`diy-018` |
+| 击杀、首领血量或结局 | `diy` | `diy-019`、`diy-020`、`diy-022`、`diy-024`、`diy-025`、`diy-027`、`diy-028`、`diy-029`、`diy-030`、`diy-032` |
+| 击杀、首领血量或结局 | `diy` | `diy-033`、`diy-034`、`diy-036`、`diy-038`、`diy-040`、`diy-041`、`diy-042`、`diy-043`、`diy-044`、`diy-045` |
+| 击杀、首领血量或结局 | `diy` | `diy-048`、`diy-050`、`diy-051`、`diy-052`、`diy-053`、`diy-055`、`diy-056`、`diy-062`、`diy-064`、`diy-065` |
+| 击杀、首领血量或结局 | `diy` | `diy-066`、`diy-067`、`diy-068`、`diy-069`、`diy-072`、`diy-076`、`diy-078`、`diy-080`、`diy-083`、`diy-084` |
+| 击杀、首领血量或结局 | `diy` | `diy-086`、`diy-088`、`diy-089`、`diy-090`、`diy-094`、`diy-095`、`diy-096`、`diy-098`、`diy-100`、`diy-102` |
+| 击杀、首领血量或结局 | `diy` | `diy-103` |
+| 战斗时长 | `diy` | `diy-007`、`diy-015`、`diy-023`、`diy-035`、`diy-039`、`diy-047`、`diy-054`、`diy-057`、`diy-058`、`diy-059` |
+| 战斗时长 | `diy` | `diy-075`、`diy-077`、`diy-079`、`diy-081`、`diy-085`、`diy-087`、`diy-093`、`diy-099`、`diy-101`、`diy-104` |
+| 战斗时长 | `diy` | `diy-105`、`diy-106` |
+| 战斗事件或单位统计 | `diy` | `diy-009`、`diy-010`、`diy-011`、`diy-012`、`diy-031`、`diy-037`、`diy-063`、`diy-070`、`diy-071`、`diy-073` |
+| 战斗事件或单位统计 | `diy` | `diy-074`、`diy-082`、`diy-091`、`diy-092`、`diy-097` |
+| 随机数消耗 | `diy` | `diy-013`、`diy-016`、`diy-021`、`diy-026`、`diy-046`、`diy-049`、`diy-060`、`diy-061` |
+| 战斗时长 | `fields` | `boss-boss_1-pair`、`boss-boss_2-solo` |
+| 击杀、首领血量或结局 | `fields` | `boss-boss_1-solo`、`boss-boss_2-pair`、`boss-boss_3-pair`、`boss-boss_3-solo`、`boss-boss_4-pair`、`boss-boss_4-solo`、`boss-boss_6-pair`、`boss-boss_6-solo`、`boss-boss_7-pair`、`boss-boss_7-solo` |
+| 击杀、首领血量或结局 | `fields` | `hidden-boss_8-pair`、`hidden-boss_8-solo`、`hidden-boss_9-pair`、`hidden-boss_9-solo`、`hidden-boss_10-pair`、`hidden-boss_10-solo` |
+| 随机数消耗 | `fields` | `unite-1` |
+| 战斗事件或单位统计 | `fields` | `unite-2` |
+| 整局过程 | `matches` | `solo-FUNNY-1`、`solo-FUNNY-2`、`solo-NORMAL-1`、`solo-NORMAL-2`、`solo-HARD-2`、`coop2-NORMAL-3`、`coop4-FUNNY-6`、`coop2-NORMAL-8-serverrun`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-70-diy` |
+| 整局过程 | `matches` | `coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-1-unowned-roster` |
+| 整局结算 | `matches` | `solo-HARD-1`、`coop2-HARD-4`、`solo-HARD-9-boosted`、`coop2-NORMAL-5-coverage-diy` |
+| 随机数消耗 | `roster` | `roster-001`、`roster-003`、`roster-004`、`roster-007`、`roster-027` |
+| 战斗时长 | `roster` | `roster-002`、`roster-010`、`roster-012`、`roster-013`、`roster-022`、`roster-023`、`roster-025`、`roster-029`、`roster-030`、`roster-031` |
+| 战斗时长 | `roster` | `roster-032`、`roster-035`、`roster-036`、`roster-039` |
+| 击杀、首领血量或结局 | `roster` | `roster-005`、`roster-006`、`roster-008`、`roster-009`、`roster-011`、`roster-014`、`roster-016`、`roster-017`、`roster-018`、`roster-019` |
+| 击杀、首领血量或结局 | `roster` | `roster-020`、`roster-021`、`roster-024`、`roster-026`、`roster-028`、`roster-033`、`roster-034`、`roster-038`、`roster-040`、`roster-041` |
+| 战斗事件或单位统计 | `roster` | `roster-015`、`roster-037` |
+| 击杀、首领血量或结局 | `standins` | `standin-01`、`standin-02`、`standin-03`、`standin-04`、`standin-05`、`standin-06`、`standin-07`、`standin-08`、`standin-09`、`standin-12` |
+| 战斗时长 | `standins` | `standin-10`、`standin-11` |
+
+</details>
+
+<details>
+<summary>act1autochess-v1_1 · 229 场</summary>
+
+| 变化字段 | 场景组 | 编号 |
+| --- | --- | --- |
+| 战斗时长 | `bonds` | `bond-deputShip-low`、`bond-deputShip-high`、`bond-egirShip-low`、`bond-egirShip-high`、`bond-emptyShip-low`、`bond-emptyShip-high`、`bond-indomShip-low`、`bond-indomShip-high`、`bond-investShip-low`、`bond-investShip-high` |
+| 战斗时长 | `bonds` | `bond-kjeragShip-low`、`bond-kjeragShip-high`、`bond-lateranoShip-low`、`bond-lateranoShip-high`、`bond-maniShip-low`、`bond-miraShip-low`、`bond-miraShip-high`、`bond-preciShip-low`、`bond-preciShip-high`、`bond-raidShip-high` |
+| 战斗时长 | `bonds` | `bond-sargonShip-low`、`bond-sargonShip-high`、`bond-skillfulShip-low`、`bond-skillfulShip-high`、`bond-steadShip-low`、`bond-steadShip-high`、`bond-swiftShip-low`、`bond-swiftShip-high`、`bond-victoriaShip-low`、`bond-victoriaShip-high` |
+| 战斗时长 | `bonds` | `bond-visiShip-low`、`bond-yanShip-low` |
+| 击杀、首领血量或结局 | `bonds` | `bond-maniShip-high`、`bond-visiShip-high` |
+| 战斗事件或单位统计 | `bonds` | `bond-raidShip-low` |
+| 随机数消耗 | `bonds` | `bond-yanShip-high` |
+| 击杀、首领血量或结局 | `diy` | `diy-001`、`diy-002`、`diy-003`、`diy-004`、`diy-005`、`diy-006`、`diy-008`、`diy-014`、`diy-017`、`diy-018` |
+| 击杀、首领血量或结局 | `diy` | `diy-019`、`diy-020`、`diy-022`、`diy-024`、`diy-025`、`diy-027`、`diy-028`、`diy-029`、`diy-030`、`diy-032` |
+| 击杀、首领血量或结局 | `diy` | `diy-033`、`diy-034`、`diy-036`、`diy-038`、`diy-040`、`diy-041`、`diy-042`、`diy-043`、`diy-044`、`diy-045` |
+| 击杀、首领血量或结局 | `diy` | `diy-048`、`diy-050`、`diy-051`、`diy-052`、`diy-053`、`diy-055`、`diy-056`、`diy-060`、`diy-064`、`diy-065` |
+| 击杀、首领血量或结局 | `diy` | `diy-066`、`diy-067`、`diy-068`、`diy-069`、`diy-070`、`diy-072`、`diy-074`、`diy-076`、`diy-078`、`diy-079` |
+| 击杀、首领血量或结局 | `diy` | `diy-082`、`diy-083`、`diy-086`、`diy-087`、`diy-088`、`diy-090`、`diy-091`、`diy-092`、`diy-094`、`diy-095` |
+| 击杀、首领血量或结局 | `diy` | `diy-096`、`diy-097`、`diy-100`、`diy-101` |
+| 战斗时长 | `diy` | `diy-007`、`diy-015`、`diy-023`、`diy-035`、`diy-039`、`diy-047`、`diy-054`、`diy-057`、`diy-058`、`diy-075` |
+| 战斗时长 | `diy` | `diy-077`、`diy-081`、`diy-084`、`diy-085`、`diy-093`、`diy-098`、`diy-102`、`diy-103`、`diy-104` |
+| 战斗事件或单位统计 | `diy` | `diy-009`、`diy-010`、`diy-011`、`diy-012`、`diy-031`、`diy-037`、`diy-061`、`diy-062`、`diy-071`、`diy-073` |
+| 战斗事件或单位统计 | `diy` | `diy-080`、`diy-089` |
+| 随机数消耗 | `diy` | `diy-013`、`diy-016`、`diy-021`、`diy-026`、`diy-046`、`diy-049`、`diy-059`、`diy-063`、`diy-099` |
+| 战斗时长 | `fields` | `boss-boss_1-pair`、`boss-boss_2-solo` |
+| 击杀、首领血量或结局 | `fields` | `boss-boss_1-solo`、`boss-boss_2-pair`、`boss-boss_3-pair`、`boss-boss_3-solo`、`boss-boss_4-pair`、`boss-boss_4-solo`、`boss-boss_6-pair`、`boss-boss_6-solo`、`boss-boss_7-pair`、`boss-boss_7-solo` |
+| 击杀、首领血量或结局 | `fields` | `hidden-boss_8-pair`、`hidden-boss_8-solo`、`hidden-boss_9-pair`、`hidden-boss_9-solo`、`hidden-boss_10-pair`、`hidden-boss_10-solo` |
+| 随机数消耗 | `fields` | `unite-1` |
+| 战斗事件或单位统计 | `fields` | `unite-2` |
+| 整局过程 | `matches` | `solo-FUNNY-1`、`solo-FUNNY-2`、`solo-NORMAL-1`、`solo-NORMAL-2`、`coop2-NORMAL-3`、`coop2-HARD-4`、`coop4-FUNNY-6`、`coop2-NORMAL-8-serverrun`、`solo-HARD-9-boosted`、`coop2-NORMAL-14-standins` |
+| 整局过程 | `matches` | `coop2-NORMAL-70-diy`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-5-coverage-diy`、`coop2-NORMAL-1-unowned-roster` |
+| 整局结算 | `matches` | `solo-HARD-1`、`solo-HARD-2` |
+| 随机数消耗 | `roster` | `roster-001`、`roster-003`、`roster-004`、`roster-007`、`roster-027` |
+| 战斗时长 | `roster` | `roster-002`、`roster-010`、`roster-012`、`roster-013`、`roster-017`、`roster-021`、`roster-022`、`roster-023`、`roster-025`、`roster-029` |
+| 战斗时长 | `roster` | `roster-030`、`roster-031`、`roster-032`、`roster-035`、`roster-036`、`roster-039` |
+| 战斗事件或单位统计 | `roster` | `roster-005`、`roster-015`、`roster-037` |
+| 击杀、首领血量或结局 | `roster` | `roster-006`、`roster-008`、`roster-009`、`roster-011`、`roster-014`、`roster-016`、`roster-018`、`roster-019`、`roster-020`、`roster-024` |
+| 击杀、首领血量或结局 | `roster` | `roster-026`、`roster-028`、`roster-033`、`roster-034`、`roster-038`、`roster-040`、`roster-041` |
+| 击杀、首领血量或结局 | `standins` | `standin-01`、`standin-02`、`standin-03`、`standin-04`、`standin-05`、`standin-06`、`standin-07`、`standin-08`、`standin-09`、`standin-12` |
+| 战斗时长 | `standins` | `standin-10`、`standin-11` |
+
+</details>
+
+<details>
+<summary>act2autochess · 303 场</summary>
+
+| 变化字段 | 场景组 | 编号 |
+| --- | --- | --- |
+| 战斗时长 | `bonds` | `bond-arcaneShip-low`、`bond-arcaneShip-high`、`bond-deputShip-low`、`bond-deputShip-high`、`bond-egirShip-low`、`bond-egirShip-high`、`bond-emptyShip-low`、`bond-emptyShip-high`、`bond-indomShip-low`、`bond-investShip-low` |
+| 战斗时长 | `bonds` | `bond-investShip-high`、`bond-kazimierzShip-low`、`bond-kazimierzShip-high`、`bond-kjeragShip-high`、`bond-lateranoShip-low`、`bond-lateranoShip-high`、`bond-maniShip-low`、`bond-maniShip-high`、`bond-miraShip-low`、`bond-miraShip-high` |
+| 战斗时长 | `bonds` | `bond-preciShip-low`、`bond-preciShip-high`、`bond-raidShip-low`、`bond-raidShip-high`、`bond-sargonShip-high`、`bond-siracusaShip-low`、`bond-siracusaShip-high`、`bond-skillfulShip-low`、`bond-skillfulShip-high`、`bond-soloShip-low` |
+| 战斗时长 | `bonds` | `bond-soloShip-high`、`bond-steadShip-low`、`bond-suntShip-low`、`bond-swiftShip-low`、`bond-swiftShip-high`、`bond-victoriaShip-low`、`bond-victoriaShip-high`、`bond-visiShip-low`、`bond-visiShip-high`、`bond-yanShip-low` |
+| 战斗时长 | `bonds` | `bond-yanShip-high` |
+| 击杀、首领血量或结局 | `bonds` | `bond-indomShip-high`、`bond-suntShip-high` |
+| 随机数消耗 | `bonds` | `bond-kjeragShip-low`、`bond-steadShip-high` |
+| 战斗事件或单位统计 | `bonds` | `bond-sargonShip-low` |
+| 战斗时长 | `diy` | `diy-001`、`diy-003`、`diy-005`、`diy-020`、`diy-027`、`diy-029`、`diy-030`、`diy-031`、`diy-033`、`diy-035` |
+| 战斗时长 | `diy` | `diy-039`、`diy-053`、`diy-070`、`diy-071`、`diy-077`、`diy-083`、`diy-085`、`diy-086`、`diy-087`、`diy-109` |
+| 战斗时长 | `diy` | `diy-112`、`diy-117`、`diy-118`、`diy-125`、`diy-129`、`diy-131`、`diy-132`、`diy-140`、`diy-142`、`diy-143` |
+| 战斗时长 | `diy` | `diy-145`、`diy-153`、`diy-155` |
+| 随机数消耗 | `diy` | `diy-002`、`diy-006`、`diy-013`、`diy-016`、`diy-025`、`diy-037`、`diy-040`、`diy-061`、`diy-092`、`diy-093` |
+| 随机数消耗 | `diy` | `diy-116`、`diy-135`、`diy-136`、`diy-141`、`diy-152` |
+| 击杀、首领血量或结局 | `diy` | `diy-004`、`diy-007`、`diy-008`、`diy-009`、`diy-011`、`diy-014`、`diy-015`、`diy-017`、`diy-018`、`diy-019` |
+| 击杀、首领血量或结局 | `diy` | `diy-021`、`diy-023`、`diy-024`、`diy-026`、`diy-028`、`diy-034`、`diy-036`、`diy-038`、`diy-041`、`diy-042` |
+| 击杀、首领血量或结局 | `diy` | `diy-043`、`diy-044`、`diy-045`、`diy-046`、`diy-047`、`diy-048`、`diy-050`、`diy-051`、`diy-052`、`diy-054` |
+| 击杀、首领血量或结局 | `diy` | `diy-056`、`diy-057`、`diy-058`、`diy-059`、`diy-060`、`diy-064`、`diy-065`、`diy-066`、`diy-067`、`diy-068` |
+| 击杀、首领血量或结局 | `diy` | `diy-072`、`diy-073`、`diy-075`、`diy-076`、`diy-078`、`diy-079`、`diy-080`、`diy-082`、`diy-084`、`diy-089` |
+| 击杀、首领血量或结局 | `diy` | `diy-090`、`diy-091`、`diy-095`、`diy-096`、`diy-097`、`diy-099`、`diy-100`、`diy-101`、`diy-102`、`diy-103` |
+| 击杀、首领血量或结局 | `diy` | `diy-104`、`diy-110`、`diy-111`、`diy-113`、`diy-114`、`diy-115`、`diy-119`、`diy-120`、`diy-121`、`diy-123` |
+| 击杀、首领血量或结局 | `diy` | `diy-124`、`diy-126`、`diy-127`、`diy-128`、`diy-130`、`diy-133`、`diy-137`、`diy-138`、`diy-139`、`diy-144` |
+| 击杀、首领血量或结局 | `diy` | `diy-146`、`diy-147`、`diy-149`、`diy-150`、`diy-151`、`diy-154` |
+| 战斗事件或单位统计 | `diy` | `diy-010`、`diy-012`、`diy-022`、`diy-032`、`diy-049`、`diy-055`、`diy-062`、`diy-063`、`diy-069`、`diy-074` |
+| 战斗事件或单位统计 | `diy` | `diy-081`、`diy-088`、`diy-094`、`diy-098`、`diy-105`、`diy-106`、`diy-107`、`diy-108`、`diy-122`、`diy-134` |
+| 战斗事件或单位统计 | `diy` | `diy-148` |
+| 击杀、首领血量或结局 | `fields` | `boss-boss_1-pair`、`boss-boss_1-solo`、`boss-boss_2-pair`、`boss-boss_2-solo`、`boss-boss_3-pair`、`boss-boss_3-solo`、`boss-boss_4-pair`、`boss-boss_4-solo`、`boss-boss_5-pair`、`boss-boss_5-solo` |
+| 击杀、首领血量或结局 | `fields` | `boss-boss_6-pair`、`boss-boss_6-solo`、`boss-boss_7-solo`、`hidden-boss_8-pair`、`hidden-boss_8-solo`、`hidden-boss_9-pair`、`hidden-boss_9-solo`、`hidden-boss_10-pair`、`hidden-boss_10-solo` |
+| 战斗时长 | `fields` | `boss-boss_7-pair` |
+| 随机数消耗 | `fields` | `unite-1`、`unite-2` |
+| 整局过程 | `matches` | `solo-FUNNY-1`、`solo-FUNNY-2`、`solo-NORMAL-2`、`solo-HARD-1`、`solo-HARD-2`、`solo-HARD-9-boosted`、`coop2-ABYSS-10-boosted`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-70-diy` |
+| 整局结算 | `matches` | `solo-NORMAL-1`、`solo-ABYSS-1`、`solo-ABYSS-2`、`coop2-NORMAL-3`、`coop2-HARD-4`、`coop3-ABYSS-5`、`coop4-FUNNY-6`、`coop4-ABYSS-7`、`coop2-NORMAL-8-serverrun`、`coop2-NORMAL-1-coverage-standins` |
+| 整局结算 | `matches` | `coop2-NORMAL-5-coverage-diy`、`coop2-NORMAL-1-unowned-roster` |
+| 随机数消耗 | `roster` | `roster-001`、`roster-003`、`roster-006`、`roster-010`、`roster-025`、`roster-046` |
+| 击杀、首领血量或结局 | `roster` | `roster-002`、`roster-004`、`roster-007`、`roster-008`、`roster-011`、`roster-012`、`roster-013`、`roster-014`、`roster-016`、`roster-020` |
+| 击杀、首领血量或结局 | `roster` | `roster-022`、`roster-023`、`roster-024`、`roster-026`、`roster-027`、`roster-029`、`roster-030`、`roster-031`、`roster-032`、`roster-033` |
+| 击杀、首领血量或结局 | `roster` | `roster-034`、`roster-036`、`roster-037`、`roster-040`、`roster-044`、`roster-047`、`roster-048`、`roster-049` |
+| 战斗时长 | `roster` | `roster-005`、`roster-009`、`roster-015`、`roster-017`、`roster-018`、`roster-019`、`roster-021`、`roster-035`、`roster-038`、`roster-041` |
+| 战斗时长 | `roster` | `roster-042`、`roster-043`、`roster-045` |
+| 战斗事件或单位统计 | `roster` | `roster-028`、`roster-039` |
+| 击杀、首领血量或结局 | `standins` | `standin-01`、`standin-02`、`standin-03`、`standin-04`、`standin-05`、`standin-06`、`standin-07`、`standin-08`、`standin-10` |
+| 随机数消耗 | `standins` | `standin-09` |
+
+</details>
+
+<details>
+<summary>act2autochess-v2_1 · 280 场</summary>
+
+| 变化字段 | 场景组 | 编号 |
+| --- | --- | --- |
+| 战斗时长 | `bonds` | `bond-arcaneShip-low`、`bond-deputShip-low`、`bond-deputShip-high`、`bond-egirShip-low`、`bond-egirShip-high`、`bond-emptyShip-low`、`bond-emptyShip-high`、`bond-indomShip-low`、`bond-investShip-low`、`bond-investShip-high` |
+| 战斗时长 | `bonds` | `bond-kazimierzShip-low`、`bond-kazimierzShip-high`、`bond-kjeragShip-low`、`bond-kjeragShip-high`、`bond-lateranoShip-low`、`bond-lateranoShip-high`、`bond-maniShip-low`、`bond-maniShip-high`、`bond-miraShip-low`、`bond-miraShip-high` |
+| 战斗时长 | `bonds` | `bond-preciShip-low`、`bond-preciShip-high`、`bond-raidShip-high`、`bond-sargonShip-low`、`bond-sargonShip-high`、`bond-siracusaShip-low`、`bond-siracusaShip-high`、`bond-skillfulShip-low`、`bond-skillfulShip-high`、`bond-soloShip-low` |
+| 战斗时长 | `bonds` | `bond-steadShip-low`、`bond-steadShip-high`、`bond-suntShip-low`、`bond-suntShip-high`、`bond-swiftShip-low`、`bond-victoriaShip-high`、`bond-visiShip-low`、`bond-visiShip-high`、`bond-yanShip-low`、`bond-yanShip-high` |
+| 随机数消耗 | `bonds` | `bond-arcaneShip-high`、`bond-swiftShip-high` |
+| 击杀、首领血量或结局 | `bonds` | `bond-indomShip-high`、`bond-raidShip-low`、`bond-soloShip-high`、`bond-victoriaShip-low` |
+| 战斗时长 | `diy` | `diy-001`、`diy-003`、`diy-004`、`diy-005`、`diy-020`、`diy-027`、`diy-028`、`diy-029`、`diy-044`、`diy-047` |
+| 战斗时长 | `diy` | `diy-059`、`diy-064`、`diy-065`、`diy-077`、`diy-079`、`diy-086`、`diy-109`、`diy-118`、`diy-135`、`diy-136` |
+| 战斗时长 | `diy` | `diy-137` |
+| 随机数消耗 | `diy` | `diy-002`、`diy-006`、`diy-013`、`diy-025`、`diy-037`、`diy-038`、`diy-055`、`diy-076`、`diy-078`、`diy-083` |
+| 击杀、首领血量或结局 | `diy` | `diy-007`、`diy-008`、`diy-009`、`diy-011`、`diy-014`、`diy-015`、`diy-016`、`diy-017`、`diy-018`、`diy-019` |
+| 击杀、首领血量或结局 | `diy` | `diy-021`、`diy-023`、`diy-024`、`diy-026`、`diy-030`、`diy-031`、`diy-032`、`diy-033`、`diy-034`、`diy-036` |
+| 击杀、首领血量或结局 | `diy` | `diy-039`、`diy-040`、`diy-043`、`diy-045`、`diy-048`、`diy-049`、`diy-051`、`diy-052`、`diy-053`、`diy-056` |
+| 击杀、首领血量或结局 | `diy` | `diy-057`、`diy-058`、`diy-060`、`diy-061`、`diy-062`、`diy-067`、`diy-068`、`diy-069`、`diy-070`、`diy-071` |
+| 击杀、首领血量或结局 | `diy` | `diy-072`、`diy-073`、`diy-074`、`diy-075`、`diy-080`、`diy-085`、`diy-087`、`diy-088`、`diy-089`、`diy-090` |
+| 击杀、首领血量或结局 | `diy` | `diy-091`、`diy-093`、`diy-094`、`diy-099`、`diy-100`、`diy-101`、`diy-102`、`diy-103`、`diy-105`、`diy-107` |
+| 击杀、首领血量或结局 | `diy` | `diy-111`、`diy-113`、`diy-114`、`diy-115`、`diy-116`、`diy-117`、`diy-119`、`diy-120`、`diy-123`、`diy-124` |
+| 击杀、首领血量或结局 | `diy` | `diy-125`、`diy-126`、`diy-127`、`diy-129`、`diy-130`、`diy-132`、`diy-134` |
+| 战斗事件或单位统计 | `diy` | `diy-010`、`diy-012`、`diy-022`、`diy-035`、`diy-041`、`diy-042`、`diy-046`、`diy-050`、`diy-054`、`diy-063` |
+| 战斗事件或单位统计 | `diy` | `diy-066`、`diy-081`、`diy-082`、`diy-084`、`diy-092`、`diy-095`、`diy-096`、`diy-097`、`diy-098`、`diy-104` |
+| 战斗事件或单位统计 | `diy` | `diy-106`、`diy-108`、`diy-110`、`diy-112`、`diy-121`、`diy-122`、`diy-128`、`diy-131`、`diy-133` |
+| 战斗时长 | `fields` | `boss-boss_1-pair`、`boss-boss_3-pair` |
+| 击杀、首领血量或结局 | `fields` | `boss-boss_1-solo`、`boss-boss_2-pair`、`boss-boss_2-solo`、`boss-boss_3-solo`、`boss-boss_4-pair`、`boss-boss_4-solo`、`boss-boss_5-pair`、`boss-boss_5-solo`、`boss-boss_6-pair`、`boss-boss_6-solo` |
+| 击杀、首领血量或结局 | `fields` | `boss-boss_7-solo`、`hidden-boss_8-pair`、`hidden-boss_8-solo`、`hidden-boss_9-pair`、`hidden-boss_9-solo`、`hidden-boss_10-pair`、`hidden-boss_10-solo` |
+| 随机数消耗 | `fields` | `boss-boss_7-pair`、`unite-2` |
+| 战斗事件或单位统计 | `fields` | `unite-1` |
+| 整局过程 | `matches` | `solo-FUNNY-1`、`solo-NORMAL-1`、`solo-NORMAL-2`、`solo-HARD-1`、`solo-HARD-2`、`coop2-NORMAL-3`、`coop4-FUNNY-6`、`solo-HARD-9-boosted`、`coop2-NORMAL-5-coverage-diy` |
+| 整局结算 | `matches` | `solo-FUNNY-2`、`coop2-HARD-4`、`coop2-NORMAL-8-serverrun`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-70-diy`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-1-unowned-roster` |
+| 击杀、首领血量或结局 | `roster` | `roster-001`、`roster-002`、`roster-003`、`roster-004`、`roster-005`、`roster-006`、`roster-007`、`roster-009`、`roster-010`、`roster-011` |
+| 击杀、首领血量或结局 | `roster` | `roster-013`、`roster-014`、`roster-017`、`roster-020`、`roster-025`、`roster-026`、`roster-027`、`roster-029`、`roster-030`、`roster-031` |
+| 击杀、首领血量或结局 | `roster` | `roster-032`、`roster-034`、`roster-035`、`roster-036`、`roster-037`、`roster-041`、`roster-044`、`roster-046`、`roster-047`、`roster-049` |
+| 随机数消耗 | `roster` | `roster-008`、`roster-012`、`roster-021`、`roster-022`、`roster-024`、`roster-040` |
+| 战斗时长 | `roster` | `roster-015`、`roster-016`、`roster-018`、`roster-019`、`roster-023`、`roster-033`、`roster-038`、`roster-039`、`roster-042`、`roster-043` |
+| 战斗时长 | `roster` | `roster-045`、`roster-048` |
+| 战斗事件或单位统计 | `roster` | `roster-028` |
+| 击杀、首领血量或结局 | `standins` | `standin-01`、`standin-03`、`standin-04`、`standin-06`、`standin-07`、`standin-08`、`standin-10` |
+| 战斗事件或单位统计 | `standins` | `standin-02` |
+| 随机数消耗 | `standins` | `standin-05` |
+| 战斗时长 | `standins` | `standin-09` |
+
+</details>
+
+<details>
+<summary>act3autochess-v3_1 · 268 场</summary>
+
+| 变化字段 | 场景组 | 编号 |
+| --- | --- | --- |
+| 战斗时长 | `bonds` | `bond-arcaneShip-low`、`bond-arcaneShip-high`、`bond-deputShip-low`、`bond-deputShip-high`、`bond-docShip-low`、`bond-egirShip-low`、`bond-egirShip-high`、`bond-iberiaShip-low`、`bond-indomShip-low`、`bond-investShip-low` |
+| 战斗时长 | `bonds` | `bond-investShip-high`、`bond-kazimierzShip-low`、`bond-kjeragShip-low`、`bond-kjeragShip-high`、`bond-lethaniaShip-low`、`bond-maniShip-high`、`bond-miraShip-high`、`bond-preciShip-low`、`bond-raidShip-low`、`bond-raidShip-high` |
+| 战斗时长 | `bonds` | `bond-sargonShip-low`、`bond-sargonShip-high`、`bond-siracusaShip-high`、`bond-skillfulShip-low`、`bond-skillfulShip-high`、`bond-steadShip-low`、`bond-steadShip-high`、`bond-suntShip-low`、`bond-swiftShip-low`、`bond-swiftShip-high` |
+| 战斗时长 | `bonds` | `bond-victoriaShip-low`、`bond-victoriaShip-high`、`bond-visiShip-low`、`bond-yanShip-low`、`bond-yanShip-high` |
+| 击杀、首领血量或结局 | `bonds` | `bond-docShip-high`、`bond-emptyShip-high`、`bond-indomShip-high`、`bond-kazimierzShip-high`、`bond-lethaniaShip-high`、`bond-miraShip-low`、`bond-soloShip-low`、`bond-soloShip-high`、`bond-ursusShip-high`、`bond-visiShip-high` |
+| 随机数消耗 | `bonds` | `bond-emptyShip-low`、`bond-preciShip-high`、`bond-siracusaShip-low`、`bond-suntShip-high` |
+| 战斗事件或单位统计 | `bonds` | `bond-iberiaShip-high`、`bond-maniShip-low`、`bond-ursusShip-low` |
+| 击杀、首领血量或结局 | `diy` | `diy-001`、`diy-003`、`diy-009`、`diy-011`、`diy-012`、`diy-015`、`diy-016`、`diy-017`、`diy-018`、`diy-019` |
+| 击杀、首领血量或结局 | `diy` | `diy-020`、`diy-021`、`diy-025`、`diy-027`、`diy-029`、`diy-030`、`diy-034`、`diy-036`、`diy-038`、`diy-040` |
+| 击杀、首领血量或结局 | `diy` | `diy-042`、`diy-043`、`diy-044`、`diy-045`、`diy-046`、`diy-047`、`diy-048`、`diy-054`、`diy-055`、`diy-060` |
+| 击杀、首领血量或结局 | `diy` | `diy-063`、`diy-066`、`diy-067`、`diy-073`、`diy-075`、`diy-077`、`diy-078`、`diy-079`、`diy-080`、`diy-081` |
+| 击杀、首领血量或结局 | `diy` | `diy-086`、`diy-087`、`diy-090`、`diy-092` |
+| 随机数消耗 | `diy` | `diy-002`、`diy-007`、`diy-023`、`diy-024`、`diy-051`、`diy-052`、`diy-059`、`diy-061`、`diy-089` |
+| 战斗时长 | `diy` | `diy-004`、`diy-008`、`diy-010`、`diy-013`、`diy-014`、`diy-033`、`diy-035`、`diy-041`、`diy-049`、`diy-057` |
+| 战斗时长 | `diy` | `diy-058`、`diy-062`、`diy-072`、`diy-074`、`diy-082`、`diy-083`、`diy-084`、`diy-085`、`diy-093`、`diy-094` |
+| 战斗事件或单位统计 | `diy` | `diy-005`、`diy-006`、`diy-022`、`diy-026`、`diy-028`、`diy-031`、`diy-032`、`diy-037`、`diy-039`、`diy-050` |
+| 战斗事件或单位统计 | `diy` | `diy-053`、`diy-056`、`diy-064`、`diy-065`、`diy-068`、`diy-069`、`diy-070`、`diy-071`、`diy-076`、`diy-088` |
+| 战斗事件或单位统计 | `diy` | `diy-091` |
+| 战斗时长 | `fields` | `boss-boss_1-pair`、`boss-boss_1-solo`、`boss-boss_3-solo`、`hidden-boss_9-solo`、`boss-boss_12-pair` |
+| 击杀、首领血量或结局 | `fields` | `boss-boss_2-pair`、`boss-boss_2-solo`、`boss-boss_3-pair`、`boss-boss_4-pair`、`boss-boss_4-solo`、`boss-boss_6-pair`、`boss-boss_6-solo`、`boss-boss_7-pair`、`boss-boss_7-solo`、`hidden-boss_8-pair` |
+| 击杀、首领血量或结局 | `fields` | `hidden-boss_8-solo`、`hidden-boss_9-pair`、`hidden-boss_10-pair`、`hidden-boss_10-solo`、`boss-boss_11-pair`、`boss-boss_11-solo`、`boss-boss_12-solo`、`boss-boss_13-pair`、`boss-boss_13-solo`、`hidden-boss_14-pair` |
+| 击杀、首领血量或结局 | `fields` | `hidden-boss_14-solo`、`hidden-boss_15-pair`、`hidden-boss_15-solo`、`hidden-boss_16-pair`、`hidden-boss_16-solo`、`boss-boss_17-pair`、`boss-boss_17-solo` |
+| 战斗事件或单位统计 | `fields` | `unite-1` |
+| 随机数消耗 | `fields` | `unite-2` |
+| 整局过程 | `matches` | `solo-FUNNY-1`、`solo-FUNNY-2`、`coop2-HARD-4`、`coop4-FUNNY-6` |
+| 整局结算 | `matches` | `coop2-NORMAL-3`、`coop3-ABYSS-5`、`coop4-ABYSS-7`、`coop2-NORMAL-8-serverrun`、`coop2-ABYSS-10-boosted`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-70-diy`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-5-coverage-diy`、`coop2-NORMAL-1-unowned-roster` |
+| 随机数消耗 | `roster` | `roster-001`、`roster-002`、`roster-024`、`roster-025`、`roster-026`、`roster-040`、`roster-052` |
+| 战斗时长 | `roster` | `roster-003`、`roster-012`、`roster-015`、`roster-018`、`roster-019`、`roster-021`、`roster-023`、`roster-027`、`roster-039`、`roster-045` |
+| 战斗时长 | `roster` | `roster-047`、`roster-048`、`roster-051`、`roster-053`、`roster-054`、`roster-055` |
+| 击杀、首领血量或结局 | `roster` | `roster-004`、`roster-005`、`roster-006`、`roster-007`、`roster-008`、`roster-009`、`roster-010`、`roster-011`、`roster-013`、`roster-014` |
+| 击杀、首领血量或结局 | `roster` | `roster-016`、`roster-020`、`roster-022`、`roster-028`、`roster-029`、`roster-030`、`roster-031`、`roster-032`、`roster-033`、`roster-034` |
+| 击杀、首领血量或结局 | `roster` | `roster-035`、`roster-036`、`roster-037`、`roster-038`、`roster-041`、`roster-042`、`roster-043`、`roster-044`、`roster-046`、`roster-049` |
+| 击杀、首领血量或结局 | `roster` | `roster-050`、`roster-056`、`roster-057`、`roster-058`、`roster-060`、`roster-061` |
+| 战斗事件或单位统计 | `roster` | `roster-017`、`roster-059`、`roster-062` |
+| 击杀、首领血量或结局 | `standins` | `standin-01`、`standin-02`、`standin-05`、`standin-07`、`standin-08`、`standin-09`、`standin-11` |
+| 随机数消耗 | `standins` | `standin-03`、`standin-04`、`standin-06`、`standin-12` |
+| 战斗时长 | `standins` | `standin-10` |
+
+</details>
+
+<details>
+<summary>act3autochess-v3_1_1 · 269 场</summary>
+
+| 变化字段 | 场景组 | 编号 |
+| --- | --- | --- |
+| 战斗时长 | `bonds` | `bond-arcaneShip-low`、`bond-deputShip-low`、`bond-deputShip-high`、`bond-docShip-low`、`bond-egirShip-low`、`bond-egirShip-high`、`bond-iberiaShip-low`、`bond-iberiaShip-high`、`bond-indomShip-low`、`bond-investShip-low` |
+| 战斗时长 | `bonds` | `bond-kazimierzShip-low`、`bond-kazimierzShip-high`、`bond-kjeragShip-low`、`bond-lethaniaShip-low`、`bond-maniShip-high`、`bond-preciShip-low`、`bond-preciShip-high`、`bond-raidShip-low`、`bond-raidShip-high`、`bond-sargonShip-low` |
+| 战斗时长 | `bonds` | `bond-sargonShip-high`、`bond-siracusaShip-low`、`bond-siracusaShip-high`、`bond-skillfulShip-low`、`bond-skillfulShip-high`、`bond-soloShip-low`、`bond-soloShip-high`、`bond-steadShip-low`、`bond-steadShip-high`、`bond-suntShip-low` |
+| 战斗时长 | `bonds` | `bond-swiftShip-high`、`bond-ursusShip-low`、`bond-victoriaShip-low`、`bond-victoriaShip-high`、`bond-visiShip-low`、`bond-visiShip-high`、`bond-yanShip-low`、`bond-yanShip-high` |
+| 击杀、首领血量或结局 | `bonds` | `bond-arcaneShip-high`、`bond-docShip-high`、`bond-emptyShip-high`、`bond-lethaniaShip-high`、`bond-miraShip-low`、`bond-miraShip-high`、`bond-suntShip-high`、`bond-swiftShip-low`、`bond-ursusShip-high` |
+| 随机数消耗 | `bonds` | `bond-emptyShip-low`、`bond-indomShip-high`、`bond-investShip-high`、`bond-kjeragShip-high` |
+| 战斗事件或单位统计 | `bonds` | `bond-maniShip-low` |
+| 击杀、首领血量或结局 | `diy` | `diy-001`、`diy-003`、`diy-009`、`diy-011`、`diy-012`、`diy-013`、`diy-015`、`diy-016`、`diy-017`、`diy-018` |
+| 击杀、首领血量或结局 | `diy` | `diy-019`、`diy-021`、`diy-022`、`diy-025`、`diy-027`、`diy-029`、`diy-030`、`diy-034`、`diy-036`、`diy-038` |
+| 击杀、首领血量或结局 | `diy` | `diy-039`、`diy-042`、`diy-043`、`diy-044`、`diy-046`、`diy-047`、`diy-048`、`diy-054`、`diy-057`、`diy-058` |
+| 击杀、首领血量或结局 | `diy` | `diy-060`、`diy-062`、`diy-063`、`diy-066`、`diy-067`、`diy-073`、`diy-075`、`diy-077`、`diy-079`、`diy-080` |
+| 击杀、首领血量或结局 | `diy` | `diy-084`、`diy-087`、`diy-088`、`diy-091`、`diy-093`、`diy-094` |
+| 随机数消耗 | `diy` | `diy-002`、`diy-007`、`diy-008`、`diy-023`、`diy-024`、`diy-045`、`diy-051`、`diy-052`、`diy-055`、`diy-059` |
+| 随机数消耗 | `diy` | `diy-061`、`diy-081`、`diy-089`、`diy-090` |
+| 战斗事件或单位统计 | `diy` | `diy-004`、`diy-005`、`diy-006`、`diy-010`、`diy-026`、`diy-031`、`diy-032`、`diy-037`、`diy-050`、`diy-053` |
+| 战斗事件或单位统计 | `diy` | `diy-056`、`diy-064`、`diy-065`、`diy-068`、`diy-069`、`diy-070`、`diy-071`、`diy-076` |
+| 战斗时长 | `diy` | `diy-014`、`diy-020`、`diy-028`、`diy-033`、`diy-035`、`diy-040`、`diy-041`、`diy-049`、`diy-072`、`diy-074` |
+| 战斗时长 | `diy` | `diy-078`、`diy-082`、`diy-083`、`diy-085`、`diy-086`、`diy-092`、`diy-095` |
+| 击杀、首领血量或结局 | `fields` | `boss-boss_1-pair`、`boss-boss_2-pair`、`boss-boss_2-solo`、`boss-boss_3-pair`、`boss-boss_4-pair`、`boss-boss_4-solo`、`boss-boss_6-pair`、`boss-boss_6-solo`、`boss-boss_7-pair`、`boss-boss_7-solo` |
+| 击杀、首领血量或结局 | `fields` | `hidden-boss_8-pair`、`hidden-boss_8-solo`、`hidden-boss_9-pair`、`hidden-boss_10-pair`、`hidden-boss_10-solo`、`boss-boss_11-pair`、`boss-boss_11-solo`、`boss-boss_12-solo`、`boss-boss_13-pair`、`boss-boss_13-solo` |
+| 击杀、首领血量或结局 | `fields` | `hidden-boss_14-pair`、`hidden-boss_14-solo`、`hidden-boss_15-pair`、`hidden-boss_15-solo`、`hidden-boss_16-pair`、`hidden-boss_16-solo`、`boss-boss_17-pair`、`boss-boss_17-solo` |
+| 战斗时长 | `fields` | `boss-boss_1-solo`、`boss-boss_3-solo`、`hidden-boss_9-solo`、`boss-boss_12-pair` |
+| 战斗事件或单位统计 | `fields` | `unite-1` |
+| 随机数消耗 | `fields` | `unite-2` |
+| 整局过程 | `matches` | `solo-FUNNY-1`、`solo-FUNNY-2`、`coop4-FUNNY-6`、`coop2-NORMAL-14-standins`、`coop2-NORMAL-70-diy`、`coop2-NORMAL-5-coverage-diy` |
+| 整局结算 | `matches` | `coop2-NORMAL-3`、`coop2-HARD-4`、`coop3-ABYSS-5`、`coop4-ABYSS-7`、`coop2-NORMAL-8-serverrun`、`coop2-ABYSS-10-boosted`、`coop2-NORMAL-1-coverage-standins`、`coop2-NORMAL-1-unowned-roster` |
+| 击杀、首领血量或结局 | `roster` | `roster-001`、`roster-002`、`roster-005`、`roster-006`、`roster-007`、`roster-008`、`roster-009`、`roster-010`、`roster-011`、`roster-012` |
+| 击杀、首领血量或结局 | `roster` | `roster-013`、`roster-014`、`roster-016`、`roster-019`、`roster-020`、`roster-021`、`roster-022`、`roster-024`、`roster-026`、`roster-031` |
+| 击杀、首领血量或结局 | `roster` | `roster-032`、`roster-034`、`roster-035`、`roster-036`、`roster-037`、`roster-038`、`roster-040`、`roster-042`、`roster-043`、`roster-044` |
+| 击杀、首领血量或结局 | `roster` | `roster-046`、`roster-049`、`roster-050`、`roster-051`、`roster-052`、`roster-056`、`roster-057`、`roster-058`、`roster-060`、`roster-061` |
+| 战斗时长 | `roster` | `roster-003`、`roster-015`、`roster-017`、`roster-018`、`roster-023`、`roster-027`、`roster-030`、`roster-033`、`roster-039`、`roster-041` |
+| 战斗时长 | `roster` | `roster-045`、`roster-047`、`roster-048`、`roster-053`、`roster-054`、`roster-055`、`roster-059` |
+| 随机数消耗 | `roster` | `roster-004`、`roster-025`、`roster-028`、`roster-029` |
+| 战斗事件或单位统计 | `roster` | `roster-062` |
+| 击杀、首领血量或结局 | `standins` | `standin-01`、`standin-02`、`standin-05`、`standin-07`、`standin-08`、`standin-09`、`standin-10`、`standin-11` |
+| 随机数消耗 | `standins` | `standin-03`、`standin-04`、`standin-06` |
+| 战斗事件或单位统计 | `standins` | `standin-12` |
+
+</details>

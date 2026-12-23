@@ -65,6 +65,7 @@ import { bandBondIds } from '../shared/bandBonds.js';
 import { statusKey, composeUnitRecord } from '../shared/standIn.js';
 import { FULL_RANK, atRank, stripPotential } from '../shared/potential.js';
 import { createOfficialUnitBuilders } from '../server/plugins/officialUnitBuilder.js';
+import { attackClipsOf } from '../server/plugins/officialUnitBuilder.js';
 import { DEFAULT_VERSION, VERSIONS } from '../shared/versions.js';
 import { itemTextForbidsDiy } from '../shared/itemRules.js';
 import { commitNote, commitShaError, gamedataReport, gamedataSummary, loadProfile, originOf, tableSpecError, TABLE_NAMES } from './versions/profiles.mjs';
@@ -728,6 +729,8 @@ function buildChess(ctx) {
       skillIcon: rec.skill?.iconId || null,
       subProfIcon: `sub_${char.subProfessionId}_icon`,
     };
+    // the model's attack clips: the sim's attack wind-ups (officialUnitBuilder.js attackClipsOf, §37.522)
+    Object.assign(rec, attackClipsOf(ctx.manifest?.chars?.[shop.charId]?.spine?.front));
     out[chessId] = rec;
   }
 
@@ -1105,8 +1108,12 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     abnormal: TOKEN_ABNORMAL[tokenId] ? [...TOKEN_ABNORMAL[tokenId]] : [],
     variants,
     assets: { avatar: tokenId, spine: tokenId },
+    ...attackClipsOf(tokenModel(ctx, tokenId)),
   };
 }
+
+/** A summon's model in the asset manifest: its web skeleton, else the committed metadata of the local one. */
+const tokenModel = (ctx, id) => ctx.manifest?.tokens?.[id]?.spine ?? ctx.manifest?.tokens?.[id]?.spineLocal ?? null;
 
 /**
  * The summons of the 自选 owned picks (data/backups.json `tokens`, DATA.md §18): one summonRecord per token whose
@@ -1239,6 +1246,7 @@ function buildTokens(ctx, chess, tokenOwners, enemies) {
       skills: loon.skills, talents: loon.talents, deployLimit: 2, count: 1,
       abnormal: [...TOKEN_ABNORMAL.enemy_9012_acloon], variants: {},
       assets: { avatar: loon.iconId, spine: loon.spine, isEnemyModel: true },
+      ...attackClipsOf(ctx.manifest?.enemies?.[loon.spine]?.spine),
     };
   } else warn('炎佑 enemy_9012_acloon missing from enemies');
 
@@ -1270,6 +1278,7 @@ function buildTokens(ctx, chess, tokenOwners, enemies) {
       canHitFly: v.canHitFly, skill: v.skill, talents: v.talents, trait: v.trait, phase: v.phase, level: v.level,
       deployLimit: 1, count: 1, abnormal: [], positions: positions.sort((a, b) => naturalCmp(a.alias, b.alias)), variants: {},
       assets: { avatar: charId, spine: charId },
+      ...attackClipsOf(ctx.manifest?.chars?.[charId]?.spine?.front),
       source: 'band_amedic (aceffect_band_61 auto_chess_change_map)',
     };
   }
@@ -2013,12 +2022,6 @@ for (const [v, list] of MODEL_STRETCH_Y) for (const k of list) MODEL_STRETCH_Y_B
  */
 const MIRRORED_PREFABS = new Set(['enemy_1196_msfyin']);
 
-// These first-period models were added to the extension's art manifest after its historical data/goldens were built.
-// Keep their existing simulation timing while adopting the current dev batch; the models remain available to render.
-// [ASSUMED] Compatibility freeze authorised for this integration, not a claim about the official attack timing.
-const FIRST_PERIOD_PRESENTATION_ONLY = new Set(['enemy_1201_sfzhi', 'enemy_1249_lysdb', 'enemy_1254_lypa',
-  'enemy_1275_dwlock', 'enemy_1373_ltnhor_2', 'enemy_1376_ltndru']);
-
 /**
  * An enemy's attack clip → enemies.json `attackAnim` { clip, dur, hit } (GitHub #58: an unblocked ranged enemy stands for
  * its attack clip, server/sim/ai.js attackStand): the clip the client plays for its attacks (the asset manifest's
@@ -2028,7 +2031,6 @@ const FIRST_PERIOD_PRESENTATION_ONLY = new Set(['enemy_1201_sfzhi', 'enemy_1249_
  * never reads client files; an enemy whose model the manifest lacks gets none (the sim falls back to ATTACK_PAUSE).
  */
 function enemyAttackAnim(manifest, spineId) {
-  if (VERSION.season === 'act1autochess' && FIRST_PERIOD_PRESENTATION_ONLY.has(spineId)) return null;
   const model = manifest?.enemies?.[spineId];
   // 规程's new models come from the local client. Their committed clip metadata is available without art installed.
   // Keep the four 盟约 builds' existing timing contract; only regulation admits the local-only model fallback.
@@ -3882,7 +3884,7 @@ function validateAll(f) {
 // ===== main =====================================================================================
 
 /** Scoped extension: build only the three pinned operators, keeping every historical record intact. */
-async function extendOperators(backups, chess, bonds) {
+async function extendOperators(backups, chess, bonds, manifest) {
   if (!IS_DEFAULT) return;
   const source = JSON.parse(await readFile(join(RESEARCH_DIR, 'new-operators-20261101.json'), 'utf8'));
   const context = { ...source, ac: {}, research: {}, manifest: null };
@@ -3892,7 +3894,8 @@ async function extendOperators(backups, chess, bonds) {
   })).values()];
   const errors = [];
   for (const id of [...source.ids].sort(naturalCmp)) {
-    const unit = { ...buildUnitHead(context, id), standsIn: [], forms: {} };
+    // Keep the pinned art choices, but take the attack timings from the same skeletons as the shop.
+    const unit = { ...buildUnitHead(context, id), ...attackClipsOf(manifest?.chars?.[id]?.spine?.front), standsIn: [], forms: {} };
     for (const status of statuses) {
       const forms = Array.from({ length: FULL_RANK + 1 }, (_, potRank) => buildUnitForm({ ...context, potRank }, id, status));
       unit.forms[statusKey(status)] = withPotentialData(forms, `extension ${id}`, errors);
@@ -3922,7 +3925,7 @@ async function main() {
     if (!IS_DEFAULT) throw new Error('--operator-extension-only supports act2autochess only');
     const read = async name => JSON.parse(await readFile(join(OPTS.out, name + '.json'), 'utf8'));
     const [backups, chess, bonds] = await Promise.all(['backups', 'chess', 'bonds'].map(read));
-    await extendOperators(backups, chess, bonds);
+    await extendOperators(backups, chess, bonds, await loadManifest());
     const dest = join(OPTS.out, 'backups.json'), tmp = dest + '.tmp-' + process.pid;
     await writeFile(tmp, JSON.stringify(backups)); await rename(tmp, dest);
     return;
@@ -4000,7 +4003,7 @@ async function main() {
   const errors = [...validateAll(files), ...passes.flatMap((p) => checkUnitFormParity(p.ctx, p.chess).map((e) => `${e} (potential rank ${p.ctx.potRank})`))];
   errors.push(...validateDiyCollabs(backups.diy, ctx.charTable));
   errors.push(...attachPotential(passes));
-  await extendOperators(backups, chess, bonds);
+  await extendOperators(backups, chess, bonds, ctx.manifest);
   let total = 0;
   const sizes = {};
   const texts = {};

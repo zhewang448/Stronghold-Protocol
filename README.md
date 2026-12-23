@@ -8,7 +8,7 @@
 
 **[打开项目展示页 · 改进图鉴](https://zhewang448.github.io/Stronghold-Protocol/)** · [下载正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest) · [开始运行](#开始运行) · [和朋友一起玩](#和朋友一起玩) · [本库特色详解](#本库特色详解) · [反馈问题](https://github.com/zhewang448/Stronghold-Protocol/issues)
 
-当前源码对应扩展版 **`v0.4.2-extended.9`**，基于上游 v0.4.2。该发布版跟进至第 116 轮。[本版改动与升级说明](docs/RELEASE-V0.4.2-EXTENDED.9.md) · [历次更新](docs/LOCAL-CHANGELOG.md)
+当前源码对应扩展版 **`v0.4.2-extended.9`**，基于上游 v0.4.2。该发布版跟进至第 116 轮。当前源码已跟进至[上游第 119 轮](CHANGELOG.md)，尚未发布。[本版改动与升级说明](docs/RELEASE-V0.4.2-EXTENDED.9.md) · [历次更新](docs/LOCAL-CHANGELOG.md)
 
 局内点左下角的灰色机器人「交流」，有未读消息先看聊天记录，平时直接选表情。本版还调整了攻击与技能时序，修复渡桥重复召车和商店收放后快捷键误选。
 
@@ -101,6 +101,8 @@ node tools/install-skins.mjs --all
 winget install Cloudflare.cloudflared
 .\scripts\start-tunnel.bat
 ```
+
+已有证书的服主可设置 `SP_TLS_CERT` 与 `SP_TLS_KEY`，直接提供 [HTTPS/WSS](docs/DEPLOY.md#24-反向代理与-https有域名时)。主机控制台仍使用独立的管理端口。
 
 临时网址可能随隧道重启而变化，换址前请[导出个人数据](#个人数据备份与域名迁移)。`Ctrl+C` 停止本窗口创建的进程。连接已有服务时只关闭隧道。端口、后台运行和其他联机方式见[脚本说明](scripts/README.md)与[部署说明](docs/DEPLOY.md)。
 

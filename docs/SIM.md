@@ -232,6 +232,11 @@ replace the original body for that battle and are selected from the rightmost le
 
 ### 1.2 Enemies, routes, ownership
 
+Regulation (both halves), 遮天面包机 — enemy_10147_nsbomb (DESIGN §37.523, PR #1103). Default/Passive reads Passive.interval, range_radius and atk_scale. projectile_enemy_nsbomb has a 0.5 s lifetime and survives loss of its source. [ASSUMED] The bomb snapshots position and ATK at release. A blocked interval skips that drop.
+Regulation (both halves) & act1 (`_2`), 残党乐团圆号手与巫王乐团圆号手 — enemy_1373_ltnhor and its elite variant (DESIGN §37.524, PR #1104). The charge_sp effect gains one SP per normal attack. attackTwoTarget costs two SP and selects at most two targets. [ASSUMED] No concert variation signal in act1/act3, so switchMode stays in Default. Both targets use the attacker's range.
+Regulation (both halves), 赏金猎人“骑士” — enemy_1413_mmstck (DESIGN §37.526, PR #1105). Rush reads `Rush.enemy_mmstck_t[trigger].{interval,move_speed,trig_cnt}`, the first hit `FirstAttack.atk_scale`. Blocking gates starting a rush (`listener[b]`), not stacking once started (`trigger` keeps adding layers up to `trig_cnt` while blocked, as in `kitRush`). `statusApplied` clears the rush on stun or bind; `unblocked` re-arms it even on a same-tick reblock. [ASSUMED] The `dealt` hook samples the knight's own `s.moveSpeed` at impact before clearing the buff and submits one precomputed arts hit (`MELEE`, `NORMAL`, `noSp`, no second dodge roll); the bonus does not trigger another attack.
+Regulation (both halves), 搏命养家者 — enemy_10196_ubba (DESIGN §37.528, PR #1106). Talent1 cuts physical / arts damage to enemies within 1.7 (itself included) to 75 % at `damageApplying`, once per hit whatever the number of sources — see the damage-application note in §4.
+
 `SpawnSpec = { time, enemyKey, routeIndex, count=1, interval=0, mods:{hpMul,atkMul,defMul,resMul,speedMul,aspdAdd?,supplyHpMul?}, sourcePlayerId?,
 bounty?:{coins, ownerPlayerId}, tag?:'boss'|'part'|'escort'|'bounty', ownerPlayerId?, pos?:[r,c], route?:RouteSpec, countInTotal? }`.
 规程 co-op writes those mods from the folded per-round `aceffect_enemy_*` list. 同盟终极 is the 2026-11-25 recording (§37.353). [ASSUMED] 同盟标准 / 险境 / 绝境 use the 路标档案馆 spawn preview (https://www.lubiao.wiki/tools/garrison-spawn-preview, data script https://www.lubiao.wiki/_nuxt/DQTTtovG.js): those three add no attack speed and no move-speed effect. 第三期下半 solo 规程等级20 folds its own server list (20 CN solo matches, GitHub #1015, DESIGN §37.510: ATK as co-op 终极, lower HP, no move or attack speed). The other solo levels stay on the 下半 stack table — no list for them, and a shared `level_event_*` does not give one (绝境 and 终极 both use `level_event_2` and differ). `supplyHpMul` is the HP-only 补给线 share, taken back out of 频次 器物 and excluded leader tokens.
@@ -411,7 +416,7 @@ come quicker than the clip; `ATTACK_PAUSE` (0.35 s) after the strike when no cli
 DISAPPEAR / APPEAR legs still happen, hiding ends the stand; GitHub #58 — then walk on. Any enemy whose block ends after
 its strike — its blocker stunned by that strike (流泪小子), knocked out or retreated — stands for the rest of that clip
 before it walks on (PRTS 状态机: an enemy's ATTACK / COMBAT state "攻击结束后回退到MOVE状态"; only a character's COMBAT
-drops when its blocker is gone; 0.2.0 — until then it walked on at once). Every normal attack strikes at its clip's damage frame (`attackWindup`: `attackAnim.hit`, shortened like the clip; 0 with no clip known — the strike as the swing starts): the cooldown runs down to the frame and the swing (`enemy.swing`) starts when it reaches the wind-up with a target in reach — the whole wind-up from that tick when the cooldown ran out before (it walked ready, its swing was cut); a stun / freeze / sleep / 浮空, hiding, 缴械, 恐惧, 战栗 while blocked or losing every target before the frame cuts the swing — no strike, the next one starts from its wind-up (PRTS 状态机 ATTACK / COMBAT "每帧检查异常状态", 异常效果 STUNNED / DISARMED "正在进行的普通攻击将被中断"; GitHub #187 / #170, 0.2.0) —, a strike already made stays made (its shot lands); the targets are taken at the frame [ASSUMED]; an attack-class content skill (`atk`: 盐风主教昆图斯's 大潮 / 崩坍; since §35.29 also 卢西恩 / 不祥幻影's aoe, 假想敌：胄's 灭顶之灾, 阿利斯泰尔's 王权号令 (SP full) and 斥退 — and 假想敌：管 / 弦's 裂管之奏 / 断弦之奏 and “萨米的意志”'s 自然涌动 / Doom in their kits' own attack loops, `enemies.js attackTurnSkill`; since §35.52 the bounty
+drops when its blocker is gone; 0.2.0 — until then it walked on at once). Every normal attack strikes at its clip's damage frame (`attackWindup`: `attackAnim.hit`, shortened like the clip — since DESIGN §37.522 on the first frame after it, `strikeFrames`, the operators' rule; 0 with no clip known — the strike as the swing starts): the cooldown runs down to the frame and the swing (`enemy.swing`) starts when it reaches the wind-up with a target in reach — the whole wind-up from that tick when the cooldown ran out before (it walked ready, its swing was cut); a stun / freeze / sleep / 浮空, hiding, 缴械, 恐惧, 战栗 while blocked or losing every target before the frame cuts the swing — no strike, the next one starts from its wind-up (PRTS 状态机 ATTACK / COMBAT "每帧检查异常状态", 异常效果 STUNNED / DISARMED "正在进行的普通攻击将被中断"; GitHub #187 / #170, 0.2.0) —, a strike already made stays made (its shot lands); the targets are taken at the frame [ASSUMED]; an attack-class content skill (`atk`: 盐风主教昆图斯's 大潮 / 崩坍; since §35.29 also 卢西恩 / 不祥幻影's aoe, 假想敌：胄's 灭顶之灾, 阿利斯泰尔's 王权号令 (SP full) and 斥退 — and 假想敌：管 / 弦's 裂管之奏 / 断弦之奏 and “萨米的意志”'s 自然涌动 / Doom in their kits' own attack loops, `enemies.js attackTurnSkill`; since §35.52 the bounty
 leaders' and normal enemies' attack-class skills, `enemies/helpers.js ENEMY_ATTACK_SKILL_CLIP`) ready at the frame (not checked at the swing's start [ASSUMED]) is cast instead of the strike and the cooldown restarts as after one — several ready: the highest data priority, equal ones at random (`b.rng`); a skill whose kit gives its clip (`clip`) is ready again its cooldown after the clip's end, the clip kept at its length under an attack-speed cut like the attack clip [ASSUMED] (so 昆图斯's third-form tide takes every turn once the interval passes 5.167 s: 寒冷 plus any further cut) (PRTS 「大多数技能自动触发会占用攻击间隔」, 「同一技能的冷却时间于该技能结束时开始计时」; `content/enemies.js attackSlotSkill` / `castNow`, DESIGN §35.19); a skill with a trigger selector of its own (`own`: 卢西恩 /
 不祥幻影's radius-2 aoe, most of §35.52's) also takes the turn of an attack that is ready with no swing started — no attack
 target, e.g. an unblocked melee enemy — the effect at once and the cooldown restarting as after a strike (`enemies.js`
@@ -705,6 +710,31 @@ Everything that reads `s.interval` — a cast clip of one attack interval (引�
 the renderer's pacing — gets the rounded value; the detail card shows the stat before the rounding (`s.intervalExact`,
 shared/protocol.js `statView`), so the rounding alone never shows as a change against the unit's own bat × 100 / aspd.
 
+**Attack wind-ups (攻击前摇, DESIGN §37.522).** An operator's or summon's attack is a swing: when `atkCd` is over and a
+target is there (the DEFAULT skill trigger checked as before — "about to attack"), the swing starts (`unit.swing`): its
+targets are locked, `atkCd` restarts at `interval` (the cycle counts from the swing: 方舟测评#44 「投掷物回到手上的那一帧即刻
+开始下一轮攻击」), and the strike — damage, a projectile's launch, attack SP, an ammo bullet, the `attack` hook — comes on
+the first frame after the clip's strike frame (`ai.js strikeFrames`: floor(hit × min(1, interval / clip) in frames) + 1, at
+most one interval; the clip plays faster when the attacks come quicker and never slower — 「前摇吃加攻速，却不吃减攻速」).
+The clip is the model's (data `attackAnim`, or `skillAnims[index]` while that skill runs — an instant skill's "next attack" until
+that attack is made; not a passive, not the client's 0.5 s skill window: tools/build-data.mjs
+from the Spine skeletons, server/plugins/officialUnitBuilder.js attackClipsOf); a skill clip with no strike frame (a beam,
+a stance: 逻各斯 S2, 伊芙利特 S2) and a model with no attack clip known strike as the swing starts (the rule before). The
+strike is the attack the swing started — its profile then: a skill attack stays one if the skill ends during the
+wind-up, a "next attack" cast meanwhile waits for the next swing; the unit's stats are read at the hit — and takes the
+locked targets still alive and selectable — out of reach is still a hit, a dead one a miss (空A: no attack, the cycle
+spent) —; a 锁定攻击范围 attack (`rangeAoe` / `allInRange`) takes the targets in range at the strike. A wind-up as long as
+the interval strikes on the tick the next cycle starts, and the next swing starts in that tick. A
+stun / freeze / sleep / 浮空, 缴械, a cast clip, an attack-free skill (`noAttack`) or content (`ai.js cutSwing`: 令's
+InterruptCharacterAttack, 莱伊 S3's 立即停止攻击) cuts a swing short of its strike: no damage, `atkCd` ready again, the next
+swing from its wind-up as soon as the unit may attack (the enemies' rule, GitHub #187). So does the 黄条 of a timed skill
+(duration / ammo / toggle, skills.js `_beginTimed`) that starts during a swing — a tick-rule cast, a kit's, the end of a
+SkillSpec `windup` —: the attack is reset and the next swing, the skill's, starts at once (方舟测评#44 「二三技能开启时都会
+重置攻击动画和投掷物」); a DEFAULT cast made as the unit is about to attack comes before its swing. An ammo skill's `ammoTail` 'cycle'
+ends at its last attack's next swing (interval − wind-up after the strike). Kit-made attacks (`forceAttack`, a kit's own
+loop) strike at once as before. Enemies strike on the same frame rule since §37.522 (`attackWindup`; their clip's strike
+frame itself before); an enemy's stand stays its (sped) clip — the rest after the strike is the clip less the wind-up.
+
 **Which bucket (PRTS 游戏数据基础 属性基本公式 / 作战机制, DESIGN §20.10).** `Σpct` is the official **直接乘算** class — its
 values are summed (`A = (A₀ + D_p)(1 + D_t)`, D_t = t₁ + … + tₙ): a skill's or talent's "攻击力+X%" **and** every "+X%"
 ATK / DEF / max HP bonus of the 卫戍 systems — 盟约, 策略 (bands), 装备, 机变 cards, the per-layer 特质 (PRTS
@@ -890,6 +920,9 @@ the source's side):
 | `erosion` 侵蚀 | permanent DEF −100 (stacking `erosionDown`) then 800 phys, 10 s lock | permanent DEF −120 then 5000 元素伤害, 8 s lock |
 | `necrosis` (legacy spare gauge) | 12 s: 100 true/s, ATK −20 % | same |
 
+Tier-6 妮芙 with 心声 counts enemy `elementBurst` events for 凋亡. 窥心钥 grants `attack_speed` from
+`stack_cnt_check` stacks onward, while the ATK bonus continues up to `max_stack_cnt`.
+
 The per-second effects of an 凋亡 burst (both sides) come on the frame after the burst and then every second — fifteen in
 its 15 s (方舟测评#42 妮芙: the first 凋亡 damage the frame after the burst, then one each second; buff `firstTick`,
 DESIGN §37.521 — they were 1 s after the burst).
@@ -956,6 +989,12 @@ A `hit` listener may still cancel or mutate the descriptor; an early cancellatio
 Within injury processing, priority precedes actual Buff acquisition order. Cancellation stops later defense
 resource consumption but qualifying `observeInjury` callbacks can still run. HP loss bypasses ordinary damage
 stages; gauge intake has its own pipeline.
+
+For example, 搏命养家者 (`enemy_10196_ubba`, both regulation versions, DESIGN §37.528, PR #1106) scales physical and
+arts damage to enemies at `damageApplying` by 0.75, before injury effects; true / elemental damage, HP loss and hits
+on operators are untouched. [ASSUMED] Once per hit however many sources cover the target: the official buffs of one
+key override each other (`disableOverride` false, as 庇护), though PRTS says 可叠加. [ASSUMED] Check centre distance ≤ 1.7 at application, including the source itself. Hidden
+or carried sources give no reduction.
 
 Final HP handling includes special-HP mapping, `fatal` prevention, statistics, `hpChanged` for nonzero HP loss,
 `modifierApplied`/`damageApplied` for positive ordinary damage, legacy `damaged`, hurt-SP and death handling.
@@ -1040,7 +1079,7 @@ registration order. `battle.off(handle)` / `battle.off(name, fn)` / `battle.offO
 | `battleStart` | `{}` | after the initial deployment |
 | `deploy` | `{ unit, initial, move? }` | ops/tokens (initial & redeploy), enemies (`initial:false`), devices; `move: true` = a 【移动】 (`moveRedeploy`: 乌尔比安 S3 — no exit before it, the unit keeps non-elemental buffs, clearing element gauges and burst locks) |
 | `tick` | `{ dt }` | end of every tick |
-| `beforeAttack` | `{ attacker, targets, isSkill, profile }` | allies **and** enemies; replace/filter `ctx.targets` |
+| `beforeAttack` | `{ attacker, targets, isSkill, profile, startedAt }` | allies **and** enemies; replace/filter `ctx.targets`. `startedAt`: when the attack's swing started (its strike less its wind-up, DESIGN §37.522; the strike time for an attack with none) |
 | `enemyAttackStart` | `{ enemy, targets }` | an enemy starts a normal attack (it has targets), **before** 麻痹 may interrupt it (ai.js enemyAttack; the client's ON_BEFORE_ABILITY_SPELL_ON): a burst a handler causes interrupts that very attack (酒神 堕梦, PRTS 备注 "触发的元素爆发可打断当次普攻"); a handler that kills or stuns the enemy ends it |
 | `attack` | `{ attacker, targets, isSkill, targetDeployments? }` | an attack/heal was performed (projectiles may still be in flight). Normal enemy attacks provide a `Map<Unit, deploySeq>` captured before their damage; post-attack control effects must not cross a target redeployment. |
 | `damageCalculate` | `{ source, credit, target, dmg }` | source calculation; omitted for precomputed/resolved damage |

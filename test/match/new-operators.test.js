@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { attackClipsOf } from '../../server/plugins/officialUnitBuilder.js';
 import { makeMatch, legalTileFor } from './harness.js';
 import { capturePrep, rewindToPrep } from '../../server/match/rewind.js';
 import { recoveryPayload, restoreMatch } from '../../server/recovery.js';
@@ -10,6 +12,17 @@ import { KITTED_CHARS } from '../../server/sim/content/kits/index.js';
 const IDS = ['char_4247_oxi', 'char_4246_dminon', 'char_4244_tocka'], SLOT = 'chess_char_6_diy1_a';
 const seats = n => Array.from({ length: n }, (_, i) => ({ seat: i, playerId: `p_${i}`, name: `P${i}`, isBot: false, connected: true,
   diy: { [SLOT]: { charId: IDS[i % 3], skillIndex: i % 3, uniEquipId: null } } }));
+
+test('the pinned DIY extension retains the front skeleton attack and skill timings', () => {
+  const { chars } = JSON.parse(readFileSync(new URL('../../data/assets.json', import.meta.url), 'utf8'));
+  const { backups } = getVersionData('act2autochess');
+  for (const id of IDS) {
+    const expected = attackClipsOf(chars[id].spine.front);
+    assert.ok(expected.attackAnim && expected.skillAnims, id);
+    const { attackAnim, skillAnims } = backups.units[id];
+    assert.deepEqual({ attackAnim, skillAnims }, expected, id);
+  }
+});
 
 test('three new operators remain restricted to the current version at both DIY tiers', () => {
   for (const version of ['act1autochess', 'act1autochess@V1_1', 'act2autochess@V2_1', 'act2autochess']) {

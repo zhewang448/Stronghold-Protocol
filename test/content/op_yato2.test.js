@@ -202,6 +202,11 @@ test('S2 乱舞 (被动, the 3.433 s Skill_2 clip from each deployment): 16 slas
     assert.equal(bolts.length, 32, 'T1 after each slash on each enemy');
     bolts.forEach(({ c, atk }, i) => approx(c.amount, atk * t0['attack@atk_scale_1'] * sk.bb.talent_scale * arcane(i), `T1 ×${sk.bb.talent_scale} (bolt ${i + 1})`));
     assert.ok(!out.some(({ c }) => [fly, far, side].includes(c.target)), 'untouched');
+    // Attack1 has OnAttack at 0.5 s, shortened when the attack interval is under one second.
+    assert.ok(u.swing);
+    const wind = Math.floor(15 * Math.min(1, u.s.interval) + 1e-9) + 1;
+    assert.equal(u.swing.wind, wind);
+    h.run(wind / 30);
     // after: normal single attacks, T1 ×1, taunt back, no immunity
     const after = new Map();
     for (const { c } of out) if (c.dmg.isAttack && !c.dmg.isSkill) after.set(c.dmg.attackId, (after.get(c.dmg.attackId) ?? 0) + 1);

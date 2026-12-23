@@ -15,32 +15,33 @@ import { APP_VERSION, DEV_BUILD } from '../../shared/constants.js';
 import { N_ } from '../../shared/i18n.js';
 import { limitKeyOf } from '../net.js';
 export { isProcessEntry } from '../update.js';
-import { ROOT } from './config.js';
+import { ROOT, tlsConfigured, TlsConfigError } from './config.js';
 import { startAdmin, loadSettings } from '../admin.js';
 import { prepareRestart } from '../service-control.js';
 import { recordInstance } from '../instance.js';
 import { resumeLauncherUpdate } from '../release-launcher.js';
 
 /**
- * Non-internal addresses as http URLs — IPv4 first, then IPv6 (an IPv6 literal needs brackets: `http://[240e:…]:3000`).
+ * Non-internal addresses as HTTP(S) URLs — IPv4 first, then IPv6 (an IPv6 literal needs brackets: `http://[240e:…]:3000`).
  * Link-local (`fe80::`) is left out: a URL cannot carry the zone id. Several privacy addresses in one /64 collapse
  * to one URL (`limitKeyOf`).
  * @param {number} port
  */
 export function lanUrls(port) {
+  const protocol = tlsConfigured() ? 'https:' : 'http:';
   const v4 = [];
   const v6 = [];
   const v6Seen = new Set();
   for (const addrs of Object.values(os.networkInterfaces())) {
     for (const a of addrs || []) {
       if (a.internal) continue;
-      if (a.family === 'IPv4' || a.family === 4) { v4.push(`http://${a.address}:${port}`); continue; }
+      if (a.family === 'IPv4' || a.family === 4) { v4.push(`${protocol}//${a.address}:${port}`); continue; }
       if (a.family !== 'IPv6' && a.family !== 6) continue;
       if (/^fe80:/i.test(a.address)) continue;
       const prefix = limitKeyOf(a.address);
       if (v6Seen.has(prefix)) continue;
       v6Seen.add(prefix);
-      v6.push(`http://[${a.address}]:${port}`);
+      v6.push(`${protocol}//[${a.address}]:${port}`);
     }
   }
   return [...v4, ...v6];
@@ -70,7 +71,7 @@ export function printBanner(srv) {
   // the plugin studio with its key: what a change in it needs (a raw TCP tunnel looks like this machine; the key does not)
   const studio = srv.studio?.pageUrl?.(srv.url);
   if (studio) console.log(`  Studio:  ${studio}  (插件工作台 · plugin studio — this machine and the LAN; the link carries its key)`);
-  console.log('  Internet: cloudflared tunnel --url ' + `http://localhost:${srv.port}` + '\n');
+  console.log('  Internet: cloudflared tunnel --url ' + srv.url + '\n');
 }
 
 /**
@@ -139,6 +140,7 @@ export async function runMain(start) {
     srv = await start({ recovery: true });
   } catch (e) {
     if (e && e.code === 'EADDRINUSE') console.error(`端口已被占用 / port in use: ${e.port ?? process.env.PORT ?? 3000}. Try PORT=3001 npm start`);
+    else if (e instanceof TlsConfigError) console.error('[TLS]', e.message);
     else console.error('[boot] failed to start', e);
     process.exit(1);
   }
@@ -167,7 +169,7 @@ export async function runMain(start) {
       const supervised = process.env.SP_UPDATE_RESTART === 'supervisor';
       const managedShutdown = process.env.SP_SERVICE_SHUTDOWN === 'exit-code';
       admin = await startAdmin({ lobby: srv.lobby, network: srv.network, traffic: srv.traffic, root: ROOT, port: Number(process.env.SP_ADMIN_PORT) || srv.port + 100,
-        studioUrl: srv.studio?.pageUrl?.(`http://127.0.0.1:${srv.port}`) || null,
+        studioUrl: srv.studio?.pageUrl?.(srv.url) || null,
         service: {
           shutdownReason: supervised && !managedShutdown ? N_('由外部守护程序管理，请使用服务管理器关闭服务') : '',
           prepare: async (action) => {

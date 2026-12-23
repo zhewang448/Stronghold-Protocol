@@ -21,7 +21,7 @@ import { useRef } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, BondDisc, Tooltip, Modal, useDialogFocus } from './components.js';
 import { BondPopup } from './bondStrip.js';
 import { UnitThumb, BondGlyph } from './gameComponents.js';
-import { bannedPerBond, disabledBondSets, briefingBondTip, diyBannedPieces } from './gameLogic.js';
+import { bannedPerBond, disabledBondSets, regulationExcluded, briefingBondTip, diyBannedPieces } from './gameLogic.js';
 import { bondIconUrl } from './assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { BOND_GROUP_HINT, REGULATION_BOND_LEGEND, REGULATION_LEGEND_CHIP } from './gameLogic/bonds.js';
@@ -31,7 +31,7 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * @typedef {{ sets: { drawn: Set<string>, off: Set<string> }, stateOf: (bondId: string) => 'off'|'drawn'|null,
- *   bonds: any[], core: any[], addon: any[], banned: string[], perBond: Map<string, number>,
+ *   bonds: any[], core: any[], addon: any[], banned: string[], shownBanned: string[], absent: Set<string>, perBond: Map<string, number>,
  *   bannedGroups: Array<{ bond: any|null, ids: string[] }>,
  *   regulation: boolean, choice: { groups: string[][], picked: number|null }|null,
  *   diyBanned: Array<{ slotId: string, charId: string, name: string }> }} MatchInfoModel
@@ -46,8 +46,11 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
  *   data.get('backups')) to name them
  * @returns {MatchInfoModel}
  *   stateOf: 'off' = the mode never activates the bond (本局禁用), 'drawn' = in the drawn set D (阵容不完整), null = normal;
- *   banned: the banned chess ids the data knows, by tier (ties keep the server's order); perBond: greyed bondId → its
- *   banned members (a lit bond is not in it: no ring, count or list anywhere, §37.396)
+ *   banned: the banned chess ids the data knows, by tier (ties keep the server's order) — the bond popups mark these;
+ *   absent: 规程 only, the banned operators the mode's fixed inactive bonds alone leave out — operators of bonds the
+ *   official briefing never shows, not of this mode (标准 / 极速 / 规程等级1–4: 29 of ~35); shownBanned: banned less absent,
+ *   the 本局禁用干员 lists and counts (§37.525); perBond: greyed bondId → its shown banned members (a lit bond is not in it: no
+ *   ring, count or list anywhere, §37.396)
  */
 export function matchInfoModel(pub, { bonds = [], chess = () => null, mode = null, priv = null, diyData = null } = {}) {
   const sets = disabledBondSets(pub, mode?.inactiveBondIds);
@@ -59,16 +62,6 @@ export function matchInfoModel(pub, { bonds = [], chess = () => null, mode = nul
     .sort((a, b) => tierOf(a) - tierOf(b));
   // Use the same visible membership as the bond badges. Multi-bond operators belong to every matching group.
   const regulation = pub?.bondDraw === 'regulation';
-  const greyed = list.filter((b) => stateOf(b.bondId));
-  const grouped = new Set();
-  const bannedGroups = (regulation ? greyed : list).flatMap((bond) => {
-    const members = new Set(Array.isArray(bond.visibleMembers) ? bond.visibleMembers : []);
-    const ids = banned.filter((id) => members.has(id));
-    for (const id of ids) grouped.add(id);
-    return ids.length ? [{ bond, ids }] : [];
-  });
-  const ungrouped = banned.filter((id) => !grouped.has(id));
-  if (ungrouped.length) bannedGroups.push({ bond: null, ids: ungrouped });
   // 规程's official briefing lists only the bonds the mode loads (标准 / 极速 / 规程等级1–4 show 8 core and 10 add-on discs:
   // the mode's fixed inactive list is left out) and puts the lit discs before the greyed ones, each in the usual order
   // (BV11NW869ELq parts 3 / 5 / 10, BV12ZWP6pE7m, BV13LWM6BEvY); 盟约 shows every bond in its order, the fixed ones greyed
@@ -79,10 +72,26 @@ export function matchInfoModel(pub, { bonds = [], chess = () => null, mode = nul
   // banned members; the official briefing still never marks a lit bond (the owner, 2026-11-30: 「没灰的一定不会有人被ban」 /
   // 「联合模拟里还会出现亮着的盟约里有人被ban掉的情况」 — the red ring, 「N 名干员无法出现」 and the list on lit 迅捷 / 坚守 / 协防干员 …).
   // Covenant's joint rule never bans a member of a lit bond, so this changes nothing there.
+  const greyed = (regulation ? shown : list).filter((b) => stateOf(b.bondId));
+  // 规程's briefing leaves the mode's fixed inactive bonds out, and so their operators: they are not in this mode, so
+  // they are no ban of this match (the 本局禁用干员 grid had them in an untitled last group of ~27 grey portraits on
+  // 标准模拟, 极速模拟 and 规程等级1–4 — player report 2026-12-17). They stay out of the pool all the same (server).
+  const isCore = (id) => !!list.find((b) => b.bondId === id)?.isCore;
+  const absent = new Set(regulation && sets.off.size ? banned.filter((id) => regulationExcluded(chess(id), sets.off, isCore)) : []);
+  const shownBanned = absent.size ? banned.filter((id) => !absent.has(id)) : banned;
+  const grouped = new Set();
+  const bannedGroups = (regulation ? greyed : list).flatMap((bond) => {
+    const members = new Set(Array.isArray(bond.visibleMembers) ? bond.visibleMembers : []);
+    const ids = shownBanned.filter((id) => members.has(id));
+    for (const id of ids) grouped.add(id);
+    return ids.length ? [{ bond, ids }] : [];
+  });
+  const ungrouped = shownBanned.filter((id) => !grouped.has(id));
+  if (ungrouped.length) bannedGroups.push({ bond: null, ids: ungrouped });
   return {
     regulation, choice: pub?.bondChoice ?? null,
     sets, stateOf, bonds: list, core: litFirst(shown.filter((b) => b.isCore)), addon: litFirst(shown.filter((b) => !b.isCore)),
-    banned, bannedGroups, perBond: bannedPerBond(regulation ? greyed : list, banned),
+    banned, absent, shownBanned, bannedGroups, perBond: bannedPerBond(regulation ? greyed : list, shownBanned),
     diyBanned: priv && diyData ? diyBannedPieces(priv, chess, diyData) : [],
   };
 }
@@ -161,7 +170,7 @@ export function BondLackTag() {
  */
 export function MatchBondRow({ title, micro, bonds, model, onBond, head = null }) {
   const m = data.get('assets');
-  const banned = new Set(model.banned);
+  const banned = new Set(model.shownBanned ?? model.banned);
   const heading = head === false ? null : head != null ? head : html`<h3 class="brief-h"><span>${title}</span><${MicroLabel}>${micro}</${MicroLabel}></h3>`;
   return html`<div class="brief-bonds">
     ${heading}
@@ -274,7 +283,7 @@ export function MatchLegend({ model }) {
  * @param {{ model: MatchInfoModel, onChess?: (id: string) => void }} props
  */
 export function BannedOperatorGroups({ model, onChess }) {
-  const repeated = model.bannedGroups.reduce((n, group) => n + group.ids.length, 0) > model.banned.length;
+  const repeated = model.bannedGroups.reduce((n, group) => n + group.ids.length, 0) > (model.shownBanned ?? model.banned).length;
   return html`<div class="banned-groups">
     ${repeated ? html`<p class="banned-groups__note">${t('多盟约干员在各所属盟约下显示，总数不重复计算')}</p>` : null}
     ${model.bannedGroups.map(({ bond, ids }) => html`<section key=${bond?.bondId || 'ungrouped'} class="banned-group" data-banned-bond=${bond?.bondId || 'ungrouped'}>
@@ -294,7 +303,8 @@ export function BannedOperatorGroups({ model, onChess }) {
  * @param {{ model: MatchInfoModel }} props
  */
 export function BannedOperators({ model }) {
-  const { banned } = model;
+  // 规程: not the operators of the mode's fixed inactive bonds — not of this mode (MatchInfoModel `absent`, §37.525)
+  const banned = model.shownBanned ?? model.banned;
   return html`<div class="brief-banned">
     <h3 class="brief-h"><span>${t('本局禁用干员')}</span><${MicroLabel}>BANNED OPERATORS</${MicroLabel}><b class="num brief-banned__n">${banned.length}</b></h3>
     ${banned.length ? html`<${BannedOperatorGroups} model=${model} />` : html`<p class="t-dim">${t('本局没有禁用干员')}</p>`}
@@ -328,7 +338,7 @@ export function BannedThumb({ id }) {
  * @param {{ model: MatchInfoModel, onBond?: (id:string)=>void }} props
  */
 export function BannedByBond({ model, onBond }) {
-  const banned = model?.banned || [];
+  const banned = model?.shownBanned || model?.banned || [];
   const order = new Map(banned.map((id, i) => [id, i]));
   const claimed = new Set();
   const groups = [];

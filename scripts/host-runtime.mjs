@@ -15,19 +15,10 @@ export function localGameUrl(port, host = '::') {
   return hostUrl(host === '::' || host === '0.0.0.0' ? 'localhost' : host, port);
 }
 
-// The upstream doctor checks 127.0.0.1 for an existing server. An explicit bind address can be IPv6-only.
-export async function probeGamePort(port, host = '::') {
-  if (host === '::' || host === '0.0.0.0' || host === '127.0.0.1') return probePort(port, host);
-  try {
-    const res = await fetch(`${hostUrl(host, port)}/healthz`, { signal: AbortSignal.timeout(1500), redirect: 'error' });
-    const health = await res.json();
-    if (res.ok && health?.ok === true && 'uptimeSec' in health) return { state: 'ours', health };
-  } catch { /* Let doctor distinguish a vacant port from an inaccessible one. */ }
-  const status = await probePort(port, host);
-  return status.state === 'ours' ? { state: 'busy' } : status;
-}
+// Doctor probes the actual bind address and checks the configured certificate for HTTPS.
+export { probePort as probeGamePort };
 
-export function superviseServer({ root, port, env, serverArgs = [], spawnImpl = spawn, probe = probeGamePort,
+export function superviseServer({ root, port, env, serverArgs = [], spawnImpl = spawn, probe = probePort,
   log = console.log, onHealthy = () => {}, maxRestarts = 3, restartDelay = 1000, healthTimeout = 30000,
   requestStop = stopInstance }) {
   let current = null, stopping = false, first = true, resolveReady, rejectReady;

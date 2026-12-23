@@ -75,6 +75,9 @@ scripts/service.env.cmd
 .git-credentials
 .npmrc
 *.pem
+# Public, disposable sp-test.invalid fixtures used by test/https.test.js.
+!/test/fixtures/tls/cert.pem
+!/test/fixtures/tls/key.pem
 *.key
 *.p12
 *.pfx

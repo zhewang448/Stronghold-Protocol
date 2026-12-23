@@ -453,8 +453,8 @@ test('S3: Skill_3_End (1.233 s from the end of the charge, PRTS "随后约3帧�
     const { h, u } = field({ tier, elite, skill: 2, carry: READY, setup: launchesInto(launches), enemies: [{ key: 'enemy_heavy', pos: [10, 5] }] });
     assert.ok(h.runUntil(() => launches.length >= 1, 6));
     const ts = h.hooksOf('skillStart').find((c) => c.unit === u).t, free = ts + 3 + 20 / 30 + 37 / 30;
-    assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u && c.t > ts) || u.skill.activations > 1, 6));
-    const next = Math.min(...h.hooksOf('attack').filter((c) => c.attacker === u && c.t > ts).map((c) => c.t), ...h.hooksOf('skillStart').filter((c) => c.unit === u).slice(1).map((c) => c.t));
+    assert.ok(h.runUntil(() => u.swing || u.skill.activations > 1, 6));
+    const next = u.swing ? h.b.time : h.hooksOf('skillStart').filter((c) => c.unit === u)[1].t;
     approx(next, free, `T${tier} ${elite ? 'elite' : 'normal'}: she acts again at the end of Skill_3_End`, 0.04);
     assert.equal(u.skill.activations > 1, sk.maxChargeTime > 1, 'a second charge casts at once then (elite: 2 charges)');
     done(h);

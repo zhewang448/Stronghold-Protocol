@@ -63,7 +63,7 @@ export async function desktopStatus({ root = ROOT, port = 3000, running = runnin
       links.push({ label: KIND_LABEL[address.kind], url: hostUrl(address.address, port) });
   }
   if (tunnelUrl) links.unshift({ label: '公网隧道', url: tunnelUrl });
-  return { state: 'online', managed, addresses: links, tunnelUrl, adminUrl: hostUrl('127.0.0.1', instance.adminPort),
+  return { state: 'online', managed, addresses: links, tunnelUrl, adminUrl: `http://127.0.0.1:${instance.adminPort}`,
     activeMatches: instance.service.activeMatches, canRestart: instance.service.canRestart, canShutdown: instance.service.canShutdown,
     recoveryEnabled: instance.service.recoveryEnabled, action: instance.service.action || null };
 }

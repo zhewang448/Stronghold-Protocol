@@ -252,10 +252,12 @@ test('灰烬 S2 突击战术: the flashbang at the cast, 31 bullets, attack inte
     assert.ok(h.runUntil(() => !u.skill.active, 1));
     const end = h.hooksOf('skillEnd').find((c) => c.unit === u);
     assert.equal(end.reason, 'ammo');
-    approx(end.t - spent.at(-1).t, cycle, `${label(f)}: one last cycle at zero ammo`);
+    approx(end.t - spent.at(-1).t, cycle - 1 / 30, `${label(f)}: cycle minus the one-frame wind-up`);
     const attacks = h.hooksOf('attack').filter((c) => c.attacker === u && c.t >= t);
     assert.equal(attacks.filter((c) => c.t < end.t).length, 31, '31 shots and no extra attack during the tail');
-    assert.equal(attacks[31]?.t, end.t, 'a normal attack on the frame the tail ends');
+    assert.equal(u.swing?.wind, 1, 'a normal attack starts on the frame the tail ends');
+    h.step();
+    approx(h.hooksOf('attack').filter((c) => c.attacker === u).at(-1).t, end.t + 1 / 30, 'normal attack strikes one frame later');
     const mark = t0.damage_scale ?? 1;
     const hits = hitsBy(h, u, (c) => c.dmg.isAttack && c.t > t && c.t < t + t0.stun - 0.05 && c.t <= end.t);
     assert.ok(hits.length >= 15, `${label(f)}: ${hits.length} hits on the stunned enemy`);
@@ -330,8 +332,8 @@ test('灰烬 S2: every bullet carries ×atk_scale at launch, even if it lands af
     assert.equal(ids.length, 31, `T${tier}: 31 bullets`);
     const hits = hitsBy(h, u, (c) => c.dmg.isAttack && ids.includes(c.dmg.attackId));
     assert.equal(hits.length, 31, `T${tier}: every bullet landed`);
-    // At three tiles the last bullet flies for six frames. With ASPD +200 the tail lasts only two.
-    assert.equal(hits.at(-1).t > end.t, haste > 0, `T${tier} at ${col - 3} tiles: only the accelerated shot outlasts the tail`);
+    // At three tiles the last bullet flies for six frames. The tail lasts five frames, or one at ASPD +200.
+    assert.equal(hits.at(-1).t > end.t, col === 6, `T${tier} at ${col - 3} tiles: only the long shot outlasts the tail`);
     for (const c of hits) approx(c.amount, A * sc, `T${tier} bullet ${ids.indexOf(c.dmg.attackId) + 1} at t=${c.t.toFixed(3)} (end ${end.t.toFixed(3)})`);
     // her next attack, launched after the skill: ×1 on the same stunned enemy
     h.run(2);

@@ -21,6 +21,7 @@
 //      uses it. It is passed to server/index.js as an argument, not read from the environment and not persisted, so
 //      starting again without it is random again. A fixed key is easier to guess than a random one: keep it to a
 //      private / LAN server.
+//      Set SP_TLS_CERT and SP_TLS_KEY to PEM file paths for native HTTPS/WSS.
 //      then — once /healthz answers — prints the addresses to share and opens the local URL (not with
 //      --no-open, SP_NO_BROWSER=1, or on a Linux box without a display).
 // Ctrl+C stops the server (it gets the signal from the terminal itself); the exit code is the server's.
@@ -134,6 +135,7 @@ export async function prepareLaunch(o, { root = ROOT, probe = probeGamePort, run
   update = applyPendingUpdate, beforeSetup = () => {},
   setup = () => spawnSync(process.execPath, [path.join(root, 'tools', 'setup.mjs'), '--quiet', ...o.setupArgs], { cwd: root, stdio: 'inherit', windowsHide: true }).status } = {}) {
   const before = await probe(o.port, o.host);
+  if (before.state === 'invalid') return { state: 'failed', code: 1, error: `TLS: ${before.code}` };
   if (before.state !== 'free') {
     const instance = before.state === 'ours' ? await running(root, o.port) : null;
     return instance ? { state: 'existing', instance } : { state: 'blocked', code: before.code || before.state };

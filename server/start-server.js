@@ -36,11 +36,13 @@ import { releaseIgnoresExternalAi, noteLlmIgnored, validateExternalConfig } from
 // Only the server/index.js process entry starts a listener automatically.
 
 import http from 'node:http';
+import https from 'node:https';
+import { readFileSync } from 'node:fs';
 import { createRecovery } from './recovery.js';
 import { createIllustStore } from './http/illustStore.js';
 import path from 'node:path';
 import { getData, loadData } from './data.js';
-import { ROOT, listenAddress, bindCandidates, serveDirs, makeLogger, parseTrustProxy, parseRoomCode, assetIndexOptionsFrom, versionsFrom } from './http/config.js';
+import { ROOT, tlsPaths, TlsConfigError, listenAddress, bindCandidates, serveDirs, makeLogger, parseTrustProxy, parseRoomCode, assetIndexOptionsFrom, versionsFrom } from './http/config.js';
 import { WS_MAX_PAYLOAD, createSessionStack, attachWebSocket } from './http/websocket.js';
 import { siteCsp } from './http/csp.js';
 import { DATA_SHIM_JS, createStaticHandler } from './http/static.js';
@@ -67,6 +69,15 @@ import { createVersionSets } from './versions.js';
 import { createRoomWorkerPool } from './workers/roomPool.js';
 import { lanUrls, displayHost } from './http/boot.js';
 
+function createHttpsServer({ cert, key }) {
+  // Filesystem exceptions include the supplied path. Never echo operator input in boot logs.
+  try {
+    return https.createServer({ cert: readFileSync(cert), key: readFileSync(key) });
+  } catch (e) {
+    throw new TlsConfigError(`请检查 SP_TLS_CERT 和 SP_TLS_KEY 文件是否可读、证书与未加密私钥是否匹配（${e.code || 'TLS'}）。`);
+  }
+}
+
 // The public API of this module (tests and tools import it from here); the code lives in ./http/.
 export {
   ROOT, WS_MAX_PAYLOAD, DATA_SHIM_JS, MIME, COMPRESSIBLE, BUILD_INPUTS, computeBuildTag, buildTag, resetBuildTag,
@@ -74,7 +85,7 @@ export {
 };
 
 /**
- * Build and start the HTTP + WebSocket server.
+ * Build and start the HTTP/WS or HTTPS/WSS server.
  * @param {{
  *   port?: number, host?: string, quiet?: boolean, log?: object,
  *   publicDir?: string, dataDir?: string, sharedDir?: string, packsDir?: string, pluginsDir?: string,
@@ -91,7 +102,7 @@ export {
  *   studio: the plugin studio at /studio/ (default on for this machine and the local network — SP_STUDIO=local|off;
  *   false: none);
  *   matchHost: options of the match hosts (server/match/host/index.js — watchdogMs, matchOptions …; tests)
- * @returns {Promise<{ port: number, host: string, url: string, server: http.Server, wss: import('ws').WebSocketServer,
+ * @returns {Promise<{ port: number, host: string, url: string, server: http.Server | https.Server, wss: import('ws').WebSocketServer,
  *                     lobby: import('./lobby.js').Lobby, network: import('./net.js').Network,
  *                     registry: import('./net.js').SessionRegistry, packs: ReturnType<typeof createPluginRegistry>,
  *                     content: import('./plugins/identity.js').VanillaContent, visual: ReturnType<typeof createVisualSets>,
@@ -103,6 +114,9 @@ export {
 export async function startServer(opts = {}) {
   const { port, host } = listenAddress(opts);
   const log = opts.log || makeLogger(!!opts.quiet);
+  // Validate the operator's PEM pair before starting workers or timers. Never fall back on a TLS error.
+  const tls = tlsPaths();
+  const server = tls ? createHttpsServer(tls) : http.createServer();
   if (releaseIgnoresExternalAi()) noteLlmIgnored(log);
   try { if (getBotStrategy(process.env.SP_BOT_STRATEGY).id === 'external') validateExternalConfig(); } catch (cause) { throw new Error('Invalid SP_BOT_STRATEGY: ' + cause.message + '. Unset SP_BOT_STRATEGY to use the original bot (legacy).', { cause }); }
   // Validate before opening listeners or allocating background services.
@@ -179,7 +193,7 @@ export async function startServer(opts = {}) {
   const traffic = createTrafficCounter();
   const illusts = createIllustStore({ dir: opts.illustDir === undefined ? path.join(ROOT, '.cache/illusts') : opts.illustDir, log });
   lobby.illusts = illusts;
-  const server = http.createServer(createRequestHandler({ serveStatic, csp: process.env.SP_CSP === 'off' ? null : siteCsp(publicDir, cdn), health: { startedAt, network, registry, lobby, content, traffic, assetIndex, views, trusted:trustedRuntime?.health, versions, versionHosts, illusts }, log, trustProxy: network.opts.trustProxy, studio, trustedRuntime }));
+  server.on('request', createRequestHandler({ serveStatic, csp: process.env.SP_CSP === 'off' ? null : siteCsp(publicDir, cdn), health: { startedAt, network, registry, lobby, content, traffic, assetIndex, views, trusted:trustedRuntime?.health, versions, versionHosts, illusts }, log, trustProxy: network.opts.trustProxy, studio, trustedRuntime }));
   server.on('clientError', answerClientError);
   const wss = attachWebSocket(server, { network, log, traffic });
 
@@ -253,7 +267,7 @@ export async function startServer(opts = {}) {
 
   const addr = server.address();
   const actualPort = typeof addr === 'object' && addr ? addr.port : port;
-  const url = `http://${displayHost(boundHost)}:${actualPort}`;
+  const url = `${tls ? 'https' : 'http'}://${displayHost(boundHost)}:${actualPort}`;
 
   let closing = null;
   async function close() {
