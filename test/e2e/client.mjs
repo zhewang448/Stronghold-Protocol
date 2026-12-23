@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const OUT = path.join(ROOT, 'test/e2e/out');
 export const CHROME = browserTestsEnabled(process.env) || !process.env.NODE_TEST_CONTEXT
-  ? await testChrome() : process.env.CHROME_PATH || '';
+  ? testChrome() : process.env.CHROME_PATH || '';
 export const CHROME_OPTIONS = chromeOptions(CHROME);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const hasChrome = () => existsSync(CHROME);
