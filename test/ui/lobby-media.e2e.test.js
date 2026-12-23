@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { startServer } from '../../server/index.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 const ready = page => page.waitForFunction(() => globalThis.__SP__?.store.get().connection.status === 'online' && document.querySelector('.hub-bg'));
 const theme = (page, scene) => page.waitForSelector(`.hub-bg[data-scene="${scene}"]`);
@@ -46,8 +46,7 @@ async function client(t, viewport) {
   const srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, recovery: false, assetIndex: false, studio: false });
   let browser;
   t.after(async () => { await browser?.close(); srv.server.closeAllConnections(); await srv.close(); });
-  browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true,
-    args: ['--no-sandbox', '--mute-audio', ...(CHROME.toLowerCase().includes('msedge') ? ['--edge-skip-compat-layer-relaunch'] : [])] });
+  browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--mute-audio'] });
   const page = await browser.newPage();
   page.setDefaultTimeout(12000);
   await page.setViewport(viewport);

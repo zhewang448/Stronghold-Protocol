@@ -50,14 +50,22 @@ CI 测试矩阵为 Ubuntu/Windows × Node 22 × 四片（8 个任务），Node 2
 
 Windows 下测试和 CI 启动子进程时设置 `windowsHide: true`，避免弹出命令窗口。
 
-浏览器测试默认不跑，需要本机 Chrome（路径不标准时设置 `CHROME_PATH`），用环境变量打开：
+浏览器测试默认关闭。首次运行前执行 `npm run browser:install`，把项目 Puppeteer 对应版本的
+`chrome-headless-shell` 安装到 `.cache/puppeteer/`。升级 Puppeteer 后可再次执行。普通安装和测试不会下载浏览器。
+专用测试命令按文件串行运行，默认启用 `SP_E2E=1`。已指定其他测试开关时保留该选择。
 
 ```bash
-SP_E2E=1 node --test test/ui/mock.e2e.test.js                    # 界面端到端（不需要素材）
-SP_REAL_E2E=1 node --test test/ui/real.e2e.test.js               # 真实对局（需要已下载的素材）
-RENDER_E2E=1 node --test 'test/render/*.browser.test.js'         # 渲染
-SIM_E2E=1 node --test 'test/sim/*.browser.test.js'               # 浏览器里的战斗模拟
+npm run test:browser -- test/ui/client-preferences.e2e.test.js   # 控制台设置与玩家偏好
+npm run test:browser -- test/ui/mock.e2e.test.js                 # 界面端到端（不需要素材）
+SP_REAL_E2E=1 npm run test:browser -- test/ui/real.e2e.test.js   # 真实对局（需要已下载的素材）
+RENDER_E2E=1 npm run test:browser -- 'test/render/*.browser.test.js'
+SIM_E2E=1 npm run test:browser -- 'test/sim/*.browser.test.js'
 ```
+
+在 PowerShell 里用 `$env:SP_REAL_E2E='1'` 等方式设置开关。打开上述任一开关后，`npm test` 也使用相同的浏览器。
+这两个入口会为子进程设置 `CHROME_PATH`，兼容直接读取该变量的旧测试。找不到 shell 时会提示安装，避免自动
+启动桌面浏览器在 Windows 的 Alt+Tab 中留下白色卡片。仅在需要对照时显式指定 `CHROME_PATH`。
+如需自定义缓存目录，安装和测试时使用相同的 `PUPPETEER_CACHE_DIR`。
 
 改了模拟（`server/sim/`）之后，可以检查各浏览器算出的战斗和服务器是否仍然逐位一致：`node tools/sim-check.mjs`
 在 Node 里记录黄金结果的整套战斗，然后在任意设备（包括手机）的浏览器里打开服务器的 `/dev/sim-check.html` 重放比较；
@@ -143,9 +151,10 @@ SIM_E2E=1 node --test 'test/sim/*.browser.test.js'               # 浏览器里�
   failure (`--keep-going`, `--only <steps>`, `--list`); it does not run `npm ci`. The full Golden corpus runs in a separate
   Ubuntu / Node 22 job and each historical version's in one more (`node tools/golden.mjs --version <id>`); run
   `npm run golden` separately locally, and the historical versions too when a change touches battles or matches. Differences fail with scenario and field details;
-  CI never updates expected results. Browser suites
-  are opt-in: `SP_E2E=1`, `SP_REAL_E2E=1` (needs downloaded art), `RENDER_E2E=1`, `SIM_E2E=1` (a local Chrome,
-  `CHROME_PATH`). A refactor never changes `test/golden/*.json`; an intended gameplay change runs
+  CI never updates expected results. Browser suites are opt-in. Install the matching `chrome-headless-shell` with
+  `npm run browser:install`, then use `npm run test:browser -- <files>` with `SP_E2E=1` (default),
+  `SP_REAL_E2E=1` (needs downloaded art), `RENDER_E2E=1` or `SIM_E2E=1`. Set `CHROME_PATH` only for an explicit
+  browser override. A refactor never changes `test/golden/*.json`; an intended gameplay change runs
   `npm run golden:update` and commits the digests with the change, naming the scenarios that moved.
   After a sim change, `node tools/sim-check.mjs` checks that browsers still give the server's bits: it traces the golden
   battle corpus in Node; `/dev/sim-check.html` replays it on any device (`--engines chromium,firefox,webkit` headless).

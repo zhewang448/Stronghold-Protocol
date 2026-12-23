@@ -6,7 +6,7 @@ import path from 'node:path';
 import { startServer } from '../../server/index.js';
 import { startAdmin } from '../../server/admin.js';
 import { resetHostSettings } from '../../server/match/hostSettings.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 test('host console AI edit permission persists without replacing an existing room choice', { skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 90000 }, async t => {
   const prior = process.env.SP_AI_TAKEOVER; delete process.env.SP_AI_TAKEOVER; resetHostSettings();
@@ -18,7 +18,7 @@ test('host console AI edit permission persists without replacing an existing roo
     srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, recovery: false });
     mark('server started');
     admin = await startAdmin({ lobby: srv.lobby, network: srv.network, port: 0, settingsFile: file, resultsDir: dir, log: { info() {}, error() {} } });
-    browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+    browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
     mark('browser started');
     const host = await browser.newPage(), consolePage = await browser.newPage(), errors = [];
     host.setDefaultTimeout(15000); consolePage.setDefaultTimeout(15000);

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { startAdmin } from '../../server/admin.js';
 import { makeMatch } from '../match/harness.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 import { CONVENIENCE_DEFAULTS } from '../../shared/roomConvenience.js';
 
 test('console shows rules, blockers, battles, stock, events and filtered records', {
@@ -30,7 +30,7 @@ test('console shows rules, blockers, battles, stock, events and filtered records
   const lobby = { rooms: new Map([['WAIT', waiting], ['PLAY', active]]), safeData: () => harness.m.data, onMatchEnd() {}, broadcastState() {} };
   const admin = await startAdmin({ lobby, port: 0, resultsDir: dir, replaysDir: path.join(dir, 'replays'), settingsFile: path.join(dir, 'settings.json'),
     updateOptions: { fetchImpl: async () => new Response('[]') }, log: { info() {}, error() {} } });
-  const browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+  const browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox'] });
   t.after(async () => { await browser.close(); await admin.close(); harness.m.dispose(); fs.rmSync(dir, { recursive: true, force: true }); });
   const page = await browser.newPage(), errors = [];
   page.on('pageerror', (error) => errors.push(error.message));

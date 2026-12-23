@@ -4,6 +4,7 @@
 //   npm test                         every test file, in one runner (TEST_FILES, as package.json always passed them)
 //   SHARD=2 npm test                 only shard 2's files (ci.yml runs 0..3 on each OS and Node version)
 //   node tools/test-run.mjs --list   the files a run here would execute, and run nothing
+//   npm run test:browser -- <files>  browser tests, one file at a time
 //
 // One shard is a subset of the full run, never a different set: the files come from tools/ci-shards.mjs, whose table
 // test/ci-shards.test.js proves is a partition of exactly what `npm test` runs. The full run passes TEST_FILES on to
@@ -15,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, TEST_FILES } from './ci.mjs';
 import { SHARD_COUNT, shardsOf, testFileList } from './ci-shards.mjs';
+import { browserTestEnv } from './test-browser.mjs';
 
 /**
  * The arguments `node` is started with: `--test` and the files of the run.
@@ -41,13 +43,19 @@ export function runArgs(env = process.env, root = ROOT) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const targeted = process.argv[2] === '--browser';
+  const files = process.argv.slice(3);
+  if (targeted && (!files.length || files.some(file => file.startsWith('-')))) {
+    console.error('Usage: npm run test:browser -- test/ui/client-preferences.e2e.test.js [more test files]');
+    process.exit(2);
+  }
   const shard = process.env.SHARD;
   const isShard = shard !== undefined && shard !== '';
   if (isShard && (!/^\d+$/.test(shard) || Number(shard) >= SHARD_COUNT)) {
     console.error(`SHARD=${shard}: expected 0..${SHARD_COUNT - 1} (or unset for the whole suite)`);
     process.exit(2);
   }
-  if (process.argv.includes('--list')) {
+  if (process.argv[2] === '--list') {
     const files = isShard ? shardsOf(ROOT).files[Number(shard)] : testFileList(ROOT);
     process.stdout.write(files.map((f) => `${f}\n`).join(''));
     process.exit(0);
@@ -56,6 +64,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (process.env.JUNIT && Number(process.versions.node.split('.')[0]) < 24) {
     console.error(`JUNIT=${process.env.JUNIT}: node ${process.versions.node}'s JUnit reporter writes no file attribute, so tools/test-timings.mjs cannot weigh this report (node 24 does)`);
   }
-  const r = spawnSync(process.execPath, runArgs(), { cwd: ROOT, stdio: 'inherit' });
+  const env = await browserTestEnv(process.env, targeted);
+  const args = targeted ? ['--test', '--test-concurrency=1', '--test-timeout=600000', ...files] : runArgs();
+  const r = spawnSync(process.execPath, args, { cwd: ROOT, env, stdio: 'inherit', windowsHide: true });
   process.exit(r.status ?? 1);
 }

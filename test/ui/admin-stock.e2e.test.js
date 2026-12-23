@@ -7,7 +7,7 @@ import path from 'node:path';
 import { startServer } from '../../server/index.js';
 import { startAdmin } from '../../server/admin.js';
 import { TestClient } from '../helpers/wsClient.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 test('host stock dialog: only Yes forces equipment, No and Escape leave stock unchanged', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 60000,
@@ -28,7 +28,7 @@ test('host stock dialog: only Yes forces equipment, No and Escape leave stock un
     assert.ok(ps.acquireItem(id));
     assert.ok(ps.acquireItem(id));
     const P = (await import('puppeteer-core')).default;
-    browser = await P.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--no-first-run'] });
+    browser = await P.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--no-first-run'] });
     const page = await browser.newPage();
     const actions = [], errors = [];
     page.on('pageerror', e => errors.push(e.message));

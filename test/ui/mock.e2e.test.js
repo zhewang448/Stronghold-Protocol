@@ -1,5 +1,5 @@
 // Browser E2E for the in-match UI via the mock harness (public/dev/game-mock.html) in headless Chrome
-// (puppeteer-core + system Chrome). Opt-in: runs only with SP_E2E=1 (it needs Chrome and takes ~1 min).
+// Opt in with npm run test:browser -- test/ui/mock.e2e.test.js (takes ~1 min).
 //
 //   SP_E2E=1 node --test test/ui/mock.e2e.test.js
 //   SP_E2E=1 SP_RENDER=fallback node --test test/ui/mock.e2e.test.js   # screenshots with the DOM fallback view
@@ -15,16 +15,15 @@
 
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { aimedDrag, groundAnchor, anchorPoint, cameraSettled } from '../e2e/client.mjs';
+import { aimedDrag, groundAnchor, anchorPoint, cameraSettled, CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 import { textProblems } from '../e2e/text-fit.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'test/e2e/out');
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const ENABLED = process.env.SP_E2E === '1' && existsSync(CHROME);
+const ENABLED = process.env.SP_E2E === '1' && hasChrome();
 const RENDER = process.env.SP_RENDER === 'fallback' ? 'fallback' : 'engine';
 
 const SHOTS = [
@@ -49,7 +48,7 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
     const puppeteer = (await import('puppeteer-core')).default;
     srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true });
     base = `http://127.0.0.1:${srv.port}`;
-    browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+    browser = await puppeteer.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox'] });
     mkdirSync(OUT, { recursive: true });
   });
 

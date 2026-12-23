@@ -7,7 +7,7 @@ import { startServer } from '../../server/index.js';
 import { startAdmin } from '../../server/admin.js';
 import { StubMatch } from '../../server/match/StubMatch.js';
 import { resetHostSettings, getShowPwaInstall } from '../../server/match/hostSettings.js';
-import { CHROME, OUT, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, OUT, hasChrome } from '../e2e/client.mjs';
 
 test('console installation switch updates title, lobby and rotation entry live and preserves failed drafts', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 90000,
@@ -23,7 +23,7 @@ test('console installation switch updates title, lobby and rotation entry live a
   server = await startServer({ port: 0, host: '127.0.0.1', quiet: true, MatchClass: StubMatch, recovery: false });
   admin = await startAdmin({ lobby: server.lobby, network: server.network, port: 0, resultsDir: dir, settingsFile,
     updateOptions: { fetchImpl: async () => new Response('[]') }, log: { info() {}, error() {} } });
-  browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+  browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox'] });
   const consolePage = await browser.newPage(), title = await browser.newPage();
   const lobbyContext = await browser.createBrowserContext(), lobby = await lobbyContext.newPage();
   const errors = [];

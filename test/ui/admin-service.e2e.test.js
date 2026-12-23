@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { startAdmin } from '../../server/admin.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 test('service buttons: desktop/mobile, cancellation, failure recovery, restart reload and shutdown status', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 30000,
@@ -26,7 +26,7 @@ test('service buttons: desktop/mobile, cancellation, failure recovery, restart r
     } };
   try {
     admin = await startAdmin(options);
-    browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--no-first-run', ...(CHROME.toLowerCase().includes('msedge') ? ['--edge-skip-compat-layer-relaunch'] : [])] });
+    browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--no-first-run'] });
     const page = await browser.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(admin.url, { waitUntil: 'domcontentloaded' });

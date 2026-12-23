@@ -7,7 +7,7 @@ import path from 'node:path';
 import { startServer } from '../../server/index.js';
 import { startAdmin } from '../../server/admin.js';
 import { TestClient } from '../helpers/wsClient.js';
-import { CHROME, OUT, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, OUT, hasChrome } from '../e2e/client.mjs';
 
 test('console candidates: immediate DIY options and consistent grants without changing action payloads', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 60000,
@@ -24,7 +24,7 @@ test('console candidates: immediate DIY options and consistent grants without ch
     await client.request({ t: 'room.start' });
     await client.waitFor('m.public', (p) => p.phase === 'INFO_CHECK');
     const P = (await import('puppeteer-core')).default;
-    browser = await P.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--no-first-run'] });
+    browser = await P.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--no-first-run'] });
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));

@@ -21,12 +21,11 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { aimedDrag } from '../e2e/client.mjs';
+import { aimedDrag, CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'test/e2e/out');
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const ENABLED = process.env.SP_REAL_E2E === '1' && existsSync(CHROME) && existsSync(path.join(ROOT, 'public/assets'));
+const ENABLED = process.env.SP_REAL_E2E === '1' && hasChrome() && existsSync(path.join(ROOT, 'public/assets'));
 const ROUNDS = Math.max(2, Number(process.env.SP_REAL_ROUNDS) || 4);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -43,7 +42,7 @@ class Client {
   }
 
   async open(query = '') {
-    this.browser = await this.puppeteer.launch({ executablePath: CHROME, headless: true, args: CHROME_ARGS, protocolTimeout: 60000 });
+    this.browser = await this.puppeteer.launch({ ...CHROME_OPTIONS, args: CHROME_ARGS, protocolTimeout: 60000 });
     const [first] = await this.browser.pages();
     const page = first || await this.browser.newPage();
     this.page = page;

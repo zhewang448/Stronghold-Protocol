@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { startAdmin } from '../../server/admin.js';
 import { makeMatch } from '../match/harness.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 test('console tabs remain responsive while APIs load and settings drafts survive navigation', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 60000,
@@ -22,7 +22,7 @@ test('console tabs remain responsive while APIs load and settings drafts survive
     await browser?.close(); await admin.close(); h.m.dispose();
     fs.rmSync(dir, { recursive: true, force: true });
   });
-  browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+  browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox'] });
   const page = await browser.newPage();
   const errors = [], pending = new Set();
   let settingsRequests = 0;

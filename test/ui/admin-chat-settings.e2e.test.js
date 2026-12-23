@@ -8,7 +8,7 @@ import { startAdmin } from '../../server/admin.js';
 import { StubMatch } from '../../server/match/StubMatch.js';
 import { TestClient } from '../helpers/wsClient.js';
 import { setBlockedWords, getBlockedWords } from '../../server/chat.js';
-import { CHROME, OUT, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, OUT, hasChrome } from '../e2e/client.mjs';
 
 test('console chat send, blocked phrases, stable drafts and grouped responsive settings', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 90000,
@@ -26,7 +26,7 @@ test('console chat send, blocked phrases, stable drafts and grouped responsive s
   peer = await TestClient.connect(`ws://127.0.0.1:${server.port}/ws`);
   await peer.hello('Peer'); await peer.request({ t: 'room.create', mode: 'coop', difficulty: 'NORMAL' });
   const room = await peer.waitFor('room.state');
-  browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true,
+  browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS,
     args: ['--no-sandbox', '--no-first-run', '--disable-background-timer-throttling'] });
   const page = await browser.newPage(), errors = [];
   page.setDefaultTimeout(10000); page.on('pageerror', (e) => errors.push(e.message));

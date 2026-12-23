@@ -8,7 +8,7 @@ import { startAdmin } from '../../server/admin.js';
 import { resetHostSettings } from '../../server/match/hostSettings.js';
 import { getClientPreferencePolicy } from '../../server/clientPreferences.js';
 import { CLIENT_PREFERENCE_FIELDS } from '../../shared/clientPreferences.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 test('console client settings retain personal values through defaults, forced values, reload and permission restoration',
   { skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 120000 }, async t => {
@@ -16,8 +16,7 @@ test('console client settings retain personal values through defaults, forced va
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-client-policy-ui-')), output = path.resolve('.cache/dynamic-illustrations-new-operators/client-policy/ui'); fs.mkdirSync(output, { recursive: true });
     const srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, recovery: false, assetIndex: false });
     const admin = await startAdmin({ lobby: srv.lobby, network: srv.network, port: 0, settingsFile: path.join(temp, 'settings.json'), resultsDir: temp, log: { info() {}, error() {} } });
-    const browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true,
-      args: ['--no-sandbox', '--edge-skip-compat-layer-relaunch'] });
+    const browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox'] });
     t.after(async () => { await browser.close(); await admin.close(); await srv.close(); resetHostSettings(); fs.rmSync(temp, { recursive: true, force: true }); });
     const errors = [], user = await browser.newPage(), consolePage = await browser.newPage();
     const languageEvents = [];

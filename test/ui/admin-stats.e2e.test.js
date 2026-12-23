@@ -7,7 +7,7 @@ import path from 'node:path';
 import { startServer } from '../../server/index.js';
 import { startAdmin } from '../../server/admin.js';
 import { TestClient } from '../helpers/wsClient.js';
-import { CHROME, OUT, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, OUT, hasChrome } from '../e2e/client.mjs';
 
 test('console statistics: live and saved DIY names, leak details, economy, bond layers and summary filters', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 60000,
@@ -40,7 +40,7 @@ test('console statistics: live and saved DIY names, leak details, economy, bond 
           { kind: 'boss', loss: null, teamLoss: 5, enemies: [{ name: '领袖召唤物', count: 1, counted: 1, leakLp: 3 }] },
         ] }] },
     ];
-    browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--no-first-run'] });
+    browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--no-first-run'] });
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));

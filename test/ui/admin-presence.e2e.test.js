@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { startAdmin } from '../../server/admin.js';
 import { makeMatch } from '../match/harness.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 test('console overview polls current connection despite stale match state', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 60000,
@@ -20,7 +20,7 @@ test('console overview polls current connection despite stale match state', {
     updateOptions: { fetchImpl: async () => new Response('[]') }, log: { info() {}, error() {} } });
   let browser;
   t.after(async () => { await browser?.close(); await admin.close(); h.m.dispose(); fs.rmSync(dir, { recursive: true, force: true }); });
-  browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
+  browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox'] });
   const page = await browser.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(admin.url, { waitUntil: 'domcontentloaded' });

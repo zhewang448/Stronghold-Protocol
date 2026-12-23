@@ -6,7 +6,7 @@ import path from 'node:path';
 import { startAdmin } from '../../server/admin.js';
 import { getData } from '../../server/data.js';
 import { DEV_PAGES, DEV_SCENES } from '../../shared/devtools.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 test('developer tools reuse previews, preserve explicit new tabs and recover closed or blocked previews', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 60000,
@@ -17,7 +17,7 @@ test('developer tools reuse previews, preserve explicit new tabs and recover clo
     updateOptions: { fetchImpl: async () => new Response('[]') } });
   let browser;
   t.after(async () => { await browser?.close(); await admin.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-  browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true,
+  browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS,
     args: ['--no-sandbox', '--no-first-run', '--mute-audio'] });
   assert.equal((await fetch(admin.url + '/api/devtools')).status, 403);
   const guestPreview = await fetch(admin.url + '/dev/game-mock.html', { redirect: 'manual' });

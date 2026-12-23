@@ -4,8 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { ROOT, TEST_FILES } from '../tools/ci.mjs';
 import { SHARD_COUNT, shardsOf } from '../tools/ci-shards.mjs';
+import { browserTestEnv, chromeOptions, testChrome } from '../tools/test-browser.mjs';
 import { runArgs } from '../tools/test-run.mjs';
 
 test('SHARD unset: node --test over TEST_FILES, the globs the runner expands itself', () => {
@@ -26,6 +30,45 @@ test("SHARD=n: exactly that shard's files, and the shards together are the whole
 
 test('a shard outside the matrix is refused, not silently run as the whole suite', () => {
   for (const bad of ['4', '9', '-1', '1.5', 'two']) assert.throws(() => runArgs({ SHARD: bad }), /SHARD=/);
+});
+
+test('browser tests use the pinned project shell and never fall back to a desktop browser', async t => {
+  const { PUPPETEER_REVISIONS } = await import('puppeteer-core');
+  const local = await testChrome({});
+  assert.ok(local.startsWith(path.join(ROOT, '.cache', 'puppeteer', 'chrome-headless-shell') + path.sep));
+  assert.ok(local.includes(PUPPETEER_REVISIONS['chrome-headless-shell']));
+  assert.equal(chromeOptions(local).headless, 'shell');
+  const dir = mkdtempSync(path.join(tmpdir(), 'sp browser '));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const env = { PUPPETEER_CACHE_DIR: dir };
+  assert.equal(await browserTestEnv(env), env, 'ordinary tests need no browser');
+  await assert.rejects(browserTestEnv(env, true), /npm run browser:install/);
+  const shell = await testChrome(env);
+  assert.ok(shell.startsWith(dir + path.sep));
+  mkdirSync(path.dirname(shell), { recursive: true });
+  writeFileSync(shell, '');
+  assert.deepEqual(await browserTestEnv(env, true), { ...env, SP_E2E: '1', CHROME_PATH: shell });
+  assert.deepEqual(env, { PUPPETEER_CACHE_DIR: dir }, 'only the child gets a browser and test switch');
+  for (const key of ['SP_E2E', 'SP_REAL_E2E', 'RENDER_E2E', 'SIM_E2E']) {
+    const selected = { ...env, [key]: '1' };
+    assert.deepEqual(await browserTestEnv(selected), { ...selected, CHROME_PATH: shell });
+    assert.deepEqual(await browserTestEnv(selected, true), { ...selected, CHROME_PATH: shell });
+  }
+});
+
+test('Puppeteer shell mode follows the executable, including an explicit CHROME_PATH', async () => {
+  for (const executablePath of ['C:\\Chrome Test\\chrome-headless-shell.exe', '/opt/chrome-headless-shell']) {
+    assert.deepEqual(chromeOptions(executablePath), { executablePath, headless: 'shell' });
+  }
+  const env = { SP_E2E: '1', CHROME_PATH: process.execPath };
+  assert.deepEqual(await browserTestEnv(env), env);
+  assert.deepEqual(chromeOptions(env.CHROME_PATH), { executablePath: env.CHROME_PATH, headless: true });
+});
+
+test('test:browser requires explicit test files', () => {
+  const result = spawnSync(process.execPath, ['tools/test-run.mjs', '--browser'], { cwd: ROOT, encoding: 'utf8', windowsHide: true });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /Usage: npm run test:browser/);
 });
 
 test('JUNIT: a report beside the normal output, and nothing extra without it', () => {

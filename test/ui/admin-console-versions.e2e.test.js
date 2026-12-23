@@ -9,7 +9,7 @@ import { startAdmin } from '../../server/admin.js';
 import { replayIdentity, saveReplay } from '../../server/replay-store.js';
 import { makeMatch } from '../match/harness.js';
 import { VERSIONS, DEFAULT_VERSION } from '../../shared/versions.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 const quiet = { info() {}, warn() {}, error() {}, debug() {} };
 test('console four-version replay digests, live/wall context and summary filters', {
@@ -20,7 +20,7 @@ test('console four-version replay digests, live/wall context and summary filters
   fs.mkdirSync(resultsDir);
   const srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true, assetIndex: false, versions: { enabled: 'all' } });
   const admin = await startAdmin({ lobby: srv.lobby, port: 0, resultsDir, replaysDir, settingsFile: path.join(dir, 'settings.json'), log: quiet });
-  const browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true,
+  const browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS,
     args: ['--no-sandbox', '--no-first-run', '--disable-background-timer-throttling'] });
   const page = await browser.newPage(), requests = [], local = [];
   page.on('request', r => requests.push(r.url()));

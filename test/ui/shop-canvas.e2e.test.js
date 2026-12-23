@@ -1,7 +1,7 @@
 // Browser check of the canvas shop (opt-in, ~20 s): card hotspots on top of the canvas, the fold/unfold
 // interaction and state, the accessibility tree and keyboard, and WebGL context loss + remount, at
 // 1600x900 and 1280x720.
-//   SP_E2E=1 CHROME_PATH=… node --test test/ui/shop-canvas.e2e.test.js
+//   npm run test:browser -- test/ui/shop-canvas.e2e.test.js
 // The in-game sizing test can also use an imported official pack via SP_SHOP_TEST_THEME_ZIP.
 //
 // The page is the dev host (public/dev/shop-webgl.html): it mounts the renderer with a mock m.private and the
@@ -14,15 +14,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-
-const CANDIDATES = [
-  process.env.CHROME_PATH,
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  '/usr/bin/google-chrome',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-].filter(Boolean);
-const CHROME = CANDIDATES.find((p) => existsSync(p)) || '';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 function artReady() {
   try {
@@ -34,9 +26,9 @@ function artReady() {
   }
 }
 
-const ENABLED = process.env.SP_E2E === '1' && !!CHROME && artReady();
+const ENABLED = process.env.SP_E2E === '1' && hasChrome() && artReady();
 const THEME_ZIP = process.env.SP_SHOP_TEST_THEME_ZIP || '';
-const GAME_ENABLED = process.env.SP_E2E === '1' && !!CHROME && (artReady() || (THEME_ZIP && existsSync(THEME_ZIP)));
+const GAME_ENABLED = process.env.SP_E2E === '1' && hasChrome() && (artReady() || (THEME_ZIP && existsSync(THEME_ZIP)));
 const OUT = path.resolve(process.env.SP_SHOP_E2E_OUTPUT || path.join(os.tmpdir(), 'shop-canvas-e2e'));
 
 const center = (h) => [h.x + h.w / 2, h.y + h.h / 2];
@@ -92,7 +84,7 @@ test('in-game canvas shop follows UI size and keeps its backdrop and targets', {
   ]);
   const server = await startServer({ port: 0, host: '127.0.0.1', quiet: true, versions: { enabled: 'all' } });
   const browser = await puppeteer.launch({
-    executablePath: CHROME, headless: true,
+    ...CHROME_OPTIONS,
     args: ['--no-sandbox', '--no-proxy-server', '--force-device-scale-factor=1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const page = await browser.newPage();
@@ -234,8 +226,7 @@ test('canvas shop: hotspots on top, fold state, accessibility and context loss a
   ]);
   const server = await startServer({ port: 0, host: '127.0.0.1', quiet: true, workers: 0, assetIndex: false });
   const browser = await puppeteer.launch({
-    executablePath: CHROME,
-    headless: true,
+    ...CHROME_OPTIONS,
     args: ['--no-sandbox', '--no-first-run', '--force-device-scale-factor=1', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const problems = [];

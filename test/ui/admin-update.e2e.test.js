@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { startAdmin } from '../../server/admin.js';
 import { updatePaths } from '../../server/release-update.js';
-import { CHROME, hasChrome, ROOT } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome, ROOT } from '../e2e/client.mjs';
 import { tag, releaseFor, put } from '../helpers/release-fixture.js';
 import { APP_VERSION } from '../../shared/constants.js';
 import { RELEASE_TAG } from '../../server/release-version.js';
@@ -40,7 +40,7 @@ test('console shows delta choice, full downgrade/repair choice and actual fallba
           throw new Error('test stops before installation');
         },
       } });
-    browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--no-first-run'] });
+    browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--no-first-run'] });
     const page = await browser.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(admin.url, { waitUntil: 'domcontentloaded' });
@@ -110,7 +110,7 @@ test('console Release updates: check/retry, confirmation/cancel, progress, resta
     } };
   try {
     admin = await startAdmin(options);
-    browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--no-first-run'] });
+    browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--no-first-run'] });
     const page = await browser.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewport({ width: 1440, height: 900 });
@@ -189,7 +189,7 @@ test('console first-open update prompt, refresh deduplication, version choice, d
         fetchImpl: async () => { queries++; return new Response(JSON.stringify([releaseFor(), releaseFor(undefined, 'v0.2.5'), releaseFor(undefined, RELEASE_TAG)])); },
         stageRelease: async () => { downloads++; throw new Error('test stops before install'); },
       } });
-    browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--no-first-run'] });
+    browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--no-first-run'] });
     const page = await browser.newPage(), prompts = [], errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', async (dialog) => { prompts.push(dialog.message()); if (dialog.message().startsWith('发现新版本')) await dialog.accept(); else await dialog.dismiss(); });

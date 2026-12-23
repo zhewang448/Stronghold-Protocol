@@ -26,6 +26,8 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "test": "node tools/test-run.mjs",
+    "browser:install": "node tools/test-browser.mjs --install",
+    "test:browser": "node tools/test-run.mjs --browser",
     "test:guards": "node --test test/ci.test.js test/ci-shards.test.js test/test-run.test.js",
     "build:roster": "node tools/build-card-roster.mjs",
     "golden": "node tools/golden.mjs",
@@ -62,6 +64,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@puppeteer/browsers": "3.2.3",
     "eslint": "^10.12.0",
     "globals": "^17.13.0",
     "puppeteer-core": "^25.12.0",

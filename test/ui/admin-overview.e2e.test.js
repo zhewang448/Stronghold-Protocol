@@ -5,14 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { startAdmin } from '../../server/admin.js';
 import { makeMatch } from '../match/harness.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 test('console overview, drawers, tabs, paging and notice presets', { skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 60000 }, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-overview-'));
   const h = makeMatch({ humans: 2, fake: true }).start().toPrep();
   const room = { code:'TEST',mode:'coop',difficulty:'NORMAL',seats:[],spectators:[],match:h.m };
   for (let i=0;i<170;i++) fs.writeFileSync(path.join(dir,'20261016-TEST-'+i+'.json'), JSON.stringify({ savedAt:Date.now()+i,room:i===169?'FIND':'TEST',mode:'coop',difficulty:'NORMAL',history:[],result:{victory:false,roundsPassed:1,durationMs:1000,players:[{playerId:'p_0',name:'Doctor '+i}]}}));
   const admin = await startAdmin({ lobby:{rooms:new Map([['TEST',room]]),safeData:()=>h.m.data,onMatchEnd(){}},port:0,resultsDir:dir,settingsFile:path.join(dir,'settings.json'),studioUrl:'http://127.0.0.1:3000/studio/#key=fixture',updateOptions:{fetchImpl:async()=>new Response('[]')},log:{info(){},error(){}} });
-  const browser = await(await import('puppeteer-core')).default.launch({executablePath:CHROME,headless:true,args:['--no-sandbox',...(CHROME.toLowerCase().includes('msedge')?['--edge-skip-compat-layer-relaunch']:[])]});
+  const browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox'] });
   t.after(async()=>{await browser.close();await admin.close();h.m.dispose();fs.rmSync(dir,{recursive:true,force:true});});
   const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(admin.url,{waitUntil:'domcontentloaded'});await page.waitForSelector('[data-open-room]');

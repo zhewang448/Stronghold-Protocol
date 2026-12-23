@@ -1,10 +1,11 @@
-// Browser E2E helpers (puppeteer-core + the system Chrome): a real game server in a child process and a `Client`
+// Browser E2E helpers (puppeteer-core + chrome-headless-shell): a real game server in a child process and a `Client`
 // per player that drives the real UI with real mouse clicks, keys and canvas drags (no net.request shortcuts).
 // Used by test/e2e/coop.e2e.mjs. Not a test file itself (it only exports helpers).
 
 import { seedReleaseRead } from '../helpers/releaseNotes.js';
 import { seedLoadoutView } from '../helpers/loadoutView.js';
 import { DEFAULT_VERSION } from '../../shared/versions.js';
+import { browserTestsEnabled, chromeOptions, testChrome } from '../../tools/test-browser.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import net from 'node:net';
@@ -13,7 +14,9 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const OUT = path.join(ROOT, 'test/e2e/out');
-export const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+export const CHROME = browserTestsEnabled(process.env) || !process.env.NODE_TEST_CONTEXT
+  ? await testChrome() : process.env.CHROME_PATH || '';
+export const CHROME_OPTIONS = chromeOptions(CHROME);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const hasChrome = () => existsSync(CHROME);
 
@@ -236,7 +239,7 @@ export class Client {
 
   async open(query = '', { mobile = false } = {}) {
     mkdirSync(OUT, { recursive: true });
-    this.browser = await this.puppeteer.launch({ executablePath: CHROME, headless: true, args: CHROME_ARGS, protocolTimeout: PROTOCOL_TIMEOUT_MS });
+    this.browser = await this.puppeteer.launch({ ...CHROME_OPTIONS, args: CHROME_ARGS, protocolTimeout: PROTOCOL_TIMEOUT_MS });
     const [first] = await this.browser.pages();
     const page = first || await this.browser.newPage();
     this.page = page;

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { startAdmin } from '../../server/admin.js';
 import { makeMatch } from '../match/harness.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 test('host live game: real UI, read-only gate, paid shopping, player switching, battle replica and layouts', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 90000,
@@ -18,7 +18,7 @@ test('host live game: real UI, read-only gate, paid shopping, player switching, 
     const lobby = { rooms: new Map([['TEST', { code: 'TEST', match: m }]]), safeData: () => ({}), onMatchEnd() {} };
     admin = await startAdmin({ lobby, port: 0, resultsDir: path.join(dir, 'results'), replaysDir: path.join(dir, 'replays'),
       settingsFile: path.join(dir, 'settings.json'), log: { info() {}, error() {} } });
-    browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true,
+    browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS,
       args: ['--no-sandbox', '--no-first-run', '--disable-background-timer-throttling'] });
     const page = await browser.newPage(), errors = [], requests = [], sockets = [];
     page.on('pageerror', (e) => errors.push(e.message));

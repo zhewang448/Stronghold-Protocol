@@ -9,7 +9,7 @@ import { getReplayConfig, setReplayConfig, replayRecord } from '../../server/mat
 import { computeVanillaContent } from '../../server/plugins/identity.js';
 import { DATA_SHIM_JS } from '../../server/http/static.js';
 import { makeMatch } from '../match/harness.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 test('console replay: normal playback, boss/hidden attempts across versions, controls, deletion and responsive layout', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 90000,
@@ -30,7 +30,7 @@ test('console replay: normal playback, boss/hidden attempts across versions, con
     fs.writeFileSync(path.join(resultsDir, id), JSON.stringify(resultRecord({ code: 'TEST', mode: 'coop', difficulty: 'NORMAL' }, h.m, h.ended)));
     admin = await startAdmin({ lobby: { rooms: new Map(), safeData: () => ({}), onMatchEnd() {} }, port: 0, resultsDir, replaysDir,
       settingsFile: path.join(dir, 'settings.json'), log: { info() {}, error() {} } });
-    browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--no-first-run'] });
+    browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--no-first-run'] });
     const page = await browser.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const waitPlaying = async () => {

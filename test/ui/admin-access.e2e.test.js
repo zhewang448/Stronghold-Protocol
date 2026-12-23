@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { startServer } from '../../server/index.js';
 import { startAdmin } from '../../server/admin.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 test('console login and access: desktop/mobile, local reset, remote password and real five-second confirmation', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 60000,
@@ -17,7 +17,7 @@ test('console login and access: desktop/mobile, local reset, remote password and
     log: { info() {}, warn() {}, error() {} }, updateOptions: { fetchImpl: async () => new Response('[]') } });
   let browser;
   t.after(async () => { await browser?.close(); await admin.close(); await game.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-  browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--no-first-run', ...(CHROME.toLowerCase().includes('msedge') ? ['--edge-skip-compat-layer-relaunch'] : [])] });
+  browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--no-first-run'] });
   const page = await browser.newPage(), errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewport({ width: 1440, height: 900 });

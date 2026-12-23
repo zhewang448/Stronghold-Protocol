@@ -8,7 +8,7 @@ import { startServer } from '../../server/index.js';
 import { startAdmin } from '../../server/admin.js';
 import { getUniteLayerGains, getAllowRoomUniteLayerGains, resetHostSettings, setPrep } from '../../server/match/hostSettings.js';
 import { makeMatch } from '../match/harness.js';
-import { CHROME, OUT, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, OUT, hasChrome } from '../e2e/client.mjs';
 import { getChatSettings, setChatSettings, DEFAULT_CHAT_SETTINGS } from '../../server/chat.js';
 
 test('console room prep: follows settings, room-only modes, errors, reset and responsive controls', {
@@ -23,7 +23,7 @@ test('console room prep: follows settings, room-only modes, errors, reset and re
     admin = await startAdmin({ lobby: { rooms: new Map([['TEST', room]]), safeData: () => h.m.data, onMatchEnd() {} }, port: 0,
       resultsDir: dir, settingsFile: path.join(dir, 'settings.json'), log: { info() {}, error() {} } });
     setPrep({ mode: 'scale', scale: 2 });
-    browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--no-first-run'] });
+    browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--no-first-run'] });
     const page = await browser.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.setViewport({ width: 1440, height: 900 });
@@ -84,7 +84,7 @@ test('console 联防 layers: save, undo, reload, failure recovery and desktop/mo
     srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true });
     admin = await startAdmin({ lobby: srv.lobby, port: 0, resultsDir: dir, settingsFile: path.join(dir, 'settings.json'), log: { info() {}, error() {} } });
     const P = (await import('puppeteer-core')).default;
-    browser = await P.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', '--no-first-run'] });
+    browser = await P.launch({ ...CHROME_OPTIONS, args: ['--no-sandbox', '--no-first-run'] });
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));

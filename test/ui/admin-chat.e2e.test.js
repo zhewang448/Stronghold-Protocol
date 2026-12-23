@@ -7,7 +7,7 @@ import { startServer } from '../../server/index.js';
 import { startAdmin } from '../../server/admin.js';
 import { StubMatch } from '../../server/match/StubMatch.js';
 import { TestClient } from '../helpers/wsClient.js';
-import { CHROME, hasChrome } from '../e2e/client.mjs';
+import { CHROME_OPTIONS, hasChrome } from '../e2e/client.mjs';
 
 test('console chat buttons reach players, retain drafts, and save automatic update and recovery settings', {
   skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 90000,
@@ -25,7 +25,7 @@ test('console chat buttons reach players, retain drafts, and save automatic upda
     settingsFile: path.join(dir, 'settings.json'), updateOptions: { fetchImpl: async () => new Response('[]') },
     log: { info() {}, error() {} } });
   t.diagnostic('console ready');
-  browser = await (await import('puppeteer-core')).default.launch({ executablePath: CHROME, headless: true, protocolTimeout: 12000,
+  browser = await (await import('puppeteer-core')).default.launch({ ...CHROME_OPTIONS, protocolTimeout: 12000,
     args: ['--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
   const game = await browser.newPage(), consolePage = await browser.newPage(), errors = [];
   game.setDefaultTimeout(10000); consolePage.setDefaultTimeout(10000);
