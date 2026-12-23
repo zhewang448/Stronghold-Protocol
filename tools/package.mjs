@@ -128,7 +128,7 @@ export const ROOT_FILES = ['package.json', 'package-lock.json', 'LICENSE', 'NOTI
 export const PLAYER_DOCS = ['docs/PLAYING.md', 'docs/DEPLOY.md', 'docs/PLUGINS.md', 'docs/PLUGIN-GUIDE.md',
   'docs/PLUGIN-DSL.md', 'docs/PLUGIN-API.md', 'docs/SKINS.md', 'docs/plugin-catalog.example.json',
   'docs/LOCAL-CHANGELOG.md', 'docs/DOMAIN-RECOVERY.md',
-  'docs/LOCAL-DEV.md', 'docs/PRIVACY.md', 'docs/COMMUNITY-PLUGINS.md', 'docs/EXPANDED-COOP.md', 'docs/RELEASE-CANDIDATE.md', 'docs/RELEASE-V0.4.2-EXTENDED.7.md', 'docs/RELEASE-V0.4.2-EXTENDED.8.md', 'docs/RELEASE-V0.4.2-EXTENDED.9.md',
+  'docs/LOCAL-DEV.md', 'docs/PRIVACY.md', 'docs/COMMUNITY-PLUGINS.md', 'docs/EXPANDED-COOP.md', 'docs/RELEASE-CANDIDATE.md', 'docs/RELEASE-V0.4.2-EXTENDED.7.md', 'docs/RELEASE-V0.4.2-EXTENDED.8.md', 'docs/RELEASE-V0.4.2-EXTENDED.9.md', 'docs/RELEASE-V0.4.2-EXTENDED.10.md',
   'docs/FORK-FEATURES.md', 'docs/CURSOR.md', 'docs/RELEASE-V0.3.3-EXTENDED.12.md',
   'docs/RELEASE-V0.3.3-EXTENDED.13.md', 'docs/RELEASE-V0.3.3-EXTENDED.14.md', 'docs/RELEASE-V0.3.3-EXTENDED.15.md',
   'docs/TERMINAL-THEMES.md', 'docs/THEMES.md', 'docs/THEME-GUIDE.md', 'docs/examples/ui-theme/theme.json', 'docs/TRAINING.md', 'scripts/README.md'];

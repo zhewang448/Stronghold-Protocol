@@ -1,3 +1,14 @@
+## 2026-12-23 — v0.4.2-extended.10：攻击前摇、敌人机制与原生 HTTPS
+
+[本版说明](RELEASE-V0.4.2-EXTENDED.10.md) · [正式发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/tag/v0.4.2-extended.10)
+
+增量包从 `v0.4.2-extended.9` 直接升级。先结束对局并备份，旧回放重新推演时战斗结果可能变化。
+
+- 干员和召唤物先锁定目标，再按攻击动作的命中帧出手。控制可能打断前摇，目标提前退场时这次攻击可能落空。
+- 补齐遮天面包机投弹、圆号手双目标攻击、赏金猎人“骑士”冲锋和搏命养家者的范围减伤。妮芙「心声」三级模组从第 10 层起提高攻速。
+- 风丸「纸片替身」换入的新卡不再冻结，其余卡位保持原状。规程禁用名单会隐藏本模式未载入的干员。
+- 服主可用 SP_TLS_CERT 和 SP_TLS_KEY 配置游戏端口的 HTTPS/WSS。默认仍使用 HTTP，主机控制台继续走独立管理端口。
+
 ## 2026-12-18 — v0.4.2-extended.9：同盟聊天浮窗与战斗时序调整
 
 [本版说明](RELEASE-V0.4.2-EXTENDED.9.md) · [正式发布页](https://github.com/zhewang448/Stronghold-Protocol/releases/tag/v0.4.2-extended.9)

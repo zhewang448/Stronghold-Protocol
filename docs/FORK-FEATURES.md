@@ -1,8 +1,8 @@
 # 本库特色与使用图鉴
 
-## v0.4.2-extended.9 界面入口
+## v0.4.2-extended.10 界面入口
 
-本页对应扩展版 `v0.4.2-extended.9` 源码，已跟进上游第 116 轮。[本次发布说明](RELEASE-V0.4.2-EXTENDED.9.md)列出改动与升级注意事项。[下载最新正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)。
+本页对应扩展版 `v0.4.2-extended.10` 源码，已跟进上游第 119 轮。[本次发布说明](RELEASE-V0.4.2-EXTENDED.10.md)列出改动与升级注意事项。[下载最新正式版](https://github.com/zhewang448/Stronghold-Protocol/releases/latest)。
 
 - 从大厅的「个人数据」进入统计、导入和导出。局内战斗回放和服主对局记录分开保存。
 - 从商店右上角打开「卡池与心愿单」。设置搜索跟随当前场景，关闭主开关后子项会收起并保留偏好。
